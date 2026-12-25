@@ -18,7 +18,7 @@ const HIGHEST: usize = 5;
 type Number = (f64, usize);
 
 /// `cells`: every change of this column, in the order of the sheet.
-pub(super) fn sum_of(column: Col, mut cells: Vec<(Named, Change)>) -> ColumnSummary {
+pub(super) fn sum_of(column: Col, cells: &[&(Named, Change)]) -> ColumnSummary {
     let pairs: Vec<(&str, &str)> = cells
         .iter()
         .map(|(_, change)| (change.old.as_str(), change.new.as_str()))
@@ -27,10 +27,11 @@ pub(super) fn sum_of(column: Col, mut cells: Vec<(Named, Change)>) -> ColumnSumm
         .iter()
         .filter_map(|(old, new)| Some([as_number(old)?, as_number(new)?]))
         .collect();
-    let mut sum = ColumnSummary {
+    let examples = cells.iter().take(EXAMPLES);
+    ColumnSummary {
         column,
         count: pairs.len(),
-        look: reasons(&cells),
+        look: reasons(cells),
         filled: pairs.iter().filter(|(old, _)| old.is_empty()).count(),
         emptied: pairs.iter().filter(|(_, new)| new.is_empty()).count(),
         up: numbers.iter().filter(|[old, new]| new.0 > old.0).count(),
@@ -38,15 +39,12 @@ pub(super) fn sum_of(column: Col, mut cells: Vec<(Named, Change)>) -> ColumnSumm
         step: common_step(&numbers),
         same: few_kinds(&pairs),
         part: common_words(&pairs).filter(|_| numbers.is_empty()),
-        examples: Vec::new(),
-    };
-    cells.truncate(EXAMPLES);
-    sum.examples = cells;
-    sum
+        examples: examples.map(|cell| (*cell).clone()).collect(),
+    }
 }
 
 /// How many cells have which reason, in the order in which they come. The factor is the highest one.
-fn reasons(cells: &[(Named, Change)]) -> Vec<(LookAt, usize)> {
+fn reasons(cells: &[&(Named, Change)]) -> Vec<(LookAt, usize)> {
     let mut counts: Vec<(LookAt, usize)> = Vec::new();
     for reason in cells.iter().flat_map(|(_, change)| &change.look) {
         let mut known = counts.iter_mut();
@@ -194,9 +192,13 @@ mod tests {
         (Named::default(), change)
     }
 
+    fn sum_of_all(cells: &[(Named, Change)]) -> ColumnSummary {
+        sum_of(Col::Old(2), &cells.iter().collect::<Vec<_>>())
+    }
+
     fn sum(pairs: &[(&str, &str)]) -> ColumnSummary {
         let cells = pairs.iter().map(|(old, new)| cell(old, new, &[]));
-        sum_of(Col::Old(2), cells.collect())
+        sum_of_all(&cells.collect::<Vec<_>>())
     }
 
     /// `10 % 6`: six numbers went up by ten percent.
@@ -248,7 +250,7 @@ mod tests {
             cell("90", "1", &[LookAt::Low(90)]),
             cell("90", "2", &[LookAt::Low(45), LookAt::High(12)]),
         ];
-        let look = sum_of(Col::Old(2), cells.into()).look;
+        let look = sum_of_all(&cells).look;
         assert_eq!(
             look,
             [

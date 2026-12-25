@@ -83,10 +83,13 @@ pub fn groups(review: &Review, outcome: &Outcome, disk: &Standing) -> Groups {
         waiting: outcome.waiting.len(),
     };
     let cells = named_changes(review, outcome, &names, since.changed);
-    let list = if cells.len() > FEW {
-        by_column
-    } else {
-        Listed::Each
+    let has_many = cells.len() > FEW;
+    let list = |cells: Vec<(Named, Change)>| {
+        if has_many {
+            Listed::Columns(sums(&cells))
+        } else {
+            Listed::Each(cells)
+        }
     };
     let (first, rest) = cells
         .into_iter()
@@ -153,14 +156,14 @@ fn named_changes(
     cells
 }
 
-/// One sum for every column, from left to right.
-fn by_column(cells: Vec<(Named, Change)>) -> Listed {
-    let mut columns: BTreeMap<Col, Vec<(Named, Change)>> = BTreeMap::new();
+/// One sum for every column with a change, from left to right. `cells`: as `listed` gives them.
+pub fn sums(cells: &[(Named, Change)]) -> Vec<ColumnSummary> {
+    let mut columns: BTreeMap<Col, Vec<&(Named, Change)>> = BTreeMap::new();
     for cell in cells {
         columns.entry(cell.1.column).or_default().push(cell);
     }
-    let sums = columns
-        .into_iter()
-        .map(|(column, cells)| sums::sum_of(column, cells));
-    Listed::Columns(sums.collect())
+    let columns = columns.into_iter();
+    columns
+        .map(|(column, cells)| sums::sum_of(column, &cells))
+        .collect()
 }
