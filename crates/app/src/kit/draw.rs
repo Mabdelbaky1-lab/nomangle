@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::{COLORREF, RECT};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IDIGITSUBSTITUTION};
 use windows::Win32::Graphics::Gdi::*;
@@ -16,6 +17,7 @@ use windows::core::{PCWSTR, Result};
 
 use super::digits;
 use super::layout::{Area, Font, Ruler, Scale};
+use super::order::in_order;
 use super::signs::{self, Paint, Shape};
 
 /// 0xRRGGBB, as the drawings write a colour, to the order of Windows.
@@ -59,6 +61,11 @@ pub fn with_our_digits(text: &str) -> Cow<'_, str> {
         true => digits::kept(text).into(),
         false => text.into(),
     }
+}
+
+/// And in this way when it is a whole sentence, which can have two values in it.
+pub fn as_a_sentence(text: &str, lang: Lang) -> String {
+    with_our_digits(&in_order(text, lang)).into_owned()
 }
 
 fn letters_of(text: &str) -> Vec<u16> {
@@ -380,6 +387,30 @@ mod tests {
         for value in ["(قهوة)", "-قهوة", "قهوة."] {
             let must = english(&format!("\u{202e}{value}\u{202c}"));
             assert!(english(&isolated(value)) == must, "{value}");
+        }
+    }
+
+    /// The end of a line has a fixed place, so there the last value stands as if it were alone. A digit is as wide as every other one.
+    #[test]
+    fn of_two_values_side_by_side_the_last_one_stands_at_the_end() {
+        let ruler = GdiRuler::new(Rc::new(Fonts::new(Scale(96)).unwrap()));
+        let [first, last, another] = ["13.50", "14.00", "19.00"].map(isolated);
+        let [coffee, tea, more_tea] = ["قهوة 13", "شاي 14", "شاي 19"].map(isolated);
+        for (lang, direction, [first, last, another]) in [
+            (Lang::Ar, LAYOUT_RTL, [first, last, another]),
+            (Lang::En, DC_LAYOUT(0), [coffee, tea, more_tea]),
+        ] {
+            let place = |line: &dyn Fn(&str) -> String| {
+                let [one, other] =
+                    [&last, &another].map(|last| dots(&ruler, direction, &line(last)));
+                difference(&one, &other)
+            };
+            let alone = place(&|last| last.into());
+            assert!(alone.is_some());
+            let side_by_side = |last: &str| format!("{first}  |  {last}");
+            assert_ne!(place(&side_by_side), alone, "this test cannot fail");
+            let in_order = |last: &str| as_a_sentence(&side_by_side(last), lang);
+            assert_eq!(place(&in_order), alone, "{lang:?}");
         }
     }
 

@@ -116,7 +116,7 @@ fn create(around: &Around, wanted: Wanted) -> Result<Control> {
         _ => control(
             around.window,
             class,
-            &draw::with_our_digits(&wanted.text),
+            &draw::as_a_sentence(&wanted.text, around.lang),
             style,
             outer,
             wanted.number,
@@ -144,9 +144,9 @@ fn change(around: &Around, mut known: Control, new: Wanted) -> Control {
     }
     let is_new_text = old.text != known.wanted.text || around.is_new_look; // digits belong to the look
     if is_new_text {
-        let text = draw::with_our_digits(&known.wanted.text);
+        let text = draw::as_a_sentence(&known.wanted.text, around.lang);
         // SAFETY: the text lives as long as the call
-        let _ = unsafe { SetWindowTextW(known.handle, &HSTRING::from(&*text)) };
+        let _ = unsafe { SetWindowTextW(known.handle, &HSTRING::from(text)) };
     }
     if around.is_new_look || old.font != known.wanted.font {
         known.dress(around.look);

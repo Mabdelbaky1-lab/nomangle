@@ -2,6 +2,7 @@
 
 pub mod digits;
 pub mod layout;
+pub mod order;
 pub mod parts;
 pub mod place;
 pub mod plain;

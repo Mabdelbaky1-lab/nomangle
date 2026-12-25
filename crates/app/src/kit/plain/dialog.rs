@@ -17,7 +17,7 @@ use windows::core::{BOOL, HRESULT, HSTRING, PCWSTR, Result};
 
 use super::sheet::{Does, Push, Sheet};
 use crate::kit::appear::{self, Before};
-use crate::kit::draw::{ask_for_digits, with_our_digits};
+use crate::kit::draw::{as_a_sentence, ask_for_digits};
 use crate::kit::face::{Face, Said};
 use crate::kit::speech;
 use crate::kit::win32::{OUR_SIGN, instance, send};
@@ -325,7 +325,7 @@ impl Shown {
         let mut texts = Vec::new();
         // The letters of a text do not move when the list of the texts grows
         let mut pointer = |text: &str| {
-            let text = HSTRING::from(&*with_our_digits(text));
+            let text = HSTRING::from(as_a_sentence(text, lang));
             let place = PCWSTR(text.as_ptr());
             texts.push(text);
             place
@@ -446,7 +446,8 @@ pub fn say(owner: HWND, words: Words, text: &str) {
         Lang::Ar => MB_RTLREADING | MB_RIGHT,
     };
     let how = MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | direction;
-    let (text, title) = (HSTRING::from(text), HSTRING::from(words.app()));
+    ask_for_digits(); // this box can be the first thing that the program shows
+    let [text, title] = [text, &words.app()].map(|one| HSTRING::from(as_a_sentence(one, words.0)));
     let owner = (!owner.is_invalid()).then_some(owner);
     // SAFETY: the texts live as long as the call
     unsafe { MessageBoxW(owner, &text, &title, how) };

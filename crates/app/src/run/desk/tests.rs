@@ -14,7 +14,7 @@ use windows::Win32::UI::Controls::TDM_CLICK_BUTTON;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::*;
-use crate::kit::draw::with_our_digits;
+use crate::kit::draw::as_a_sentence;
 use crate::kit::win32::{first_window, send, text_of};
 use crate::testing::Screen;
 
@@ -72,8 +72,9 @@ impl Player {
         window
     }
 
-    /// The window of the other thread that can be seen and has this title.
+    /// The window of the other thread that can be seen and has this title, in either language.
     fn window(&self, title: &str) -> HWND {
+        let titles = Lang::ALL.map(|lang| as_a_sentence(title, lang));
         for _ in 0..200 {
             let fits = |window| {
                 // SAFETY: asks for numbers
@@ -83,7 +84,7 @@ impl Player {
                         IsWindowVisible(window).as_bool(),
                     )
                 };
-                thread == self.thread && is_seen && text_of(window) == *with_our_digits(title)
+                thread == self.thread && is_seen && titles.contains(&text_of(window))
             };
             if let Some(window) = first_window(fits) {
                 return window;
