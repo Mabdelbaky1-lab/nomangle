@@ -46,50 +46,37 @@ fn speed() {
         Duration::from_millis(2_500),
     );
     whole_file(1_000_000, Duration::from_secs(15), Duration::from_secs(30));
+    one_long_row();
     rows_that_are_equal();
 }
+
+const FIRST: Open<'_> = Open::First {
+    system: None,
+    letters: None,
+    separator: None,
+};
 
 /// From the CSV to the workbook, and from the saved workbook to the list of changes.
 fn whole_file(count: usize, until_excel: Duration, until_the_list: Duration) {
     let mut dice = Dice(1);
     let mut rows: Vec<String> = (0..count).map(|row| product(row, &mut dice)).collect();
     let csv = rows.concat().into_bytes();
-    let limits = Limits::default();
-    let first = || Open::First {
-        system: None,
-        letters: None,
-        separator: None,
-    };
     measure(
         &format!("{count} rows, until Excel can begin"),
         until_excel,
         || {
-            let table = Table::open(csv.clone(), first(), &limits).unwrap();
+            let table = Table::open(csv.clone(), FIRST, &Limits::default()).unwrap();
             let mut book = Cursor::new(Vec::new());
             write_workbook(&table, "products", &Layout::default(), &mut book).unwrap();
             (damage(&table, &ENGLISH), book)
         },
     );
 
-    let table = Table::open(csv.clone(), first(), &limits).unwrap();
-    let note = table.note();
+    let table = Table::open(csv, FIRST, &Limits::default()).unwrap();
     let after = |work: &str, rows: &[String]| {
         let book = saved_workbook(&table, &rows.concat());
-        measure(
-            &format!("{count} rows, {work}, until the list"),
-            until_the_list,
-            || {
-                let review =
-                    Review::new(&book, csv.clone(), Some(&note), Allowed::default(), &limits)
-                        .unwrap();
-                let outcome = review
-                    .result(Answers::Given(&[]), Order::Old, Rest::Stay)
-                    .unwrap();
-                let groups = groups(&review, &outcome, &review.opened());
-                assert!(outcome.csv.is_some());
-                groups
-            },
-        );
+        let what = format!("{count} rows, {work}, until the list");
+        measure(&what, until_the_list, || list_of_changes(&table, &book));
     };
     for _ in 0..count / 100 {
         let row = 1 + dice.below(count - 1);
@@ -103,6 +90,31 @@ fn whole_file(count: usize, until_excel: Duration, until_the_list: Duration) {
     after("and 10 rows other ones", &rows);
     rows[1..].sort_by_cached_key(|row| row.split(',').nth(2).map(String::from));
     after("and sorted by name", &rows);
+}
+
+fn list_of_changes(table: &Table, book: &[u8]) -> Groups {
+    let (csv, note, limits) = (table.data.clone(), table.note(), Limits::default());
+    let review = Review::new(book, csv, Some(&note), Allowed::default(), &limits).unwrap();
+    let outcome = review
+        .result(Answers::Given(&[]), Order::Old, Rest::Stay)
+        .unwrap();
+    assert!(outcome.csv.is_some());
+    groups(&review, &outcome, &review.opened())
+}
+
+/// The titles have all columns that Excel has, so every other row could have them too. And all other rows were typed anew.
+fn one_long_row() {
+    let titles: Vec<String> = (1..=16_384).map(|column| format!("c{column}")).collect();
+    let file = |word: &str| {
+        let rows = (1..=2_000).map(|row| format!("{word} {row},{word}\n"));
+        titles.join(",") + "\n" + &rows.collect::<String>()
+    };
+    let table = Table::open(file("old").into(), FIRST, &Limits::default()).unwrap();
+    let book = saved_workbook(&table, &file("new"));
+    let what = "2,000 other rows below 16,384 titles, until the list";
+    measure(what, Duration::from_millis(2_500), || {
+        list_of_changes(&table, &book)
+    });
 }
 
 /// One row of a list as shops have it. The first one holds the titles.
