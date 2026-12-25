@@ -87,7 +87,7 @@ fn create(around: &Around, wanted: Wanted) -> Result<Control> {
     let is_first = matches!(wanted.part, Part::Choice(0));
     let (class, style, outer) = match wanted.kind {
         Kind::Label => (WC_STATICW, SS_NOPREFIX | SS_EDITCONTROL, none),
-        Kind::Link => (WC_LINK, stop, none),
+        Kind::Link => (WC_LINK, stop | LWS_NOPREFIX, none),
         Kind::Button => (WC_BUTTONW, stop | BS_PUSHBUTTON as u32, none),
         Kind::Answer => (WC_BUTTONW, stop | BS_COMMANDLINK as u32, none),
         Kind::Tick => (WC_BUTTONW, stop | (BS_CHECKBOX | BS_MULTILINE) as u32, none),

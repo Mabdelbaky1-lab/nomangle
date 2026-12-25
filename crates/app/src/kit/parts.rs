@@ -59,7 +59,7 @@ fn of(page: &Page, part: Part) -> Wanted {
             .map_or(text, |answer| exact(&answer.text)),
         (Part::Choice(_), _) => exact(&text),
         (Part::Excerpt, _) => read_aloud(page),
-        (_, Kind::Link) => linked(&exact(&text)),
+        (_, Kind::Link) => linked(&text),
         _ => text,
     };
     Wanted {
@@ -144,6 +144,7 @@ fn heard(page: &Page, part: Part) -> Option<String> {
             "" => answer.text.clone(),
             note => format!("{}. {note}", answer.text),
         }),
+        Part::Excerpt => Some(read_aloud(page)),
         _ if is_words(part) || matches!(part, Part::Choice(_)) => {
             text_of(page, part).map(|(_, text)| text)
         }
@@ -268,7 +269,17 @@ mod tests {
         let (choice, link) = (of(Part::Choice(1)), of(Part::SmallLink(0)));
         let seen_and_heard = choice.map(|one| (one.text, one.heard));
         assert_eq!(seen_and_heard, Some(("R&&D".into(), Some("R&D".into()))));
-        assert_eq!(link.map(|one| one.text), Some("<a>R&&D.csv</a>".into()));
+        assert_eq!(link.map(|one| one.text), Some("<a>R&D.csv</a>".into())); // a link is told to leave every sign as it is
+    }
+
+    #[test]
+    fn an_excerpt_is_heard_as_it_stands_in_the_file() {
+        let mut page = samples::page("cannot-quote", Lang::En).expect("a page");
+        page.excerpt.truncate(1);
+        page.excerpt[0].text = "1041,\"R&D\"".into();
+        let excerpt = all(&page).into_iter().find(|one| one.part == Part::Excerpt);
+        let heard = excerpt.and_then(|one| one.heard);
+        assert_eq!(heard.as_deref(), Some("1041  1041,\"R&D\""));
     }
 
     #[test]
