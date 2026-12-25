@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::*;
 
 const FIRST: &str = "the workbook that we have made";
-/// A file that somebody is still writing.
+/// A file that somebody is still writing begins like this.
 const HALF: &str = "half";
 
 /// The folder with the workbook, as other programs change it.
@@ -85,7 +85,7 @@ impl Eyes for RefCell<Folder> {
         read
     }
     fn is_whole(&self, data: &[u8]) -> bool {
-        data != HALF.as_bytes()
+        !data.starts_with(HALF.as_bytes())
     }
     fn owner_file(&self) -> bool {
         self.borrow().owner_file
@@ -263,6 +263,19 @@ fn a_file_that_stays_broken_is_told_after_ten_seconds() {
         told[0].1 == HALF && (20_400..21_000).contains(&told[0].0),
         "{told:?}"
     );
+    assert_eq!(told[1], (40_400, "one".into()));
+}
+
+#[test]
+fn a_file_that_grows_for_half_a_minute_is_told_as_a_broken_one_only_once() {
+    let slow = (0..30).fold(opened(), |story, second| {
+        story.at(10_000 + second * 1_000, move |folder| {
+            folder.put(&format!("{HALF} and {second} more"));
+        })
+    });
+    let told = slow.saved(40_000, "one").told(60_000);
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(told[0].1.starts_with(HALF), "{told:?}");
     assert_eq!(told[1], (40_400, "one".into()));
 }
 
