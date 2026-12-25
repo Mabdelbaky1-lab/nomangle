@@ -173,6 +173,15 @@ fn check_says_also_when_there_is_little_or_nothing() {
             vec![format!("{first}, comma, line ends CRLF"), none.to_owned()],
         ),
         (
+            "name,size\r\ncup,007\r\n",
+            vec![
+                format!("{first}, comma, line ends CRLF"),
+                "products.csv: Excel alone would change at least 1 cell".to_owned(),
+                "Zeros in front are lost: 1, for example 007 -> 7 (row 2, column size)".to_owned(),
+                end.to_owned(),
+            ],
+        ),
+        (
             "name;colour\ncup;red\n",
             vec![
                 format!("{first}, semicolon, line ends LF"),
@@ -285,6 +294,8 @@ fn a_file_that_is_too_big_is_not_even_read() {
     let answer = "nomangle: It is bigger than 256 MB.".to_owned();
     assert_eq!(typed(&pc, check()), (answer, 2));
     assert_eq!(pc.steps(), ["stamp products.csv"]);
+    pc.mark(CSV, |file| file.size = Some(256 << 20));
+    assert_eq!(typed(&pc, check()).1, 0);
 }
 
 /// The alphabet has to be guessed, and in a terminal nobody is asked.
@@ -519,6 +530,29 @@ fn undo_ends_with_3_when_nobody_knows_what_stands_in_the_csv() {
     assert!(said.starts_with(head), "{said}");
     assert!(said.ends_with(&where_they_are), "{said}");
     assert_eq!(code, 3);
+}
+
+/// The first thing is always to see how far the last writing came. When that is not possible, nothing is done and no version is named.
+#[test]
+fn undo_does_not_guess_how_the_last_writing_ended() {
+    for command in [undo(), list()] {
+        // a virus scanner looks at our file just now
+        let pc = pc_with_versions();
+        pc.at("read state.json", Break::Error(Trouble::InUse));
+        let (said, code) = only_said(&pc, command.clone());
+        assert!(!said.contains("no earlier version"), "{said}");
+        assert_eq!(code, 2);
+
+        // the CSV is lost, and still it cannot be brought home
+        let network = || Break::Error(Trouble::Network);
+        let lost = pc_with_versions();
+        lost.at("swap products.csv", Break::Lost);
+        lost.at("place products.csv", network());
+        let (first, _) = typed(&lost, undo());
+        lost.at("place products.csv", network());
+        assert_eq!(typed(&lost, command), (first, 3));
+        assert_eq!(lost.read(CSV), None);
+    }
 }
 
 #[test]
