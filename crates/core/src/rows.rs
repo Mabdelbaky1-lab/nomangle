@@ -151,6 +151,7 @@ impl Rank {
             Key::Empty => Rank::Empty,
             Key::Number(bits) => Rank::Number(f64::from_bits(bits)),
             Key::Text(text) => Rank::Text(text.to_lowercase()),
+            // the old rows come out of a CSV, and there none of these exists
             Key::Bool(_) | Key::Error(_) => Rank::Other,
         }
     }

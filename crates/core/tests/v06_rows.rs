@@ -98,6 +98,7 @@ fn of_equally_long_rises_the_lowest_counts() {
     assert_eq!(longest_rise(&[4, 5, 1, 2, 3]), [2, 3, 4]);
     assert_eq!(longest_rise(&[1, 5, 2, 6, 3]), [0, 2, 4]);
     assert_eq!(longest_rise(&[3, 2, 1]), [2]);
+    assert_eq!(longest_rise(&[2, 2]), [1], "equal numbers do not rise");
 }
 
 #[test]

@@ -66,6 +66,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_hidden_sign_is_one_that_nobody_sees() {
+        let hidden = "\0\u{8}\u{b}\u{1f}\u{7f}\u{ad}\u{61c}\u{200b}\u{200e}\u{200f}\u{202a}\u{202e}\u{2060}\u{2069}\u{feff}";
+        assert_eq!(hidden.chars().find(|c| !is_hidden(*c)), None);
+        // the neighbours of these are seen, or change how the letters beside them look
+        let seen = "\t\n ~\u{ac}\u{ae}\u{61b}\u{61d}\u{200a}\u{200c}\u{200d}\u{2010}\u{2027}\u{202f}\u{205f}\u{206a}\u{fefe}";
+        assert_eq!(seen.chars().find(|c| is_hidden(*c)), None);
+    }
+
+    #[test]
     fn what_nobody_sees_is_visible() {
         for (text, shown) in [
             ("13.50", "13.50"),
@@ -106,7 +115,14 @@ mod tests {
             short_pair(old, &longer),
             ["...te with blue stripes", "...te with blue stripes·"]
         );
-        assert_eq!(short(&"x".repeat(60)).len(), 60);
-        assert_eq!(short(&"ق".repeat(61)).chars().count(), 60);
+        assert_eq!(
+            short_pair(old, old),
+            [
+                "Soft cotton towel, 500 g for each square metre, washable ...",
+                "Soft cotton towel, 500 g for each square metre, washable ..."
+            ]
+        );
+        assert_eq!(short(&"ق".repeat(60)), "ق".repeat(60));
+        assert_eq!(short(&"ق".repeat(61)), "ق".repeat(57) + "...");
     }
 }
