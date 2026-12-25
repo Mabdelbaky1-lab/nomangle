@@ -12,6 +12,8 @@ pub mod watch;
 #[cfg(windows)]
 pub mod claim;
 #[cfg(windows)]
+pub mod console;
+#[cfg(windows)]
 pub mod files;
 #[cfg(windows)]
 pub mod open_with;
@@ -21,5 +23,7 @@ pub mod real;
 pub mod registry;
 #[cfg(windows)]
 pub mod shell;
+#[cfg(windows)]
+pub mod start;
 #[cfg(all(test, windows))]
 mod testing;
