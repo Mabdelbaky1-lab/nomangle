@@ -27,9 +27,7 @@ enum Because {
 }
 
 impl Window {
-    /// Shows this page and makes the window visible. An error means that Windows has no room for a control: then the plain window must do it.
-    pub fn show(&self, page: Page) -> Result<()> {
-        let page = Rc::new(page);
+    pub(super) fn show(&self, page: Rc<Page>) -> Result<()> {
         let old = self.page.replace(page.clone());
         let is_new_page = old.name != page.name;
         if is_new_page || old.turn != page.turn {
@@ -44,7 +42,7 @@ impl Window {
         self.exchange(Because::OfThePage, is_new_page)?;
         if self.is_visible() {
             self.redraw();
-        } else {
+        } else if !self.has_been_seen.get() {
             self.appear_for_the_first_time();
         }
         self.focus_the_right_control(is_new_page);
@@ -54,8 +52,7 @@ impl Window {
         Ok(())
     }
 
-    /// From now on in this language. The next page begins on its side.
-    pub fn speak(&self, lang: Lang) {
+    pub(super) fn speak(&self, lang: Lang) {
         if self.lang.replace(lang) == lang {
             return;
         }

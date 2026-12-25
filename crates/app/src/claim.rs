@@ -12,9 +12,10 @@ use sha2::{Digest, Sha256};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, HSTRING, Owned, w};
+use windows::core::{HSTRING, Owned, w};
 
 use crate::files::resolved;
+use crate::kit::win32::first_window;
 
 /// What this program works on at the moment.
 pub struct Claims {
@@ -36,7 +37,7 @@ impl Claims {
 
     /// True: it is ours until `give_back`. False: another program has it.
     pub fn take(&self, csv: &Path) -> bool {
-        let name = self.name_of(csv);
+        let name = name_of(&self.home, csv);
         let mut ours = self.ours.borrow_mut();
         if ours.contains_key(&name) {
             return true;
@@ -53,36 +54,36 @@ impl Claims {
     }
 
     pub fn give_back(&self, csv: &Path) {
-        let name = self.name_of(csv);
+        let name = name_of(&self.home, csv);
         let claim = self.ours.borrow_mut().remove(&name);
         if let (Some(_), Some(window)) = (claim, self.window) {
             // SAFETY: as above
             let _ = unsafe { RemovePropW(window, &HSTRING::from(&name)) };
         }
     }
+}
 
-    /// Asks the window that has this CSV to come to the front. False: there is none that we can see. Somebody has started the program as an
-    /// administrator, or is at work in another session of this PC.
-    pub fn call_the_other(&self, csv: &Path) -> bool {
-        let Some(window) = window_that_wears(&self.name_of(csv)) else {
-            return false;
-        };
-        // SAFETY: only numbers. The person has just started this program, so it may give away the right to be in front
-        unsafe {
-            let _ = AllowSetForegroundWindow(ASFW_ANY);
-            PostMessageW(Some(window), *COME_TO_THE_FRONT, WPARAM(0), LPARAM(0)).is_ok()
-        }
+/// Asks the window that has this CSV to come to the front. False: there is none that we can see. Somebody has started the program as an
+/// administrator, or is at work in another session of this PC.
+pub fn call_the_other(home: &Path, csv: &Path) -> bool {
+    let Some(window) = window_that_wears(&name_of(home, csv)) else {
+        return false;
+    };
+    // SAFETY: only numbers. The person has just started this program, so it may give away the right to be in front
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        PostMessageW(Some(window), *COME_TO_THE_FRONT, WPARAM(0), LPARAM(0)).is_ok()
     }
+}
 
-    fn name_of(&self, csv: &Path) -> String {
-        let csv = resolved(csv).unwrap_or_else(|_| csv.into());
-        let text = format!("{}\n{}", self.home.display(), csv.display());
-        let sign: String = Sha256::digest(text.to_lowercase())
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        format!("NoMangle-{sign}")
-    }
+fn name_of(home: &Path, csv: &Path) -> String {
+    let csv = resolved(csv).unwrap_or_else(|_| csv.into());
+    let text = format!("{}\n{}", home.display(), csv.display());
+    let sign: String = Sha256::digest(text.to_lowercase())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("NoMangle-{sign}")
 }
 
 /// The message that a window of ours gets from a second start. Every program that asks for this name gets the same number.
@@ -111,29 +112,10 @@ fn claim(name: &str) -> Option<Owned<HANDLE>> {
     }
 }
 
-struct Search {
-    name: HSTRING,
-    found: Option<HWND>,
-}
-
 fn window_that_wears(name: &str) -> Option<HWND> {
-    let mut search = Search {
-        name: HSTRING::from(name),
-        found: None,
-    };
-    // SAFETY: `search` lives longer than the call. The answer only says that the search ended early
-    let _ = unsafe { EnumWindows(Some(look_at), LPARAM((&raw mut search) as isize)) };
-    search.found
-}
-
-extern "system" fn look_at(window: HWND, search: LPARAM) -> BOOL {
-    // SAFETY: `window_that_wears` gives its own value, and nobody else uses it during the call
-    let search = unsafe { &mut *(search.0 as *mut Search) };
+    let name = HSTRING::from(name);
     // SAFETY: asks for a number by a name
-    if unsafe { GetPropW(window, &search.name) } == ANYTHING {
-        search.found = Some(window);
-    }
-    search.found.is_none().into()
+    first_window(|window| unsafe { GetPropW(window, &name) } == ANYTHING)
 }
 
 #[cfg(test)]
@@ -172,12 +154,12 @@ mod tests {
         let window = TestWindow::new();
         let first = Claims::new(&folder.0, Some(window.0));
         let second = Claims::new(&folder.0, None);
-        assert!(!second.call_the_other(&csv), "nobody has it");
+        assert!(!call_the_other(&folder.0, &csv), "nobody has it");
         assert!(first.take(&csv) && !second.take(&csv));
-        assert!(second.call_the_other(&csv));
+        assert!(call_the_other(&folder.0, &csv));
         assert_eq!(window.next_message(), Some(*COME_TO_THE_FRONT));
         first.give_back(&csv);
-        assert!(!second.call_the_other(&csv));
+        assert!(!call_the_other(&folder.0, &csv));
     }
 
     /// Hidden, and of a class that Windows brings along.

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use nomangle_flow::folder::Place;
 use nomangle_flow::page::Page;
 use nomangle_flow::session::Event;
 use nomangle_flow::world::Lang;
@@ -19,14 +20,17 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
+use super::appear::Before;
 use super::controls::Control;
+use super::face::{Face, Said};
 use super::layout::{Area, Layout, Part, Scale};
 use super::look::{Look, theme_of_windows};
 use super::place::Chosen;
 use super::signs::Shape;
 use super::theme::Theme;
-use super::win32::{client_area, instance};
+use super::win32::{OUR_SIGN, client_area, instance};
 use super::{draw, excerpt};
+use crate::claim::COME_TO_THE_FRONT;
 
 mod hears;
 mod shows;
@@ -34,25 +38,13 @@ mod stands;
 
 /// The class of every window of ours, also of a question: the test scripts find it by this name.
 const CLASS: PCWSTR = w!("NoMangle");
-/// The sign of the program in the .exe, see `build.rs`.
-const OUR_SIGN: PCWSTR = PCWSTR(std::ptr::without_provenance(1));
 
 /// So long a new page takes no answer: a click or a key that comes earlier was meant for something else.
-const HALF_A_SECOND: Duration = Duration::from_millis(500);
+pub(super) const HALF_A_SECOND: Duration = Duration::from_millis(500);
 
 const CALLED: u32 = WM_APP;
 const OTHER_COLOURS: u32 = WM_APP + 1;
 const RAISE_AGAIN: usize = 1;
-
-/// What comes out of the window.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Said {
-    Event(Event),
-    /// Files were dropped on the window.
-    Dropped(Vec<PathBuf>),
-    /// [`Caller::call`]: there is something to do on the thread of the window.
-    Called,
-}
 
 /// For the pictures: a look that does not ask Windows.
 #[derive(Clone, Copy, Default)]
@@ -81,8 +73,7 @@ pub struct Window {
     kept: Cell<Option<(i32, i32)>>,
     /// Where the window stood when the person took hold of it.
     held: Cell<Area>,
-    /// Who had the keyboard before us.
-    before: Cell<HWND>,
+    before: Before,
     /// Gets the keyboard as soon as the window has it.
     next_focus: Cell<Option<HWND>>,
 }
@@ -131,7 +122,7 @@ impl Window {
             chosen: Cell::new(Chosen::Nobody),
             kept: Cell::new(None),
             held: Cell::new(Area::default()),
-            before: Cell::new(HWND::default()),
+            before: Before::default(),
             next_focus: Cell::new(None),
         });
         WINDOW.with(|slot| slot.replace(Some(window.clone())));
@@ -140,7 +131,7 @@ impl Window {
         Ok(window)
     }
 
-    /// Until [`close`](Window::close). A dialog of Windows, for example the one that chooses a file, has a loop of its own inside of this one.
+    /// Until [`close`](Face::close). A dialog of Windows, for example the one that chooses a file, has a loop of its own inside of this one.
     pub fn run(&self) {
         let mut message = MSG::default();
         loop {
@@ -158,14 +149,6 @@ impl Window {
         }
     }
 
-    pub fn close(&self) {
-        // SAFETY: a window of ours, on its own thread
-        let _ = unsafe { DestroyWindow(self.handle) };
-    }
-
-    pub fn handle(&self) -> HWND {
-        self.handle
-    }
     /// To wake the thread of the window from another one.
     pub fn caller(&self) -> Caller {
         Caller(self.handle.0 as isize)
@@ -204,7 +187,7 @@ impl Window {
             WM_QUERYENDSESSION => return Some(1), // everything that is needed to go on lies in the folder already
             WM_ACTIVATE => return Some(self.on_activate(wparam, lparam)),
             WM_MOUSEACTIVATE => {
-                self.remember_who_had_the_keyboard();
+                self.before.remember(self.handle);
                 return None;
             }
             WM_GETMINMAXINFO => self.limit_the_size(lparam),
@@ -219,6 +202,7 @@ impl Window {
             WM_DROPFILES => (self.out)(Said::Dropped(dropped(HDROP(wparam.0 as *mut _)))),
             WM_TIMER if wparam.0 == RAISE_AGAIN => self.raise_again(),
             CALLED => (self.out)(Said::Called),
+            _ if message == *COME_TO_THE_FRONT => (self.out)(Said::Summoned),
             OTHER_COLOURS => self.takes_other_colours(),
             WM_DESTROY => {
                 self.lets_go();
@@ -378,6 +362,44 @@ impl Window {
         drop(self.controls.take());
         quit();
         WINDOW.with(|slot| slot.take());
+    }
+}
+
+/// The functions with the same names stand in `shows.rs` and `stands.rs`.
+impl Face for Window {
+    fn handle(&self) -> HWND {
+        self.handle
+    }
+    fn show(&self, page: Rc<Page>) -> Result<()> {
+        Window::show(self, page)
+    }
+    fn speak(&self, lang: Lang) {
+        Window::speak(self, lang);
+    }
+    fn move_to(&self, place: Place) {
+        Window::move_to(self, place);
+    }
+    fn appear(&self) {
+        Window::appear(self);
+    }
+    fn raise(&self) {
+        Window::raise(self);
+    }
+    fn come_to_the_front(&self) {
+        Window::come_to_the_front(self);
+    }
+    fn hide(&self) {
+        Window::hide(self);
+    }
+    fn back_to_the_other_program(&self) {
+        Window::back_to_the_other_program(self);
+    }
+    fn minimise(&self) {
+        Window::minimise(self);
+    }
+    fn close(&self) {
+        // SAFETY: a window of ours, on its own thread
+        let _ = unsafe { DestroyWindow(self.handle) };
     }
 }
 

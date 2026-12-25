@@ -1,5 +1,7 @@
 //! The window comes in front, and the keyboard stays where it is.
 
+use std::cell::Cell;
+
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
@@ -28,4 +30,29 @@ pub fn flash(window: HWND) {
     };
     // SAFETY: reads the structure
     let _ = unsafe { FlashWindowEx(&light) };
+}
+
+/// Who had the keyboard before a window of ours.
+#[derive(Default)]
+pub struct Before(Cell<HWND>);
+
+impl Before {
+    pub fn remember(&self, ours: HWND) {
+        // SAFETY: asks for a handle
+        let now = unsafe { GetForegroundWindow() };
+        if now != ours && !now.is_invalid() {
+            self.0.set(now);
+        }
+    }
+
+    /// False: the keyboard is not with us, or the other window is gone.
+    pub fn gets_it_back(&self, ours: HWND) -> bool {
+        let before = self.0.get();
+        // SAFETY: asks and tells handles
+        unsafe {
+            GetForegroundWindow() == ours
+                && IsWindow(Some(before)).as_bool()
+                && SetForegroundWindow(before).as_bool()
+        }
+    }
 }

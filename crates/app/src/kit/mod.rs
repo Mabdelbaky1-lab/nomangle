@@ -17,6 +17,8 @@ pub mod draw;
 #[cfg(windows)]
 mod excerpt;
 #[cfg(windows)]
+pub mod face;
+#[cfg(windows)]
 mod list;
 #[cfg(windows)]
 pub mod look;
@@ -25,6 +27,6 @@ mod speech;
 #[cfg(windows)]
 mod tip;
 #[cfg(windows)]
-mod win32;
+pub mod win32;
 #[cfg(windows)]
 pub mod window;

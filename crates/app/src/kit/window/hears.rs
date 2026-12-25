@@ -48,12 +48,10 @@ impl Window {
             (Kind::Search, _, EN_CHANGE) => self.say(Event::Search(turn, typed(handle))),
             (Kind::Language, _, CBN_SELCHANGE) => {
                 let at = send(handle, CB_GETCURSEL, 0, 0);
-                let chosen = usize::try_from(at)
-                    .ok()
-                    .and_then(|at| Lang::ALL.get(at).copied());
-                chosen
-                    .into_iter()
-                    .for_each(|lang| self.say(Event::Language(lang)));
+                let chosen = usize::try_from(at).ok().and_then(|at| Lang::ALL.get(at));
+                if let Some(lang) = chosen {
+                    self.say(Event::Language(*lang));
+                }
             }
             (Kind::Tick, _, BN_CLICKED) => {
                 let on = send(handle, BM_GETCHECK, 0, 0) == 0;
@@ -123,7 +121,9 @@ impl Window {
             }
             (Done::Opened(line), false) => {
                 self.say(Event::Choose(page.turn, line));
-                page.main.into_iter().for_each(|main| self.press(main));
+                if let Some(main) = page.main {
+                    self.press(main);
+                }
             }
         }
     }

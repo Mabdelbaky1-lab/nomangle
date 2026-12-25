@@ -28,10 +28,11 @@ mod on_windows {
     use std::error::Error;
 
     use lexopt::prelude::*;
+    use nomangle_app::kit::face::{Face, Said};
     use nomangle_app::kit::layout::{Scale, lay_out, problems};
     use nomangle_app::kit::look::Look;
     use nomangle_app::kit::theme::Theme;
-    use nomangle_app::kit::window::{self, Fixed, Said, Window};
+    use nomangle_app::kit::window::{self, Fixed, Window};
     use nomangle_flow::page::{NAMES, Page};
     use nomangle_flow::samples;
     use nomangle_flow::session::Event;
@@ -146,7 +147,7 @@ mod on_windows {
                 window::quit();
             }
         })?;
-        window.show(page)?;
+        window.show(page.into())?;
         window.run();
         window.close();
         Ok(())

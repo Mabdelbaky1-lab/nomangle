@@ -148,9 +148,9 @@ impl Window {
         }
     }
 
-    /// Above all other windows, but the keyboard stays where it is. The first time in the corner beside the table, later where the person has put it.
-    pub fn appear(&self) {
-        self.remember_who_had_the_keyboard();
+    /// The first time in the corner beside the table, later where the person has put it.
+    pub(super) fn appear(&self) {
+        self.before.remember(self.handle);
         if self.chosen.get() == Chosen::Nobody {
             self.chosen.set(Chosen::Corner);
             let size = self.normal_area();
@@ -169,37 +169,48 @@ impl Window {
         speech::say(self.handle, self.handle, &self.page().said());
     }
 
-    /// The keyboard goes back to where the person was working. Our window stays above it, so the next step can be seen.
-    pub fn back_to_the_other_program(&self) {
-        let before = self.before.get();
-        // SAFETY: asks and tells handles. One of a window that is gone is noticed
-        unsafe {
-            if GetForegroundWindow() != self.handle || !IsWindow(Some(before)).as_bool() {
-                return;
-            }
-            let _ = SetForegroundWindow(before);
+    pub(super) fn back_to_the_other_program(&self) {
+        if self.before.gets_it_back(self.handle) {
             let _ = appear::raise(self.handle);
-            SetTimer(Some(self.handle), RAISE_AGAIN, 200, None); // the other program comes to the front in its own time, and then it stands above us
+            // SAFETY: a clock of ours. The other program comes to the front in its own time, and then it stands above us
+            unsafe { SetTimer(Some(self.handle), RAISE_AGAIN, 200, None) };
         }
     }
 
     pub(super) fn raise_again(&self) {
         // SAFETY: a clock of ours
         let _ = unsafe { KillTimer(Some(self.handle), RAISE_AGAIN) };
-        let _ = appear::raise(self.handle);
+        self.raise();
     }
 
-    pub fn minimise(&self) {
+    pub(super) fn raise(&self) {
+        if self.is_visible() {
+            let _ = appear::raise(self.handle);
+        }
+    }
+
+    pub(super) fn come_to_the_front(&self) {
+        if !self.is_visible() {
+            return;
+        }
+        // SAFETY: a window of ours. The program that calls us has the right to be in front and gives it away
+        unsafe {
+            if self.is_minimised() {
+                let _ = ShowWindow(self.handle, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(self.handle);
+        }
+    }
+
+    pub(super) fn hide(&self) {
+        self.before.gets_it_back(self.handle);
+        // SAFETY: a window of ours
+        let _ = unsafe { ShowWindow(self.handle, SW_HIDE) };
+    }
+
+    pub(super) fn minimise(&self) {
         // SAFETY: a window of ours
         let _ = unsafe { ShowWindow(self.handle, SW_MINIMIZE) };
-    }
-
-    pub(super) fn remember_who_had_the_keyboard(&self) {
-        // SAFETY: asks for a handle
-        let now = unsafe { GetForegroundWindow() };
-        if now != self.handle && !now.is_invalid() {
-            self.before.set(now);
-        }
     }
 
     // ---- the person moves it ----
@@ -228,8 +239,7 @@ impl Window {
         }));
     }
 
-    /// The place where the person had it last time, when there is still a screen.
-    pub fn move_to(&self, place: Place) {
+    pub(super) fn move_to(&self, place: Place) {
         let scale = self.look().scale;
         let size = self.normal_area();
         let there = Area::new(

@@ -3,9 +3,12 @@
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, Result};
+use windows::core::{BOOL, HSTRING, PCWSTR, Result};
 
 use super::layout::Area;
+
+/// The sign of the program in the .exe, see `build.rs`.
+pub const OUR_SIGN: PCWSTR = PCWSTR(std::ptr::without_provenance(1));
 
 /// Only for messages that carry numbers. One with an address goes through [`send_text`] or [`send_to`].
 pub fn send(handle: HWND, message: u32, number: usize, other: isize) -> isize {
@@ -103,4 +106,29 @@ pub fn text_of(handle: HWND) -> String {
         let count = GetWindowTextW(handle, &mut letters).max(0) as usize;
         String::from_utf16_lossy(letters.get(..count).unwrap_or_default())
     }
+}
+
+/// The first window of this session of which this is true, from the front to the back.
+pub fn first_window(mut fits: impl FnMut(HWND) -> bool) -> Option<HWND> {
+    struct Search<'a> {
+        fits: &'a mut dyn FnMut(HWND) -> bool,
+        found: Option<HWND>,
+    }
+
+    extern "system" fn look_at(window: HWND, search: LPARAM) -> BOOL {
+        // SAFETY: the value of the function below, and nobody else uses it during the call
+        let search = unsafe { &mut *(search.0 as *mut Search) };
+        if (search.fits)(window) {
+            search.found = Some(window);
+        }
+        search.found.is_none().into()
+    }
+
+    let mut search = Search {
+        fits: &mut fits,
+        found: None,
+    };
+    // SAFETY: `search` lives longer than the call. The answer only says that the search ended early
+    let _ = unsafe { EnumWindows(Some(look_at), LPARAM((&raw mut search) as isize)) };
+    search.found
 }
