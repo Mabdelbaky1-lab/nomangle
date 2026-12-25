@@ -253,7 +253,9 @@ pub struct List {
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Page {
-    /// Which page of this window it is: one more for each `Act::Show` with other contents. Events carry it back, see `Event`. In `samples` it is 0, so `tests/drawn.rs` sets it to 0 before it compares.
+    /// Which page of this window it is: one more for each page with other contents, and events carry it back, see `Event`. It stays when only the marks of
+    /// the person are other ones: a double click marks a line and opens it with one and the same turn. In `samples` it is 0, so `tests/drawn.rs` sets it to 0
+    /// before it compares.
     pub turn: u32,
     /// One of `NAMES` or `NOT_DRAWN`. The window keeps the scroll place while the name stays the same.
     pub name: &'static str,
@@ -278,6 +280,21 @@ pub struct Page {
 }
 
 impl Page {
+    /// Can a person press this here? A grey button cannot be pressed, and the X always.
+    pub fn offers(&self, id: u16) -> bool {
+        let buttons = self.buttons.iter().chain(&self.foot);
+        let buttons = buttons.filter(|button| button.enabled);
+        let links = self.lines.iter().chain(&self.small);
+        let links = links.filter_map(|line| line.link.as_ref());
+        let mut all = buttons
+            .map(|button| button.id)
+            .chain(self.answers.iter().map(|answer| answer.id))
+            .chain(links.map(|(link, _)| *link))
+            .chain(self.list.iter().map(|_| id::LIST))
+            .chain([self.close]);
+        all.any(|offered| offered == id)
+    }
+
     /// What a screen reader says when the page appears.
     pub fn said(&self) -> String {
         let mut out = self.headline.clone();
@@ -290,13 +307,12 @@ impl Page {
 }
 
 /// Pages that no drawing shows. Each of them has the form of one that is drawn.
-pub const NOT_DRAWN: [&str; 6] = [
+pub const NOT_DRAWN: [&str; 5] = [
     "opening",   // as `waiting`: a large file is read, or Excel does not answer yet
     "comparing", // as `waiting`: Excel has saved, and there are many rows
     "undone",    // as `written`
     "forget",    // as `remove`
     "removed",   // as `remove`: the last step is left
-    "stopped",   // as `cannot-rows`: a question that nobody can say yes to at the moment
 ];
 
 /// The windows and their states that have a picture, in the order of the drawings (`look/01-first-en.png` …).

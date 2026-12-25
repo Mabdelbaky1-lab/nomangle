@@ -18,8 +18,10 @@ use nomangle_core::{
 use nomangle_flow::asking::{self, asks};
 use nomangle_flow::excerpt::{self, Reading};
 use nomangle_flow::folder::Stopped;
+use nomangle_flow::home::NotRemoved;
 use nomangle_flow::listing::Listing;
 use nomangle_flow::numbers::{Did, Numbers};
+use nomangle_flow::own::NotKept;
 use nomangle_flow::page::{Button, NAMES, NOT_DRAWN, Page, id};
 use nomangle_flow::pages::{self, Recent, Rescue, Second, Version, Waiting};
 use nomangle_flow::texts::Words;
@@ -484,22 +486,7 @@ fn every_window_is_the_one_that_was_drawn() {
     }
 }
 
-#[test]
-fn the_list_of_the_files_ends_at_some_point() {
-    let w = Words(Lang::En);
-    let file = |number| Recent {
-        name: format!("{number}.csv"),
-        path: format!("C:\\{number}.csv"),
-        last: None,
-        always: false,
-    };
-    let files: Vec<Recent> = (1..=60).map(file).collect();
-    let rows = pages::home(w, &files, 0, now()).list.unwrap().rows;
-    assert_eq!(rows.len(), 50);
-    assert_eq!(rows[0].cells[0].text, "1.csv", "the newest one");
-}
-
-/// The states that no drawing shows: each window with other facts, and the six pages of `NOT_DRAWN`.
+/// The states that no drawing shows: each window with other facts, and the pages of `NOT_DRAWN`.
 fn others(w: Words) -> Vec<(&'static str, Page)> {
     let then = at("2026-12-21T09:10:00");
     let kept = Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
@@ -534,9 +521,17 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         file: vec![],
     };
     let waits = pages::waiting(w, FILE, &waiting);
+    let unsaid_changes = reasons::not_removed(w, &NotRemoved::Pending(FILE.into()));
+    let still_open = reasons::not_removed(w, &NotRemoved::Open(FILE.into()));
     let locked = not_written(w, Trouble::Gone, None, kept);
     let own_rights = not_written(w, Trouble::OwnRights, None, kept);
-    let own_folder = reasons::own_folder(w, Trouble::Full, kept);
+    let own_folder = reasons::own_folder(
+        w,
+        &NotKept {
+            trouble: Trouble::Full,
+            path: kept.into(),
+        },
+    );
     vec![
         (
             "in the folder for downloads",
@@ -645,19 +640,15 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
             "undone from the list of files",
             pages::undone(w, FILE, then, now(), false),
         ),
-        ("forget", pages::forget(w, FILE, 1 << 20, false)),
+        ("forget", pages::forget(w, FILE, 1 << 20, &[])),
         (
             "forget what is not written",
-            pages::forget(w, FILE, 1 << 20, true),
+            pages::forget(w, FILE, 1 << 20, &unsaid_changes),
         ),
         ("removed", pages::removed(w, "C:\\Tools\\nomangle.exe")),
         (
             "still open",
-            pages::stopped(
-                w,
-                w.t("remove.head", &[]),
-                vec![w.t("remove.open", &[("file", FILE)])],
-            ),
+            pages::with_reason(pages::remove(w, None, true), &still_open),
         ),
     ]
 }
@@ -715,7 +706,7 @@ fn what_cannot_be_done_is_grey_or_not_there() {
 #[test]
 fn the_blue_button_never_deletes_for_good() {
     let w = Words(Lang::En);
-    assert_eq!(pages::forget(w, FILE, 1, false).main, Some(id::HARMLESS));
+    assert_eq!(pages::forget(w, FILE, 1, &[]).main, Some(id::HARMLESS));
     // the box that keeps the earlier versions is ticked
     let remove = pages::remove(w, Some(1), true);
     assert_eq!(remove.tick.map(|tick| tick.on), Some(true));

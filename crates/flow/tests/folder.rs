@@ -12,7 +12,7 @@ use std::path::Path;
 
 use fake::{Break, DOCUMENTS, EXCEL, HOME, Hold, Pc, Program};
 use nomangle_core::{Alphabet, Choice, Kind, Layout, Remembered, Reply, State, Stop, Who};
-use nomangle_flow::folder::{Finished, Folder, Old, Stopped};
+use nomangle_flow::folder::{Finished, Folder, Old, Place, Stopped};
 use nomangle_flow::home::{Home, NoWorkbook, NotRemoved, Removed};
 use nomangle_flow::numbers::Did;
 use nomangle_flow::own::NotKept;
@@ -921,11 +921,8 @@ fn pc_to_leave() -> Pc {
         let home = Home(&world);
         start(&world, NORTH).unwrap();
         take(&world, CSV).unwrap().seen(&world, SAVED, true);
-        home.keep_settings(&Settings {
-            language: Some(Lang::Ar),
-            place: None,
-        })
-        .unwrap();
+        home.change_settings(|settings| settings.language = Some(Lang::Ar))
+            .unwrap();
         home.keep_layout("titles", &layout(7.5)).unwrap();
         home.log(Logged::Written);
         home.licences().unwrap();
@@ -1067,12 +1064,14 @@ fn remove_touches_nothing_while_something_is_open_or_not_written() {
     }
 }
 
-/// A writing broke off in the worst way, and no file has the name of the CSV any more. Then its last copy can be the one in our folder.
+/// A writing broke off in the worst way, and no file has the name of the CSV any more. Then its last copy can be the one in our folder, and without the
+/// program nobody would bring it home.
 #[test]
-fn the_copies_of_a_lost_csv_stay_until_it_is_back() {
-    let deletes: [fn(Program) -> Result<(), NotRemoved>; 2] = [
+fn nothing_goes_before_a_lost_csv_is_back() {
+    let deletes: [fn(Program) -> Result<(), NotRemoved>; 3] = [
         |world| Home(&world).forget(&take(&world, CSV)?),
         |world| Home(&world).remove(false).map(drop),
+        |world| Home(&world).remove(true).map(drop),
     ];
     for delete in deletes {
         for way in [Break::Lost, Break::Vanished] {
@@ -1101,10 +1100,34 @@ fn the_copies_of_a_lost_csv_stay_until_it_is_back() {
             assert_eq!(pc.run(delete).unwrap(), Err(wanted), "{way:?}");
             assert_eq!((pc.list(HOME), pc.has_entry()), (ours, true), "{way:?}");
 
+            // another program has `state.json` at this moment, so nobody can say whether something broke off
+            pc.at("read state.json", Break::Error(Trouble::InUse));
+            let unknown = pc.run(delete).unwrap();
+            assert!(matches!(unknown, Err(NotRemoved::NotKept(_))), "{way:?}");
+            assert_eq!(pc.read(CSV), None);
+
             assert_eq!(pc.run(delete).unwrap(), Ok(()), "{way:?}");
             assert_eq!(pc.read(CSV).unwrap(), THREE, "{way:?}");
-            assert_eq!(files_of(&pc, CSV), [""; 0]);
         }
+    }
+}
+
+/// Only where a writing broke off somebody looks for the CSV: it can lie on a server that does not answer.
+#[test]
+fn remove_waits_for_no_server() {
+    let far = "//server/lists/prices.csv";
+    for keep_versions in [true, false] {
+        let pc = pc_with_versions();
+        pc.write(far, ONE);
+        pc.run(|world| {
+            take(&world, CSV).unwrap().seen(&world, SAVED, true);
+            let (mut folder, _) = start(&world, far).unwrap();
+            write(&world, &mut folder, TWO).unwrap();
+        });
+        pc.unplug("//server/lists");
+        let removed = pc.run(|world| Home(&world).remove(keep_versions));
+        assert!(removed.unwrap().is_ok());
+        assert_eq!(pc.waits(), 0);
     }
 }
 
@@ -1125,21 +1148,38 @@ fn remove_touches_nothing_when_windows_keeps_the_entry() {
 #[test]
 fn settings_are_kept_and_damage_counts_as_empty() {
     let pc = Pc::new();
-    let settings = Settings {
-        language: Some(Lang::Ar),
-        place: None,
+    let place = Place {
+        left: 40,
+        top: 30,
+        width: 800,
+        height: 600,
     };
     let path = Path::new(HOME).join("settings.json");
     pc.run(|world| {
         let home = Home(&world);
+        let language = |lang| home.change_settings(|settings| settings.language = Some(lang));
         assert_eq!(home.settings(), Settings::default());
-        home.keep_settings(&settings).unwrap();
-        assert_eq!(home.settings(), settings);
-        let before = pc.about(&path).unwrap().exact;
-        home.keep_settings(&settings).unwrap();
-        assert_eq!(pc.about(&path).unwrap().exact, before, "nothing new");
+        language(Lang::Ar).unwrap();
+        home.change_settings(|settings| settings.place = Some(place))
+            .unwrap();
+        let both = Settings {
+            language: Some(Lang::Ar),
+            place: Some(place),
+        };
+        assert_eq!(home.settings(), both, "one does not forget the other");
+
+        let written = pc.about(&path).unwrap().exact;
+        language(Lang::Ar).unwrap();
+        assert_eq!(pc.about(&path).unwrap().exact, written, "nothing new");
+        // a virus scanner has the file at this moment: then nothing is written, and nothing is forgotten
+        pc.at("read settings.json", Break::Error(Trouble::InUse));
+        assert!(language(Lang::En).is_err());
+        assert_eq!(home.settings(), both);
+
         pc.write(&path, "{\"language\":");
         assert_eq!(home.settings(), Settings::default());
+        language(Lang::En).unwrap();
+        assert_eq!(home.settings().language, Some(Lang::En));
     });
 }
 

@@ -99,12 +99,18 @@ impl<W: World> Home<'_, W> {
         Own(self.0).json_or_nothing(&self.path(SETTINGS))
     }
 
-    pub fn keep_settings(&self, settings: &Settings) -> Result<(), NotKept> {
-        if self.settings() == *settings {
+    /// Another window of ours can have changed the other one of the two, so they are read again. When that is not possible at the moment, nothing is
+    /// written, or it would be forgotten.
+    pub fn change_settings(&self, change: impl FnOnce(&mut Settings)) -> Result<(), NotKept> {
+        let (own, path) = (Own(self.0), self.path(SETTINGS));
+        let before: Settings = own.read_json(&path)?.unwrap_or_default();
+        let mut settings = before;
+        change(&mut settings);
+        if settings == before {
             return Ok(());
         }
-        Own(self.0).make_folder(&self.0.home())?;
-        Own(self.0).keep_json(&self.path(SETTINGS), settings)
+        own.make_folder(&self.0.home())?;
+        own.keep_json(&path, &settings)
     }
 
     /// Widths, hidden columns and fixed rows of the last workbook with these titles. `key`: `nomangle_core::layout_key`.

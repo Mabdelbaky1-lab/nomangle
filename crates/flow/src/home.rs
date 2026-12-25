@@ -15,7 +15,7 @@ use nomangle_core::Note;
 use crate::folder::{ANSWERS, Finished, Folder, NOTE, ORIGINAL, Old, Stopped, Workbook, Written};
 use crate::names::{self, name_of, sha256};
 use crate::own::{NotKept, Own, with_end};
-use crate::shared;
+use crate::shared::{self, Logged};
 use crate::texts::Words;
 use crate::world::{Trouble, World};
 
@@ -369,13 +369,38 @@ impl<W: World> Home<'_, W> {
         second.save(self.0)
     }
 
+    // ---- an earlier version
+
+    /// Brings the version with this number back, and writes it into the log.
+    pub fn undo(&self, folder: &mut Folder, number: usize) -> Result<(), Stopped> {
+        self.logged(folder.undo(self.0, Some(number)))
+    }
+
+    /// The same after the two worst ends: what stood in the CSV before.
+    pub fn put_back(&self, folder: &mut Folder) -> Result<(), Stopped> {
+        self.logged(folder.put_back(self.0))
+    }
+
+    fn logged(&self, undone: Result<bool, Stopped>) -> Result<(), Stopped> {
+        self.log(match undone {
+            Ok(_) => Logged::Undone,
+            Err(why) => Logged::Stopped(why.stop.code()),
+        });
+        undone.map(drop)
+    }
+
     // ---- all of them
+
+    /// Our folder is on this PC.
+    pub fn is_there(&self) -> bool {
+        self.0.names(&self.0.home()).is_ok()
+    }
 
     /// At every start: a writing that broke off is brought to its end, also when another CSV is opened today.
     pub fn finish_writings(&self) {
         for mut folder in self.folders().unwrap_or_default() {
             // only these: the others may lie on servers that do not answer
-            if folder.is_unfinished(self.0) && self.0.claim(&folder.card.csv) {
+            if folder.is_unfinished(self.0) == Ok(true) && self.0.claim(&folder.card.csv) {
                 // what cannot be done now is said when this CSV is opened
                 let _ = folder.load(self.0);
                 self.0.release(&folder.card.csv);
@@ -388,6 +413,14 @@ impl<W: World> Home<'_, W> {
         let folders = self.folders().unwrap_or_default();
         let books = folders.iter().map(|folder| self.size_of_workbook(folder));
         self.0.size_of(&self.path(FILES)) + books.sum::<u64>()
+    }
+
+    /// How much of it "Remove" keeps when the box is ticked. `None`: nothing, so there is nothing to ask.
+    pub fn size_of_versions(&self) -> Option<u64> {
+        let folders = self.folders().unwrap_or_default().into_iter();
+        let kept = folders.filter(|folder| folder.is_worth_keeping(self.0));
+        let sizes = kept.map(|folder| self.size_of(&folder));
+        sizes.reduce(|all, size| all + size)
     }
 
     /// The same for one CSV.
@@ -418,8 +451,11 @@ impl<W: World> Home<'_, W> {
         Ok(folder.delete(self.0)?)
     }
 
-    /// Before a copy goes: when the last writing broke off, it can be the only one that is left of this CSV.
+    /// When the last writing broke off, our copy can be the only one that is left of this CSV, and only we know where it belongs.
     fn bring_in_order(&self, folder: &Folder) -> Result<(), NotRemoved> {
+        if !folder.is_unfinished(self.0)? {
+            return Ok(());
+        }
         let loaded = folder.clone().load(self.0);
         loaded.map(drop).map_err(|why| NotRemoved::Broken {
             file: name_of(&folder.card.csv),
@@ -434,7 +470,7 @@ impl<W: World> Home<'_, W> {
         let home = self.0.home();
         let was_there = self.0.open_with() || !Own(self.0).names(&home)?.is_empty();
         let folders = self.every_folder()?;
-        let removed = self.may_all_go(&folders, keep_versions).and_then(|()| {
+        let removed = self.may_all_go(&folders).and_then(|()| {
             let entry = self.0.set_open_with(false);
             entry.map_err(|error| NotRemoved::Entry(self.0.trouble(&error, &self.0.exe())))?;
             for folder in &folders {
@@ -454,7 +490,7 @@ impl<W: World> Home<'_, W> {
     }
 
     /// First a look at all of them, so either everything goes or nothing.
-    fn may_all_go(&self, folders: &[Folder], keep_versions: bool) -> Result<(), NotRemoved> {
+    fn may_all_go(&self, folders: &[Folder]) -> Result<(), NotRemoved> {
         for folder in folders {
             let name = || name_of(&folder.card.csv);
             if !self.0.claim(&folder.card.csv) {
@@ -465,9 +501,7 @@ impl<W: World> Home<'_, W> {
                 Old::InExcel => return Err(NotRemoved::Open(name())),
                 Old::Perhaps(_) => return Err(NotRemoved::Pending(name())),
             }
-            if !keep_versions {
-                self.bring_in_order(folder)?;
-            }
+            self.bring_in_order(folder)?;
         }
         Ok(())
     }

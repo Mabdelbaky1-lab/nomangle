@@ -3,6 +3,8 @@
 //! Plain facts go in, a [`Page`] comes out. Nothing in here reads a file or decides what comes next. The numbers of the controls say what a click means, and
 //! `session.rs` does it.
 
+use std::iter::repeat;
+
 use nomangle_core::{Damage, FileHarm, Harm, HarmAt};
 
 use crate::excerpt::Reading;
@@ -69,6 +71,17 @@ fn plain(lines: Vec<String>) -> Vec<Text> {
     lines.into_iter().map(Text::plain).collect()
 }
 
+/// The same window, and below its sentences why something was not possible just now. So the person can put it right and press once more.
+pub fn with_reason(page: Page, why: &[String]) -> Page {
+    let tones = [Tone::Warning].into_iter().chain(repeat(Tone::Plain));
+    let why = why.iter().zip(tones);
+    let why = why.map(|(line, tone)| Text::plain(line).toned(tone));
+    Page {
+        lines: page.lines.into_iter().chain(why).collect(),
+        ..page
+    }
+}
+
 // ---- the start ----
 
 /// As long as no CSV was opened. `open_with`: the box, ticked at the first start. `program`: what Windows opens for .xlsx.
@@ -116,9 +129,6 @@ pub struct Recent {
     pub always: bool,
 }
 
-/// So many files stand in the window `home`. Who looks for an older one opens it as every other CSV, and it is known.
-const MOST_RECENT: usize = 50;
-
 /// Every later start. `files`: the newest first, at least one.
 pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
     let column = |key, share| Column::new(w.t(key, &[]), share, ColumnKind::Plain);
@@ -136,11 +146,7 @@ pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
                 column("home.recent.what", 28),
                 column("home.recent.asks", 17),
             ],
-            rows: files
-                .iter()
-                .take(MOST_RECENT)
-                .map(|file| recent(w, file, now))
-                .collect(),
+            rows: files.iter().map(|file| recent(w, file, now)).collect(),
             selected: chosen.map(|_| selected),
             search: None,
         }),
@@ -608,17 +614,6 @@ pub fn rescue(w: Words, file: &str, what: Rescue) -> Page {
     }
 }
 
-/// Something that a person has asked for cannot be done at the moment: `headline` is the question, `why` the reason.
-pub fn stopped(w: Words, headline: String, why: Vec<String>) -> Page {
-    Page {
-        headline,
-        lines: plain(why),
-        buttons: vec![harmless(w, "b.close")],
-        main: Some(id::HARMLESS),
-        ..question("stopped", 470, Sign::Warning, w.app())
-    }
-}
-
 // ---- what Excel alone would do ----
 
 /// `examples`: for everything that would happen to the file as a whole, what stands there now and what would stand there then.
@@ -763,17 +758,14 @@ pub fn removed(w: Words, exe: &str) -> Page {
     }
 }
 
-/// "Delete the copies of this file". Nothing brings them back, so "Cancel" is the blue one. `pending`: something in the workbook is not in the CSV.
-pub fn forget(w: Words, file: &str, bytes: u64, pending: bool) -> Page {
-    let shown = isolated(file);
-    let warning = pending.then(|| {
-        let line = w.s("remove.pending", &[("file", &shown)]);
-        line.toned(Tone::Warning)
-    });
+/// "Delete the copies of this file". Nothing brings them back, so "Cancel" is the blue one. `warnings`: what would be lost besides the versions.
+pub fn forget(w: Words, file: &str, bytes: u64, warnings: &[String]) -> Page {
     let body = w.s("forget.body", &[("size", &isolated(&size(bytes)))]);
+    let warnings = warnings.iter().map(Text::plain);
+    let warnings = warnings.map(|line| line.toned(Tone::Warning));
     Page {
-        headline: w.t("forget.head", &[("file", &shown)]),
-        lines: [body].into_iter().chain(warning).collect(),
+        headline: w.t("forget.head", &[("file", &isolated(file))]),
+        lines: [body].into_iter().chain(warnings).collect(),
         buttons: vec![button(w, id::ANSWER, "forget.do"), harmless(w, "b.cancel")],
         main: Some(id::HARMLESS),
         ..question("forget", 470, Sign::Ask, w.app())

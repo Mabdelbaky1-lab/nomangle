@@ -4,6 +4,7 @@
 
 pub mod asking;
 pub mod compared;
+pub mod copies;
 pub mod csv;
 pub mod excerpt;
 pub mod facts;

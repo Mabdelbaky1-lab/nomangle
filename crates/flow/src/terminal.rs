@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use nomangle_core::{Alphabet, FileHarm, Harm, HarmAt, Stop, Table, damage, short_pair};
 
+use crate::copies;
 use crate::csv::{self, Csv, NotOpened};
 use crate::folder::{Folder, Stopped};
 use crate::harm;
@@ -12,9 +13,8 @@ use crate::home::{Home, Removed};
 use crate::names::name_of;
 use crate::reasons;
 use crate::shape::Shape;
-use crate::shared::Logged;
 use crate::texts::{Words, isolated, number, shown, unframed};
-use crate::world::{Lang, Trouble, World};
+use crate::world::{Lang, World};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
@@ -233,9 +233,7 @@ impl<W: World> Terminal<'_, W> {
         if path.to_str().is_none() {
             return Err(NotOpened::NoName.said(self.w).into());
         }
-        let taken = Home(self.world).take(path);
-        let taken = taken.map_err(|why| reasons::own_folder(self.w, why.trouble, &why.path))?;
-        let mut folder = taken.ok_or_else(|| vec![self.about(path, "remove.open")])?;
+        let mut folder = copies::take(self.world, self.w, path)?;
         let loaded = folder.load(self.world);
         loaded.map_err(|why| self.not_undone(&folder, why, &folder.path))?;
         Ok(folder)
@@ -252,15 +250,10 @@ impl<W: World> Terminal<'_, W> {
             return Err(vec![self.about(path, "no.nothing-to-undo")].into());
         };
         let kept = folder.version_at(number).unwrap_or_default();
-        let result = folder.undo(self.world, Some(number));
-        Home(self.world).log(match result {
-            Ok(_) => Logged::Undone,
-            Err(Stopped { stop, .. }) => Logged::Stopped(stop.code()),
-        });
-        result.map_err(|why| self.not_undone(&folder, why, &kept))?;
-        // the one that stood in the CSV until now is the newest of all
-        let last = folder.state.backups.len().checked_sub(1);
-        let before = last.and_then(|last| folder.version_at(last));
+        let undone = Home(self.world).undo(&mut folder, number);
+        undone.map_err(|why| self.not_undone(&folder, why, &kept))?;
+        // what stood in the CSV until now
+        let before = folder.newest(self.world).map(|(_, path)| path);
         let values = [
             ("file", &*isolated(&name_of(path))),
             ("time", &self.w.time_inside(version.at(), self.world.now())),
@@ -270,9 +263,7 @@ impl<W: World> Terminal<'_, W> {
     }
 
     fn not_undone(&self, folder: &Folder, why: Stopped, kept: &Path) -> No {
-        let is_open = why.why == Some(Trouble::InUse);
-        let holder = is_open.then(|| self.world.holder(&folder.card.csv));
-        let holder = holder.flatten();
+        let holder = folder.holder(self.world, why);
         No {
             why: reasons::not_undone(self.w, folder, why, holder.as_deref(), kept),
             code: match why.stop {
