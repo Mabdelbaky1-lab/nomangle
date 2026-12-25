@@ -262,6 +262,8 @@ fn in_a_network_folder_a_csv_with_the_rights_of_its_folder_is_swapped() {
         return;
     };
     let files = Three::in_folder(&share.folder());
+    assert!(is_on_a_server(&files.csv));
+    assert!(!is_on_a_server(&folder.0.join("list.csv")));
     fs::write(mark_of(&files.csv), FROM_THE_INTERNET).unwrap();
     let first_try = replace(&files.new, &files.csv, &files.old, REPLACE_FILE_FLAGS(0));
     assert_eq!(
@@ -314,6 +316,11 @@ fn a_file_is_the_same_under_every_path_that_leads_to_it() {
     assert!(
         are_the_same(&csv, &shouted),
         "not there: the letters decide"
+    );
+    assert_eq!(
+        resolved(&link.join("Orders.csv")).unwrap(),
+        csv,
+        "its folder is there"
     );
     assert!(!are_the_same(&csv, &other));
 }

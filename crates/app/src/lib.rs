@@ -15,6 +15,8 @@ pub mod files;
 #[cfg(windows)]
 pub mod open_with;
 #[cfg(windows)]
+pub mod real;
+#[cfg(windows)]
 pub mod registry;
 #[cfg(windows)]
 pub mod shell;

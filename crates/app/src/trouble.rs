@@ -17,6 +17,8 @@ pub const UNABLE_TO_REMOVE_REPLACED: i32 = 1175;
 pub const UNABLE_TO_MOVE_REPLACEMENT: i32 = 1176;
 /// The worst moment of a swap: the old CSV has its second name already, and the new one is not in its place yet.
 pub const UNABLE_TO_MOVE_REPLACEMENT_2: i32 = 1177;
+/// For the rare mistake that did not come from Windows. Its own words fit too: "An internal error occurred."
+pub const INTERNAL_ERROR: i32 = 1359;
 
 /// Why a swap was not even tried. No number of Windows says it, so it travels inside an `io::Error`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

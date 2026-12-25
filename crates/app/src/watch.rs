@@ -4,6 +4,7 @@
 //! watched, but its news are never trusted: they only say when to look. And the file is looked at every two seconds anyway, because news get lost.
 
 use std::io;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nomangle_flow::world::Held;
@@ -45,6 +46,12 @@ pub trait Eyes {
 pub enum News {
     Saved(Vec<u8>),
     Closed,
+}
+
+/// The small file that says "somebody has this open": the one of Excel, and the one of LibreOffice.
+pub fn owner_files(workbook: &Path) -> [PathBuf; 2] {
+    let name = workbook.file_name().unwrap_or_default().to_string_lossy();
+    [format!("~${name}"), format!(".~lock.{name}#")].map(|name| workbook.with_file_name(name))
 }
 
 const LOOK: Duration = Duration::from_secs(2);

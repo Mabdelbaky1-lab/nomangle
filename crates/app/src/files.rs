@@ -187,12 +187,31 @@ pub fn may_make_files_in(folder: &Path) -> bool {
     open_only_for(FILE_ADD_FILE, folder).is_ok()
 }
 
-/// The path that everybody writes for this file: links followed, the full names of the folders. When Windows cannot say it (the file is
-/// not there, or it lies on a drive in memory), the path as it was given, from its drive on.
+/// Is this file on another PC? Then Windows cannot say everything about it that it knows of a file here.
+pub fn is_on_a_server(file: &Path) -> bool {
+    const DRIVE_REMOTE: u32 = 4; // stands in a part of the crate `windows` that we do not need for anything else
+    let drive = file.ancestors().last().unwrap_or(file);
+    // SAFETY: a text that ends with a zero and lives longer than the call
+    unsafe { GetDriveTypeW(&HSTRING::from(drive)) == DRIVE_REMOTE }
+}
+
+/// The path that everybody writes for this file: links followed, the full names of the folders. The same one when the file itself is missing, because a
+/// power cut can take the name of a CSV for a while. When Windows cannot say it (a drive in memory, a server that is gone): the path as it was given.
 pub fn resolved(path: &Path) -> io::Result<PathBuf> {
-    match fs::canonicalize(path) {
+    let full = match (path.parent(), path.file_name()) {
+        (Some(folder), Some(name)) => fs::canonicalize(path).or_else(|_| {
+            let folder = if folder.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                folder
+            };
+            Ok(fs::canonicalize(folder)?.join(name))
+        }),
+        _ => fs::canonicalize(path),
+    };
+    match full {
         Ok(full) => Ok(as_a_person_writes_it(&full).unwrap_or(full)),
-        Err(_) => std::path::absolute(path),
+        Err::<_, io::Error>(_) => std::path::absolute(path),
     }
 }
 

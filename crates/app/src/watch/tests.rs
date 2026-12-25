@@ -366,3 +366,18 @@ fn a_file_that_nobody_touches_is_not_read_all_the_time() {
         "once at the beginning, then only its outline is asked"
     );
 }
+
+#[test]
+fn both_programs_put_their_file_beside_the_workbook() {
+    let [excel, other] = owner_files(Path::new(
+        "work/\u{642}\u{627}\u{626}\u{645}\u{629} $.csv.xlsx",
+    ));
+    assert_eq!(
+        excel,
+        Path::new("work/~$\u{642}\u{627}\u{626}\u{645}\u{629} $.csv.xlsx")
+    );
+    assert_eq!(
+        other,
+        Path::new("work/.~lock.\u{642}\u{627}\u{626}\u{645}\u{629} $.csv.xlsx#")
+    );
+}
