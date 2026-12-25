@@ -5,7 +5,9 @@
 pub mod excerpt;
 pub mod folder;
 pub mod harm;
+pub mod names;
 pub mod numbers;
+pub mod own;
 pub mod page;
 pub mod pages;
 pub mod reasons;
