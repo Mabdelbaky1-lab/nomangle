@@ -1,9 +1,12 @@
 //! Everything that only the PC can do. On Windows it is real; in the tests it is a small world in memory in which files are locked, vanish and change.
 
+use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use nomangle_core::{Alphabet, Disk, Region};
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
@@ -23,7 +26,8 @@ impl Lang {
 }
 
 /// The clock of the PC, as the person sees it.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Moment {
     pub year: u16,
     pub month: u8,
@@ -31,6 +35,100 @@ pub struct Moment {
     pub hour: u8,
     pub minute: u8,
     pub second: u8,
+}
+
+impl Moment {
+    /// `14:32`
+    pub fn clock(self) -> String {
+        format!("{:02}:{:02}", self.hour, self.minute)
+    }
+    /// The number of its day: one more for each day of the calendar.
+    pub fn day_number(self) -> i64 {
+        // Count from March, so the day that is not always there is the last one of its year.
+        let (month, year) = match self.month {
+            1 | 2 => (i64::from(self.month) + 9, i64::from(self.year) - 1),
+            _ => (i64::from(self.month) - 3, i64::from(self.year)),
+        };
+        let leap_days = year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400);
+        year * 365 + leap_days + (month * 153 + 2).div_euclid(5) + i64::from(self.day)
+    }
+}
+
+/// `2026-12-25T07:14:05`: in our files and in the log.
+impl fmt::Display for Moment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Moment {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second,
+        } = self;
+        write!(
+            f,
+            "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}"
+        )
+    }
+}
+
+impl FromStr for Moment {
+    type Err = NoMoment;
+
+    fn from_str(text: &str) -> Result<Moment, NoMoment> {
+        let (date, time) = text.split_once('T').ok_or(NoMoment)?;
+        let [year, month, day] = numbers(date, '-').ok_or(NoMoment)?;
+        let [hour, minute, second] = numbers(time, ':').ok_or(NoMoment)?;
+        let small = |number: u16, from, to| {
+            let number = u8::try_from(number).map_err(|_| NoMoment)?;
+            (from..=to)
+                .contains(&number)
+                .then_some(number)
+                .ok_or(NoMoment)
+        };
+        Ok(Moment {
+            year,
+            month: small(month, 1, 12)?,
+            day: small(day, 1, 31)?,
+            hour: small(hour, 0, 23)?,
+            minute: small(minute, 0, 59)?,
+            second: small(second, 0, 59)?,
+        })
+    }
+}
+
+fn numbers(text: &str, sign: char) -> Option<[u16; 3]> {
+    let parts: Vec<u16> = text
+        .split(sign)
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    parts.try_into().ok()
+}
+
+/// This text is no time that we wrote.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct NoMoment;
+
+impl fmt::Display for NoMoment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("no time like 2026-12-25T07:14:05")
+    }
+}
+
+impl std::error::Error for NoMoment {}
+
+impl From<Moment> for String {
+    fn from(moment: Moment) -> String {
+        moment.to_string()
+    }
+}
+
+impl TryFrom<String> for Moment {
+    type Error = NoMoment;
+
+    fn try_from(text: String) -> Result<Moment, NoMoment> {
+        text.parse()
+    }
 }
 
 /// Why a file could not be read or written, after all tries. Each one has its own sentence.
@@ -118,4 +216,51 @@ pub trait World: Disk {
     fn open_with(&self) -> bool;
     /// Makes the five entries for this person, or takes exactly these five away. Nothing happens when it is so already.
     fn set_open_with(&self, on: bool) -> io::Result<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn day(text: &str) -> i64 {
+        let moment: Moment = format!("{text}T12:00:00").parse().unwrap();
+        moment.day_number()
+    }
+
+    #[test]
+    fn days_are_counted_by_the_calendar() {
+        for (one, next) in [
+            ("2026-12-31", "2027-01-01"),
+            ("2026-02-28", "2026-03-01"),
+            ("2028-02-28", "2028-02-29"),
+            ("2028-02-29", "2028-03-01"),
+            ("2100-02-28", "2100-03-01"),
+            ("2000-02-29", "2000-03-01"),
+        ] {
+            assert_eq!(day(next) - day(one), 1, "{one}");
+        }
+        assert_eq!(day("2027-12-25") - day("2026-12-25"), 365);
+        assert_eq!(day("2400-01-01") - day("2000-01-01"), 146_097);
+    }
+
+    #[test]
+    fn a_time_is_written_and_read_again() {
+        let text = "2026-12-05T07:04:09";
+        let moment: Moment = text.parse().unwrap();
+        assert_eq!(moment.to_string(), text);
+        assert_eq!(serde_json::to_string(&moment).unwrap(), format!("{text:?}"));
+        for bad in [
+            "",
+            "2026-12-05",
+            "2026-12-05 07:04:09",
+            "2026-13-05T07:04:09",
+            "2026-12-05T24:04:09",
+            "2026-12-05T07:04",
+            "2026-12-05T07:04:09:10",
+            "2026-12-00T07:04:09",
+            "2026-12-05T07:-4:09",
+        ] {
+            assert_eq!(bad.parse::<Moment>(), Err(NoMoment), "{bad}");
+        }
+    }
 }

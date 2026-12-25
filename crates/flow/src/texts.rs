@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use crate::page::Text;
-use crate::world::Lang;
+use crate::world::{Lang, Moment};
 
 static ALL: LazyLock<HashMap<String, [String; 2]>> = LazyLock::new(|| {
     let text = include_str!("../../../texts.csv").trim_start_matches('\u{feff}');
@@ -155,6 +155,78 @@ pub fn line(key: &str, lang: Lang, values: &[(&str, &str)], link: u16) -> Text {
     }
 }
 
+/// The sentences of one language, by short names: every window needs many of them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Words(pub Lang);
+
+impl Words {
+    pub fn t(self, key: &str, values: &[(&str, &str)]) -> String {
+        text(key, self.0, values)
+    }
+    /// With a number, and nothing else in it.
+    pub fn n(self, key: &str, n: usize) -> String {
+        counted(key, n, self.0, &[])
+    }
+    /// A sentence without a link.
+    pub fn s(self, key: &str, values: &[(&str, &str)]) -> Text {
+        Text::plain(self.t(key, values))
+    }
+    /// A sentence with a link.
+    pub fn link(self, key: &str, values: &[(&str, &str)], id: u16) -> Text {
+        line(key, self.0, values, id)
+    }
+    pub fn app(self) -> String {
+        self.t("app.name", &[])
+    }
+    /// `products.csv - NoMangle`, for the title bar.
+    pub fn titled(self, file: &str) -> String {
+        format!("{} - {}", isolated(file), self.app())
+    }
+    /// `products.csv: 3 cells changed, 1 row added`
+    pub fn head(self, file: &str, parts: &[String]) -> String {
+        let parts = self.joined(parts);
+        self.t("part.head", &[("file", &isolated(file)), ("parts", &parts)])
+    }
+    /// The parts of a headline in one line.
+    pub fn joined(self, parts: &[String]) -> String {
+        parts.join(&self.t("part.join", &[]))
+    }
+    /// The time of a writing at the start of a line, or alone: `Yesterday at 16:48`, `21 Dec 2026, 09:10`.
+    pub fn time(self, at: Moment, now: Moment) -> String {
+        self.time_as(
+            at,
+            now,
+            [
+                "time.today.start",
+                "time.yesterday.start",
+                "time.date.start",
+            ],
+        )
+    }
+    /// The same inside a sentence: `yesterday at 16:48`, `on 21 Dec 2026 at 09:10`.
+    pub fn time_inside(self, at: Moment, now: Moment) -> String {
+        self.time_as(at, now, ["time.today", "time.yesterday", "time.date"])
+    }
+    fn time_as(self, at: Moment, now: Moment, [today, yesterday, date]: [&str; 3]) -> String {
+        let clock = isolated(&at.clock());
+        match now.day_number() - at.day_number() {
+            0 => self.t(today, &[("clock", &clock)]),
+            1 => self.t(yesterday, &[("clock", &clock)]),
+            _ => {
+                let month = self.t(&format!("month.{}", at.month), &[]);
+                let (day, year) = (at.day.to_string(), at.year.to_string());
+                let values = [
+                    ("day", &*day),
+                    ("month", &month),
+                    ("year", &year),
+                    ("clock", &clock),
+                ];
+                self.t(date, &values)
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,6 +321,48 @@ mod tests {
         assert_eq!(
             [0, 12, 999, 1579, 1_048_576].map(number),
             ["0", "12", "999", "1,579", "1,048,576"]
+        );
+    }
+
+    #[test]
+    fn a_time_is_said_as_a_person_says_it() {
+        let at = |year, month, day, hour, minute| Moment {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second: 59,
+        };
+        let now = at(2027, 1, 1, 0, 5);
+        let plain = |text: String| text.replace(['\u{202a}', '\u{202c}'], "");
+        for (then, alone, inside) in [
+            (at(2027, 1, 1, 0, 1), "Today at 00:01", "today at 00:01"),
+            // the calendar decides, not 24 hours: it was yesterday, ten minutes ago
+            (
+                at(2026, 12, 31, 23, 55),
+                "Yesterday at 23:55",
+                "yesterday at 23:55",
+            ),
+            (
+                at(2026, 12, 30, 9, 10),
+                "30 Dec 2026, 09:10",
+                "on 30 Dec 2026 at 09:10",
+            ),
+            // somebody has set the clock back since
+            (
+                at(2027, 1, 2, 9, 10),
+                "2 Jan 2027, 09:10",
+                "on 2 Jan 2027 at 09:10",
+            ),
+        ] {
+            assert_eq!(plain(Words(Lang::En).time(then, now)), alone);
+            assert_eq!(plain(Words(Lang::En).time_inside(then, now)), inside);
+        }
+        let then = at(2026, 12, 21, 9, 10);
+        assert_eq!(
+            plain(Words(Lang::Ar).time(then, now)),
+            "21 ديسمبر 2026، 09:10"
         );
     }
 

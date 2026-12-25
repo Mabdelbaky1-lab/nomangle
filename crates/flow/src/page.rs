@@ -33,7 +33,12 @@ pub mod id {
     pub const LICENCES: u16 = 26;
     pub const FORGET: u16 = 27; // "Delete the copies of this file"
     pub const ANSWER: u16 = 30; // 30 to 39: the answers of a question, from the top
-    pub const LINK: u16 = 40; // 40 to 49: the links in the sentences, from the top
+    pub const LINK: u16 = 40; // 40 to 49: the links in the sentences. Each one means the same in every window
+    pub const DECIDE: u16 = LINK; // the first question that is still open
+    pub const ORDER: u16 = LINK + 1; // the rows in the new order, or in the old one again
+    pub const DAMAGE: u16 = LINK + 2; // what Excel alone would change
+    pub const PLAIN_LOOK: u16 = LINK + 3; // forget how the columns looked last time
+    pub const ALPHABETS: u16 = LINK + 4; // all of them, not only the likely ones
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -74,6 +79,25 @@ pub struct Text {
     pub tone: Tone,
 }
 
+impl Text {
+    pub fn plain(text: impl Into<String>) -> Text {
+        Text {
+            text: text.into(),
+            ..Text::default()
+        }
+    }
+    /// The whole sentence is a link.
+    pub fn all_link(text: String, id: u16) -> Text {
+        Text {
+            link: Some((id, 0..text.len())),
+            ..Text::plain(text)
+        }
+    }
+    pub fn toned(self, tone: Tone) -> Text {
+        Text { tone, ..self }
+    }
+}
+
 /// A line of the person's file, exact, in letters of equal width. `mark`: these bytes are the mistake.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Excerpt {
@@ -104,6 +128,20 @@ pub struct Button {
     pub enabled: bool,
 }
 
+impl Button {
+    pub fn new(id: u16, text: String) -> Button {
+        Button {
+            id,
+            text,
+            enabled: true,
+        }
+    }
+    /// Grey when this is not possible at the moment.
+    pub fn when(self, enabled: bool) -> Button {
+        Button { enabled, ..self }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Tick {
     pub id: u16,
@@ -126,6 +164,12 @@ pub struct Column {
     pub kind: ColumnKind,
 }
 
+impl Column {
+    pub fn new(title: String, share: u16, kind: ColumnKind) -> Column {
+        Column { title, share, kind }
+    }
+}
+
 /// A value from the file, or a word of ours in its place: "(empty)", "new row", "–". Ours are grey, so nobody takes "(empty)" for a value.
 ///
 /// The text has no signs for the direction in it, because it is searched and copied too. The window puts [`isolated`](crate::texts::isolated) around it
@@ -135,6 +179,22 @@ pub struct Cell {
     pub text: String,
     pub ours: bool,
     pub whole: Option<String>, // when `text` is cut: shown while the mouse rests on it, and copied
+}
+
+impl Cell {
+    pub fn value(text: impl Into<String>) -> Cell {
+        Cell {
+            text: text.into(),
+            ours: false,
+            whole: None,
+        }
+    }
+    pub fn ours(text: impl Into<String>) -> Cell {
+        Cell {
+            ours: true,
+            ..Cell::value(text)
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -152,6 +212,12 @@ pub struct Row {
     pub cells: Vec<Cell>, // as many as there are columns, one for a group
 }
 
+impl Row {
+    pub fn new(kind: RowKind, cells: Vec<Cell>) -> Row {
+        Row { kind, cells }
+    }
+}
+
 /// `rows` may hold 300,000 of them: the window asks only for the ones that can be seen. It shows 5 to 12 lines before it scrolls.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct List {
@@ -165,7 +231,8 @@ pub struct List {
 pub struct Page {
     /// Which page of this window it is: one more for each `Act::Show` with other contents. Events carry it back, see `Event`. In `samples` it is 0, so `tests/drawn.rs` sets it to 0 before it compares.
     pub turn: u32,
-    pub name: &'static str, // one of the names in `NAMES`: also the name of its picture
+    /// One of `NAMES` when it has a picture. The window keeps the scroll place while the name stays the same.
+    pub name: &'static str,
     pub form: Form,
     pub width: u16, // in points at 100 percent. The height comes from what is in it
     pub title: String,
