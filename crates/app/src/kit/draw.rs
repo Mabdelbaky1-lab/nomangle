@@ -105,7 +105,12 @@ impl Fonts {
         };
         Ok(Fonts {
             body: made(&|_| ()),
-            strong: made(&|font| font.lfWeight = FW_SEMIBOLD.0 as i32),
+            strong: made(&|font| {
+                font.lfWeight = FW_SEMIBOLD.0 as i32;
+                if font.lfFaceName == face("Segoe UI") {
+                    font.lfFaceName = face("Segoe UI Semibold"); // a family of its own for GDI. Without its name the letters would be bold
+                }
+            }),
             headline: made(&|font| font.lfHeight = usual.lfHeight * 4 / 3),
             large: made(&|font| font.lfHeight = usual.lfHeight * 5 / 4),
             code: made(&|font| font.lfFaceName = face("Consolas")),
