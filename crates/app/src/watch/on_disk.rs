@@ -14,7 +14,7 @@ use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows::Win32::System::Threading::*;
 
-use super::{Eyes, Outline, owner_files};
+use super::{Eyes, Outline};
 use crate::files::{self, numbered};
 use crate::real;
 
@@ -31,7 +31,7 @@ impl Eyes for OnDisk {
     }
 
     fn owner_file(&self) -> bool {
-        owner_files(&self.0).iter().any(|file| files::there(file))
+        real::has_owner_file(&self.0)
     }
 
     fn held(&self) -> Held {

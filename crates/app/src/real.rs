@@ -98,8 +98,14 @@ impl Disk for Real {
         Ok(())
     }
 
+    /// While Excel saves, its workbook is gone for a moment. The owner file beside it says that somebody has it.
     fn there(&self, path: &Path) -> bool {
-        files::there(path)
+        const MOMENTS: u32 = 10;
+        let comes_back = |_| {
+            sleep(Duration::from_millis(100));
+            files::there(path)
+        };
+        files::there(path) || (has_owner_file(path) && (0..MOMENTS).any(comes_back))
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {
@@ -232,15 +238,19 @@ impl World for Real {
     }
 }
 
+/// Excel puts such a file beside its workbook as long as it has it open. After a crash it stays.
+pub fn has_owner_file(workbook: &Path) -> bool {
+    owner_files(workbook).iter().any(|file| files::there(file))
+}
+
 /// Does another program than this one have the workbook open?
 pub fn held(workbook: &Path) -> Held {
     const MOMENTS: u32 = 5;
-    let has_owner = || owner_files(workbook).iter().any(|file| files::there(file));
     for _ in 0..MOMENTS {
         match others_with(workbook) {
             Err(_) => return Held::Unknown,
             Ok(others) if !others.is_empty() => return Held::Yes,
-            Ok(_) if !has_owner() => return Held::No,
+            Ok(_) if !has_owner_file(workbook) => return Held::No,
             Ok(_) => sleep(Duration::from_millis(200)), // in the middle of a save nobody has it for a moment
         }
     }
@@ -429,6 +439,25 @@ mod tests {
         assert_eq!(real.known(&workbook), is("three"));
         real.remove(&workbook).unwrap();
         assert_eq!(real.known(&workbook), None);
+    }
+
+    #[test]
+    fn a_workbook_is_there_also_while_excel_gives_its_name_to_the_new_one() {
+        let folder = Folder::new("being saved");
+        let real = real(&folder.0);
+        let workbook = folder.0.join("list.csv.xlsx");
+        let new = folder.0.join("94F7AF00");
+        fs::write(&new, "x").unwrap();
+        assert!(!real.there(&workbook));
+        fs::write(folder.0.join("~$list.csv.xlsx"), "owner").unwrap();
+        assert!(!real.there(&workbook), "a crash leaves the owner file");
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                sleep(Duration::from_millis(300));
+                fs::rename(&new, &workbook).unwrap();
+            });
+            assert!(real.there(&workbook));
+        });
     }
 
     #[test]
