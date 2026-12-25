@@ -1,0 +1,44 @@
+name: It wrote something wrong
+description: A value in the CSV is not what you wanted, or something else in the file is different now.
+title: "Wrong in the CSV: "
+labels: [wrong-csv]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. Nothing about NoMangle is more important than this.
+
+        **Please no real data: no real names, numbers or prices, and none in a picture either.** Everybody can read this page.
+
+        Your file from before is safe: start NoMangle, click on the file in the list and press **Undo…**
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do in Excel, and what is in the CSV now?
+      placeholder: I typed 0123 into the column "Code" and saved. In the CSV it is 123 now.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Does it happen with an invented file too?
+      description: Take two or three lines of your file and put invented names and numbers in their place. When it goes wrong there too, pack this file into a .zip and drop it here. In a .zip nothing in it changes on the way.
+  - type: input
+    id: versions
+    attributes:
+      label: Which versions?
+      description: "NoMangle: right-click on nomangle.exe, Properties, Details. Excel: File, Account. The region of Windows helps too, because Excel reads dates and commas by it."
+      placeholder: NoMangle 1.0.0, Excel 2511, Windows 11, region Saudi Arabia
+  - type: textarea
+    id: check
+    attributes:
+      label: What does "check" say about the invented file?
+      description: "Only if you know the command line: `nomangle check invented.csv`. The answer shows values from the file. So please do not take your real one."
+      render: text
+  - type: checkboxes
+    id: invented
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no real names, numbers or prices in here.
+          required: true

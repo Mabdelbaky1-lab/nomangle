@@ -1,0 +1,44 @@
+name: في ملفي شيء غير صحيح
+description: قيمة في ملف CSV ليست كما أردتها، أو تغيّر في الملف شيء لم تغيّره أنت.
+title: "خطأ في ملف CSV: "
+labels: [wrong-csv]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        شكرًا لإبلاغنا، فلا شيء في هذا البرنامج أهم من ذلك.
+
+        **لا تضع هنا بيانات حقيقية من فضلك: لا أسماء ولا أرقام ولا أسعار، ولا حتى في صورة.** هذه الصفحة يراها الجميع.
+
+        نسختك السابقة محفوظة: شغّل NoMangle واختر الملف من القائمة ثم انقر على **تراجع…**
+  - type: textarea
+    id: what
+    attributes:
+      label: ماذا فعلت في إكسل؟ وماذا يوجد في ملف CSV الآن؟
+      placeholder: كتبت 0123 في عمود «الرمز» ثم حفظت، والموجود في ملف CSV الآن 123.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: هل يتكرر ذلك مع ملف بيانات من خيالك؟
+      description: خذ سطرين أو ثلاثة من ملفك، وضع مكان الأسماء والأرقام أسماء وأرقامًا من خيالك. إن تكرر الخطأ فيه أيضًا، فاضغط هذا الملف بصيغة zip وأفلته هنا، حتى لا يتغيّر فيه شيء في الطريق.
+  - type: input
+    id: versions
+    attributes:
+      label: ما الإصدارات لديك؟
+      description: "إصدار NoMangle: انقر بالزر الأيمن على nomangle.exe ثم «خصائص» ثم «تفاصيل». وإصدار إكسل: «ملف» ثم «حساب». وتفيدنا أيضًا منطقة ويندوز، لأن إكسل يقرأ التواريخ والفواصل بحسبها."
+      placeholder: NoMangle 1.0.0, Excel 2511, Windows 11, السعودية
+  - type: textarea
+    id: check
+    attributes:
+      label: ما نتيجة الأمر check على الملف الذي من خيالك؟
+      description: "لمن يعرف سطر الأوامر فقط: `nomangle check invented.csv`. تظهر في النتيجة قيم من الملف، فلا تستخدم ملفك الحقيقي هنا من فضلك."
+      render: text
+  - type: checkboxes
+    id: invented
+    attributes:
+      label: قبل الإرسال
+      options:
+        - label: لا توجد هنا أسماء أو أرقام أو أسعار حقيقية.
+          required: true
