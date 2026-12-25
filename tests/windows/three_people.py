@@ -269,8 +269,9 @@ def others(person):
     person.starts(person.file)
     person.sees('again', ANSWER)
     person.presses(ANSWER)                                                          # "Go on with it"
+    person.hears('stopped')                                                         # the same question at once: her price from before stands there still
     person.works(['type', 'E11', '20.90'], ['save'])
-    person.hears('stopped')
+    person.hears('stopped')                                                         # and once more after her save. An answer in between would not count
     person.presses(ANSWER)
     person.hears('written')
     person.sees('third')
