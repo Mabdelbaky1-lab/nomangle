@@ -11,7 +11,7 @@ mod work;
 use std::path::Path;
 
 use fake::{Break, DOCUMENTS, EXCEL, HOME, Hold, Pc, Program};
-use nomangle_core::{Layout, State, Stop};
+use nomangle_core::{Alphabet, Choice, Kind, Layout, Remembered, Reply, State, Stop, Who};
 use nomangle_flow::folder::{Finished, Folder, Old, Stopped};
 use nomangle_flow::home::{Home, NoWorkbook, NotRemoved};
 use nomangle_flow::numbers::Did;
@@ -89,17 +89,28 @@ fn work_that_somebody_has_saved_moves_out_of_the_way() {
     assert_eq!(pc.read(old).unwrap(), SAVED);
 }
 
+/// "Keep 1-2": about a new row, in a column without a title.
+fn keep() -> Remembered {
+    Remembered {
+        kind: Kind::Date,
+        column: None,
+        who: Who::New(vec![(0, "1-2".into())]),
+        reply: Reply::Choice(Choice::Keep),
+        text: "1-2".into(),
+    }
+}
+
 /// The versions of a CSV outlive every workbook. The answers belong to one workbook, and so do not.
 #[test]
 fn a_new_workbook_keeps_the_versions_and_forgets_the_answers() {
     let pc = pc_with_versions();
     pc.run(|world| {
         let mut folder = take(&world, CSV).unwrap();
-        folder.keep_answers(&world, &["keep"]).unwrap();
-        assert_eq!(folder.answers::<_, String>(&world), ["keep"]);
+        folder.keep_answers(&world, &[keep()]).unwrap();
+        assert_eq!(folder.answers(&world), [keep()]);
         anew(&world, &mut folder).unwrap();
         assert_eq!(folder.versions(&world).len(), 2);
-        assert_eq!(folder.answers::<_, String>(&world), [""; 0]);
+        assert_eq!(folder.answers(&world), []);
     });
 }
 
@@ -679,10 +690,10 @@ fn from_now_on_the_workbook_belongs_to_the_second_file() {
     pc.mark(CSV, |file| file.from_the_internet = true);
     pc.run(|world| {
         let mut first = take(&world, CSV).unwrap();
-        first.keep_answers(&world, &["keep"]).unwrap();
+        first.keep_answers(&world, &[keep()]).unwrap();
         let made = second(&world, &mut first).unwrap();
         assert_eq!(made.card.csv, Path::new(SECOND));
-        assert_eq!(made.answers::<_, String>(&world), ["keep"]);
+        assert_eq!(made.answers(&world), [keep()]);
         assert_eq!(pc.read(CSV).unwrap(), FOREIGN);
         let file = pc.about(SECOND).unwrap();
         assert_eq!((file.data.as_slice(), file.from_the_internet), (TWO, true));
@@ -707,6 +718,27 @@ fn from_now_on_the_workbook_belongs_to_the_second_file() {
     });
     let (_, path) = next_start(&pc, CSV, "the first one");
     assert_eq!(path, Path::new(HOME).join("products (2).csv.xlsx"));
+}
+
+/// The window asks for the alphabet once for each file, and `note.json` goes away with the workbook.
+#[test]
+fn the_chosen_alphabet_outlives_the_workbook_and_goes_over_to_a_second_file() {
+    let arabic = Some(Alphabet::Windows(1256));
+    let pc = pc_with_a_csv();
+    pc.run(|world| {
+        let mut folder = take(&world, CSV).unwrap();
+        assert_eq!(folder.card.letters, None);
+        folder.card.letters = arabic;
+        anew(&world, &mut folder).unwrap();
+        folder.close(&world);
+    });
+    assert_eq!(files_of(&pc, CSV), ["file.json", "state.json"]);
+    pc.run(|world| {
+        let (mut first, _) = start(&world, CSV).unwrap();
+        assert_eq!(first.card.letters, arabic);
+        let second = second(&world, &mut first).unwrap();
+        assert_eq!(second.card.letters, arabic);
+    });
 }
 
 #[test]
@@ -1012,6 +1044,18 @@ fn remove_touches_nothing_while_something_is_open_or_not_written() {
         }
         assert_eq!(everything(&pc), before, "{case}");
         assert!(pc.has_entry(), "{case}");
+    }
+}
+
+#[test]
+fn remove_touches_nothing_when_windows_keeps_the_entry() {
+    let pc = pc_to_leave();
+    let before = everything(&pc);
+    for keep_versions in [true, false] {
+        pc.at("entry off", Break::Error(Trouble::NoRight));
+        let removed = pc.run(|world| Home(&world).remove(keep_versions));
+        assert_eq!(removed.unwrap(), Err(NotRemoved::Entry(Trouble::NoRight)));
+        assert_eq!(everything(&pc), before);
     }
 }
 

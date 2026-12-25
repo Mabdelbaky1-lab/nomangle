@@ -61,6 +61,8 @@ pub enum NotRemoved {
     Open(String),
     /// It has changes that are not in the CSV, or nobody has looked yet.
     Pending(String),
+    /// Windows does not let us take the entry in "Open with" away.
+    Entry(Trouble),
     NotKept(NotKept),
 }
 
@@ -338,6 +340,7 @@ impl<W: World> Home<'_, W> {
         }
         second.keep_rows(self.0, finished.rows)?;
         second.begin(self.0, finished.data)?;
+        second.card.letters = first.card.letters;
         second.card.opened = first.card.opened;
         second.card.written = Some(Written {
             at: self.0.now(),
@@ -406,7 +409,7 @@ impl<W: World> Home<'_, W> {
         let folders = self.every_folder()?;
         let removed = self.may_all_go(&folders).and_then(|()| {
             let entry = self.0.set_open_with(false);
-            Own(self.0).or_why(entry, &self.0.exe())?;
+            entry.map_err(|error| NotRemoved::Entry(self.0.trouble(&error, &self.0.exe())))?;
             for folder in &folders {
                 self.remove_one(folder.clone(), keep_versions)?;
             }

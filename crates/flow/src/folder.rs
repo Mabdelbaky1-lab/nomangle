@@ -9,8 +9,7 @@ use std::io;
 use std::mem;
 use std::path::{Path, PathBuf};
 
-use nomangle_core::{Backup, ColName, Desk, Disk, Note, RULES, State, Stop};
-use serde::de::DeserializeOwned;
+use nomangle_core::{Alphabet, Backup, ColName, Desk, Disk, Note, RULES, Remembered, State, Stop};
 use serde::{Deserialize, Serialize};
 
 use crate::names::{name_of, sha256};
@@ -42,6 +41,9 @@ pub struct Place {
 pub struct Card {
     /// Its full path.
     pub csv: PathBuf,
+    /// The alphabet that the person has chosen, because this file does not say it. She is asked once for each file, and `note.json` goes away with the
+    /// workbook.
+    pub letters: Option<Alphabet>,
     /// When its workbook was made, or the last one that it had.
     pub opened: Moment,
     /// `None`: there is none at the moment.
@@ -121,6 +123,7 @@ impl Folder {
             path,
             card: Card {
                 csv: csv.into(),
+                letters: None,
                 opened: now,
                 workbook: None,
                 written: None,
@@ -174,8 +177,7 @@ impl Folder {
 
     /// The CSV is opened, and `data` stands in it now. Its earlier versions stay, so `load` has to come first.
     ///
-    /// Not with `Desk::open`: that one reads `state.json` once more, and when a virus scanner has it just then, all versions are forgotten (point 1.4 of
-    /// `asks/flow.md`).
+    /// Not with `Desk::open`: that one reads `state.json` once more, and when a virus scanner has it just then, all versions are forgotten.
     pub(crate) fn begin<W: World>(&mut self, world: &W, data: &[u8]) -> Result<(), NotKept> {
         self.state.last = Some(sha256(data));
         self.state.next = None;
@@ -384,16 +386,12 @@ impl Folder {
         Ok((sha256(&data) == note.sha256).then_some((data, note)))
     }
 
-    pub fn answers<W: World, T: DeserializeOwned>(&self, world: &W) -> Vec<T> {
+    /// What the person has said about this workbook, for the next time that it is saved.
+    pub fn answers<W: World>(&self, world: &W) -> Vec<Remembered> {
         Own(world).json_or_nothing(&self.path.join(ANSWERS))
     }
 
-    /// START: `T` is `nomangle_core::Remembered` as soon as that one can be written as JSON, see `asks/flow.md`.
-    pub fn keep_answers<W: World, T: Serialize>(
-        &self,
-        world: &W,
-        answers: &[T],
-    ) -> Result<(), NotKept> {
+    pub fn keep_answers<W: World>(&self, world: &W, answers: &[Remembered]) -> Result<(), NotKept> {
         Own(world).keep_json(&self.path.join(ANSWERS), &answers)
     }
 
