@@ -11,9 +11,16 @@ use crate::command::MOST_WINDOWS;
 /// What the window shows at the moment.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Front {
-    /// The name of the page that stands there only as long as the work lasts.
-    busy: Option<&'static str>,
+    busy: Option<Busy>,
     takes_a_file: bool,
+}
+
+/// A page that stands there only as long as the work lasts.
+#[derive(Clone, Copy, Debug)]
+struct Busy {
+    name: &'static str,
+    /// What the X says on this page.
+    close: u16,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -27,21 +34,27 @@ pub enum Step {
 
 impl Front {
     pub fn shows(&mut self, page: &Page, is_busy: bool) {
-        self.busy = is_busy.then_some(page.name);
+        self.busy = is_busy.then_some(Busy {
+            name: page.name,
+            close: page.close,
+        });
         let mut numbers = (page.answers.iter().map(|answer| answer.id))
             .chain(page.buttons.iter().map(|button| button.id));
         self.takes_a_file = !is_busy && numbers.any(|number| number == id::OPEN);
     }
 
     pub fn hears(&self, event: Event) -> Vec<Step> {
-        match (self.busy, &event) {
+        let (Some(busy), &Event::Press(_, number)) = (self.busy, &event) else {
+            return vec![Step::Tell(Mail::Event(event))];
+        };
+        match busy.name {
+            _ if number != busy.close => Vec::new(), // a double click on a line of the list that is still there
             // Nothing is touched yet. And Excel must not come with a workbook that nobody watches
-            (Some("opening"), Event::Press(..)) => vec![Step::End(2)],
+            "opening" => vec![Step::End(2)],
             // The session cannot answer before it is ready, and nobody has to look at the window until then
-            (Some("comparing"), Event::Press(..)) => vec![Step::Hide, Step::Tell(Mail::Close)],
+            "comparing" => vec![Step::Hide, Step::Tell(Mail::Close)],
             // In the seconds of a writing nobody can stop anything
-            (Some(_), Event::Press(..)) => vec![Step::Tell(Mail::Close)],
-            _ => vec![Step::Tell(Mail::Event(event))],
+            _ => vec![Step::Tell(Mail::Close)],
         }
     }
 
@@ -93,6 +106,15 @@ mod tests {
         assert_eq!(comparing.hears(x()), [Step::Hide, Step::Tell(Mail::Close)]);
         let writing = pages::writing(W, "list.csv", &sample("changed-3"));
         assert_eq!(front(&writing, true).hears(x()), [Step::Tell(Mail::Close)]);
+    }
+
+    /// The list stands there while it is written, and a double click on a question in it is a press too. The window must not go away because of that.
+    #[test]
+    fn a_line_of_a_list_that_is_being_written_is_not_the_x() {
+        let writing = pages::writing(W, "list.csv", &sample("unclear"));
+        assert_eq!(front(&writing, true).hears(Event::Press(7, id::LIST)), []);
+        let opening = front(&pages::opening(W, "list.csv", false), true);
+        assert_eq!(opening.hears(Event::Press(7, id::LIST)), []);
     }
 
     #[test]
