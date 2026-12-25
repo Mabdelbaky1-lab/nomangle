@@ -387,6 +387,15 @@ class Reference(unittest.TestCase):
             a, b = (core.Review(read(number + '-after.xlsx'), data, n).result().report() for n in (note, None))
             self.assertEqual(a, b)
 
+    def test_what_nobody_sees_is_visible(self):
+        for text, shown in ((' 13.50  ', '·13.50··'), ('two\r\nlines\nand a\ttab', 'two⏎lines⏎and a→tab'), ('\u200fقهوة', '<U+200F>قهوة'),
+                            ('12\u00a0', '12<U+00A0>'), ('one\u2028two\u0085', 'one<U+2028>two<U+0085>'), ('', '(empty)')):
+            self.assertEqual(changes.show(text), shown)
+        old = 'Soft cotton towel, 500 g for each square metre, washable at 60 degrees, white with blue stripes'
+        self.assertEqual(changes.show_pair(old, old.replace('blue', 'green')), ['...degrees, white with blue stripes', '...degrees, white with green stripes'])
+        self.assertEqual(changes.show_pair(old, 'a towel'), ['Soft cotton towel, 500 g for each square metre, washable ...', 'a towel'])
+        self.assertEqual(changes.show_pair(old, old + ' '), ['...te with blue stripes', '...te with blue stripes·'])
+
     def test_the_text_and_the_vectors_belong_together(self):
         """Every message, question and attack stands in CORE.md, and the numbers in the README of the vectors are right"""
         here = os.path.dirname(os.path.abspath(__file__))
