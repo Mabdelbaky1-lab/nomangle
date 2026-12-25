@@ -239,6 +239,12 @@ fn mint(w: Words) -> &'static str {
     pick(w, "Dried mint 50 g", "نعناع مجفف 50 جم")
 }
 
+/// The rows that no drawing shows are notebooks, for 10.00 to 16.00. -> the name and the price
+fn notebook(w: Words, at: usize) -> (String, usize) {
+    let name = pick(w, "Notebook, ruled", "دفتر ملاحظات");
+    (format!("{name} {at}"), 10 + at % 7)
+}
+
 fn or_empty(w: Words, text: &str) -> Cell {
     match text {
         "" => Cell::ours(w.t("changed.empty", &[])),
@@ -335,7 +341,7 @@ fn changed_300(w: Words) -> Page {
         row.cells.push(Cell::ours(note));
         row
     };
-    let up = |at, name, old, new| {
+    let up = |at, name: &str, old: &str, new: &str| {
         let mut row = plain_change(w, at, [name, price(w)], [old, new]);
         row.cells.push(Cell::value(""));
         row
@@ -345,7 +351,7 @@ fn changed_300(w: Words) -> Page {
     let bag = pick(w, "Linen bag, blue", "حقيبة كتان، زرقاء");
     let tray = pick(w, "Copper tray 30 cm", "صينية نحاس 30 سم");
     let burner = pick(w, "Incense burner", "مبخرة");
-    let rows = vec![
+    let mut rows = vec![
         group(w, "changed.group.first", 3),
         look(118, soap, "4.50", "450.00", w.n("why.high", 100)),
         look(203, rose, "9.95", "", w.t("why.empty", &[])),
@@ -358,6 +364,12 @@ fn changed_300(w: Words) -> Page {
         up(7, tray, "22.00", "23.10"),
         up(8, burner, "9.50", "9.98"),
     ];
+    for at in (9..=302).filter(|at| ![118, 203, 251].contains(at)) {
+        let (name, price) = notebook(w, at);
+        let cents = price * 105;
+        let new = format!("{}.{:02}", cents / 100, cents % 100);
+        rows.push(up(at, &name, &format!("{price}.00"), &new));
+    }
     let sum = [
         w.t("changed.sum.up", &[("n", "298")]),
         w.t("changed.sum.down", &[("n", "1")]),
@@ -393,7 +405,7 @@ fn unclear(w: Words) -> Page {
     let gift = pick(w, "Gift box, large", "علبة هدايا، كبيرة");
     let none = || Cell::value("");
     let waits = Cell::ours(w.t("changed.waits", &[]));
-    let rows = vec![
+    let mut rows = vec![
         group(w, "changed.group.asks", 3),
         open(12, [tea(w), price], ["14.00", "2026-05-14"], "q.date.note"),
         clear(12, [tea(w), stock(w)], ["18", "30"], waits),
@@ -407,6 +419,11 @@ fn unclear(w: Words) -> Page {
         clear(9, [cup(w), stock(w)], ["0", "24"], none()),
         clear(17, [mint(w), price], ["3.25", "3.50"], none()),
     ];
+    for at in [21, 24, 28, 40] {
+        let (name, old) = notebook(w, at);
+        let old = format!("{old}.00");
+        rows.push(clear(at, [&name, price], [&old, "11.50"], none()));
+    }
     let parts = [w.n("part.cells", 10), w.n("part.asks", 3)];
     let mut page = list(w, "unclear", &parts, rows, 10);
     page.lines = vec![w.link("changed.asks", &[], id::DECIDE)];

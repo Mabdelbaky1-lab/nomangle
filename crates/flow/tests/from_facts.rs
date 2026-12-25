@@ -173,6 +173,12 @@ const PRICE: Col = Col::Old(4);
 const STOCK: Col = Col::Old(5);
 const PHONE: Col = Col::Old(6);
 
+/// What stands in the rows that no drawing shows.
+fn notebook(w: Words, row: usize) -> (String, String) {
+    let name = pick(w, "Notebook, ruled", "دفتر ملاحظات");
+    (format!("{name} {row}"), format!("{}.00", 10 + row % 7))
+}
+
 /// The invented shop with 420 rows. `known`: the rows that a drawing shows, with their name and what stands in one of their columns.
 fn products(w: Words, known: &[(usize, &str, Col, &str)]) -> Made {
     let titles = [
@@ -188,6 +194,7 @@ fn products(w: Words, known: &[(usize, &str, Col, &str)]) -> Made {
     for row in 2..=420 {
         let mut cells = [""; 7].map(str::to_owned);
         cells[0] = row.to_string();
+        (cells[2], cells[4]) = notebook(w, row);
         for (_, name, column, text) in known.iter().filter(|one| one.0 == row) {
             cells[2] = (*name).to_owned();
             if let Col::Old(column) = column {
@@ -224,7 +231,7 @@ fn changed_3(w: Words) -> Made {
     made
 }
 
-/// All 300 changes. The drawing shows the first nine.
+/// All 300 changes: five percent more, and three that are typed wrong.
 fn changed_300(w: Words) -> Made {
     let rows = [
         (
@@ -292,7 +299,12 @@ fn changed_300(w: Words) -> Made {
     for row in 9..=302 {
         match looks.iter().find(|look| look.0 == row) {
             Some((_, _, _, new, look)) => made.change(row, PRICE, new).look.push(*look),
-            None => made.change(row, PRICE, "10.50").look.clear(),
+            None => {
+                let new = [
+                    "10.50", "11.55", "12.60", "13.65", "14.70", "15.75", "16.80",
+                ];
+                made.change(row, PRICE, new[row % 7]).look.clear();
+            }
         }
     }
     assert_eq!(made.changed.len(), 300);
@@ -312,7 +324,7 @@ fn changed_300(w: Words) -> Made {
     made
 }
 
-/// Ten clear changes. The drawing shows the first six.
+/// Ten clear changes, and three questions.
 fn unclear(w: Words) -> Made {
     let tea = pick(w, "Saffron tea 50 g", "شاي بالزعفران 50 جم");
     let sesame = pick(w, "Sesame bars, 12 pieces", "سمسمية، 12 قطعة");
@@ -367,7 +379,7 @@ fn unclear(w: Words) -> Made {
     }
     made.change(9, STOCK, "24");
     for row in [21, 24, 28, 40] {
-        made.change(row, PRICE, "1.00");
+        made.change(row, PRICE, "11.50");
     }
     made
 }
@@ -482,14 +494,8 @@ fn every_window_is_the_one_that_was_drawn() {
     for name in NAMES {
         for lang in Lang::ALL {
             let drawn = samples::page(name, lang).unwrap();
-            let mut page = made(name, Words(lang));
+            let page = made(name, Words(lang));
             checks::check(name, &page);
-            // a drawing shows the first lines of a long list
-            if let (Some(list), Some(drawn)) = (&mut page.list, &drawn.list) {
-                let is_long = ["changed-300", "unclear"].contains(&name);
-                assert!(list.rows.len() == drawn.rows.len() || is_long, "{name}");
-                list.rows.truncate(drawn.rows.len());
-            }
             assert_eq!(page, drawn, "{name}, {}", lang.name());
         }
     }

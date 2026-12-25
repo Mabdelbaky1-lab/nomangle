@@ -606,18 +606,8 @@ fn the_program_makes_every_window_that_was_drawn() {
         let mut seen = all_windows(lang);
         for name in NAMES {
             let page = seen.remove(name);
-            let mut page = as_drawn(page.unwrap_or_else(|| panic!("no story shows {name}")));
+            let page = as_drawn(page.unwrap_or_else(|| panic!("no story shows {name}")));
             let drawn = as_drawn(samples::page(name, lang).unwrap());
-            // a drawing shows the first lines of a long list
-            if let (Some(list), Some(drawn)) = (&mut page.list, &drawn.list) {
-                let is_long = ["changed-300", "unclear"].contains(&name);
-                assert!(
-                    list.rows.len() == drawn.rows.len() || is_long,
-                    "{name}: {:#?}",
-                    list.rows
-                );
-                list.rows.truncate(drawn.rows.len());
-            }
             if page != drawn {
                 wrong.push(format!(
                     "{name}, {}\n{}",
