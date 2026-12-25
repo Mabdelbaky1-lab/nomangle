@@ -9,7 +9,8 @@ With names only these windows: quicker while one of them is being made. Without 
 nomangle-pictures.exe is made only for this (feature "pictures"): the same windows from the same code, filled with invented data.
 It is not in the download. It knows:  --list (names of the windows)   --check (does every text fit, in both languages, at every size?)
 and NAME --lang en --theme light --scale 100 (shows one window until it is closed) or NAME --lang en --plain.
-The page index.html shows all pictures side by side, so that one look is enough.
+The page index.html shows all pictures side by side, so that one look is enough. In the folder "scaled" lie the same windows from a screen that is really
+set to a larger scale. Three of them stand on the front pages.
 
 Then a trap for Arabic PCs: there Windows may draw the digits 123 of a text as Arabic digits. In a list that promises to show what
 stands in the file, that would be wrong. So the windows are drawn once more on a PC that is set like this, and nothing may be different.
@@ -33,6 +34,7 @@ import win                                                                      
 LOOKS = [('light', 100), ('dark', 100), ('light', 125), ('light', 150), ('light', 200), ('plain', 100)]
 CONTRAST = [('contrast', 100)]                                                      # needs a Windows that is set like this, so they come last
 BOTH = ('en', 'ar')
+FRONT_PAGE = 'changed-300', 'ask', 'damage'                                         # both README files show them, light and dark
 
 
 def file_of(name, language, theme, scale):
@@ -44,8 +46,9 @@ def command(exe, name, language, theme, scale):
     return [str(exe), name, '--lang', language] + how
 
 
-def one(exe, folder, name, language, theme, scale, read=False):
-    """read: also write down what a screen reader gets, and see whether the picture shows what stands on the screen"""
+@contextlib.contextmanager
+def opened(exe, name, language, theme, scale):
+    """-> the program and its window. At the end of the block the cross must end it"""
     file = file_of(name, language, theme, scale)
     shown = win.start(command(exe, name, language, theme, scale))
 
@@ -56,6 +59,17 @@ def one(exe, folder, name, language, theme, scale, read=False):
     try:
         window = win.wait('the window %s' % file, 20, look)
         time.sleep(0.4)                                                             # task dialogs fade in
+        yield shown, window
+        win.close(window)
+        assert shown.end(10) == 0, '%s did not close with the cross' % file
+    finally:
+        shown.stop()
+
+
+def one(exe, folder, name, language, theme, scale, read=False):
+    """read: also write down what a screen reader gets, and see whether the picture shows what stands on the screen"""
+    file = file_of(name, language, theme, scale)
+    with opened(exe, name, language, theme, scale) as (shown, window):
         taken = win.picture(window, str(folder / (file + '.png')))
         if read:
             same = win.as_on_the_screen(taken)
@@ -63,10 +77,16 @@ def one(exe, folder, name, language, theme, scale, read=False):
                 print('%s: only %.1f %% of the picture is the same as on the screen' % (file, 100 * same))
                 win.screen(str(folder / ('screen-%s.png' % file)))
             (folder / (file + '.txt')).write_text(win.reader(shown.pid), 'utf-8')
-        win.close(window)
-        assert shown.end(10) == 0, '%s did not close with the cross' % file
-    finally:
-        shown.stop()
+
+
+def seen(exe, folder, name, language, theme, scale):
+    """As somebody sees it whose screen really has this scale: Windows has made the title bar and the boxes larger too"""
+    file = str(folder / (file_of(name, language, theme, scale) + '.png'))
+    with win.wall(theme == 'dark'), opened(exe, name, language, theme, scale) as (_, window):
+        taken = win.picture(window, file)
+        same = win.as_on_the_screen(taken)
+        assert same > 0.99, 'only %.1f %% of it is the same as on the screen' % (100 * same)
+        win.from_the_screen(taken, file)
 
 
 def why(exe, name, language, theme, scale):
@@ -262,6 +282,26 @@ def take(exe, folder, names, looks):
     return bad
 
 
+def on_a_scaled_screen(exe, folder, names):
+    """The other pictures play their scale on a screen with 100 %. Here the screen itself has one, as large as it allows. The front pages show such
+    pictures. -> how many went wrong"""
+    scale, bad = win.larger_letters(200), 0
+    if scale == 100:
+        print('::warning::NOT TESTED: this Windows does not let us make its letters larger')
+    folder.mkdir(exist_ok=True)
+    looks = [(name, language, 'light') for name in names for language in BOTH]
+    looks += [(name, language, 'dark') for name in FRONT_PAGE if name in names for language in BOTH]
+    for name, language, theme in looks:
+        try:
+            seen(exe, folder, name, language, theme, scale)
+        except (AssertionError, OSError) as reason:
+            bad += 1
+            print('WRONG: on a screen with %d %%: %s, %s, %s: %s' % (scale, name, language, theme, reason))
+            win.screen(str(folder / ('wrong-%s-%s-%s.png' % (name, language, theme))))
+    win.larger_letters(100)
+    return bad
+
+
 def main():
     exe, folder = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
     folder.mkdir(parents=True, exist_ok=True)
@@ -283,6 +323,7 @@ def main():
             if gone:
                 bad += 1
                 print('WRONG: the plain window of %s, %s, does not show: %s' % (name, language, ' | '.join(gone)))
+    bad += on_a_scaled_screen(exe, folder / 'scaled', names)
     if not bad:
         wrong = digits(exe, folder, names)
         if wrong is None:

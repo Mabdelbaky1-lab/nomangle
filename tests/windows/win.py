@@ -31,6 +31,8 @@ if WINDOWS:
             (user, 'EnumDisplaySettingsW', B, (W, D, P)), (user, 'ChangeDisplaySettingsW', ctypes.c_long, (P, D)),
             (user, 'SetProcessDpiAwarenessContext', B, (H,)), (user, 'GetWindowLongW', ctypes.c_long, (H, ctypes.c_int)),
             (user, 'SetCursorPos', B, (ctypes.c_int, ctypes.c_int)), (gdi, 'CreateCompatibleDC', H, (H,)), (gdi, 'SelectObject', H, (H, H)),
+            (user, 'WindowFromPoint', H, (wintypes.POINT,)), (user, 'GetAncestor', H, (H, wintypes.UINT)),
+            (user, 'CreateWindowExW', H, (D, W, W, D) + (ctypes.c_int,) * 4 + (H, H, H, P)), (user, 'UpdateWindow', B, (H,)), (user, 'DestroyWindow', B, (H,)),
             (gdi, 'CreateDIBSection', H, (H, P, wintypes.UINT, P, H, D)), (gdi, 'DeleteObject', B, (H,)), (gdi, 'DeleteDC', B, (H,)),
             (gdi, 'BitBlt', B, (H,) + (ctypes.c_int,) * 4 + (H, ctypes.c_int, ctypes.c_int, D)), (user, 'GetSystemMetrics', ctypes.c_int, (ctypes.c_int,)),
             (gdi, 'SetLayout', D, (H, D)), (user, 'GetSysColor', D, (ctypes.c_int,)),
@@ -46,6 +48,9 @@ if WINDOWS:
         function = getattr(library, name)
         function.restype, function.argtypes = result, given
     user.SetProcessDpiAwarenessContext(H(-4))           # real pixels, also on a scaled screen
+
+
+SCALES = 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500                 # percent, as in the settings of Windows
 
 
 def need(good, what):
@@ -153,6 +158,47 @@ def large_screen():
     size = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
     print('screen: %d x %d' % size)
     return size
+
+
+def larger_letters(percent):
+    """What somebody does in the settings of Windows for a screen with small letters, until the next start of the PC. The PC of a person is never
+    changed. No page of Microsoft describes these two questions, so a Windows may refuse them. -> the percent that the screen has now"""
+    paths, modes = wintypes.UINT(), wintypes.UINT()
+    if not os.environ.get('GITHUB_ACTIONS') or user.GetDisplayConfigBufferSizes(2, ctypes.byref(paths), ctypes.byref(modes)):     # 2: those in use
+        return 100
+    path, mode = ctypes.create_string_buffer(72 * paths.value), ctypes.create_string_buffer(64 * modes.value)
+    user.QueryDisplayConfig(2, ctypes.byref(paths), path, ctypes.byref(modes), mode, None)
+    first = path.raw[:12]                                                           # the adapter and the number of the first screen
+    asked = ctypes.create_string_buffer(struct.pack('<iI', -3, 32) + first, 32)
+    if user.DisplayConfigGetDeviceInfo(asked):
+        return 100
+    least, _, most = struct.unpack_from('<3i', asked, 20)                           # steps, counted from what Windows recommends for this screen
+    step = min(SCALES.index(percent) + least, most)
+    user.DisplayConfigSetDeviceInfo(ctypes.create_string_buffer(struct.pack('<iI', -4, 24) + first + struct.pack('<i', step), 24))
+    time.sleep(3)                                                                   # the desktop follows
+    print('letters on the screen: %d %%' % SCALES[step - least])
+    return SCALES[step - least]
+
+
+@contextlib.contextmanager
+def wall(is_dark):
+    """The whole screen white or black, behind the windows that come after it"""
+    kind = 0x90000000 | (4 if is_dark else 6)                                       # WS_POPUP, WS_VISIBLE, and SS_BLACKRECT or SS_WHITERECT
+    size = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
+    made = need(user.CreateWindowExW(0x80, 'Static', None, kind, 0, 0, *size, None, None, None, None), 'CreateWindowExW')
+    try:
+        user.UpdateWindow(made)
+        yield
+    finally:
+        user.DestroyWindow(made)
+
+
+def is_in_view(window):
+    """whether a person sees it: no other window lies over its middle"""
+    place = wintypes.RECT()
+    user.GetWindowRect(window, ctypes.byref(place))
+    found = user.WindowFromPoint(wintypes.POINT((place.left + place.right) // 2, (place.top + place.bottom) // 2))
+    return user.GetAncestor(found, 2) == window                                     # GA_ROOT: the window to which a button belongs
 
 
 def windows(pid=None):
@@ -289,6 +335,14 @@ def as_on_the_screen(taken):
         ours, seen_there = line(colours, y), line(there, y)
         equal += len(ours) if ours == seen_there else 4 * sum(ours[at:at + 4] == seen_there[at:at + 4] for at in range(0, len(ours), 4))
     return equal / (len(lines) * (last - first))
+
+
+def from_the_screen(taken, path):
+    """A window in front of a `wall`, as somebody sees it: with the thin line that Windows draws around it. taken: what `picture` has told of it"""
+    _, _, seen = taken
+    width, height = seen.right - seen.left, seen.bottom - seen.top
+    png(path, width, height, _colours(width, height, lambda screen, page: gdi.BitBlt(page, 0, 0, width, height, screen, seen.left, seen.top, 0x40CC0020)),
+        width * 4)
 
 
 def plain(words, how=0, path=None, mirrored=False):
