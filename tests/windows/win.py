@@ -363,9 +363,10 @@ def reader(pid):
         method(element, place, P)(ctypes.byref(answer))
         return answer.value
 
-    def show(element, depth):                                                       # 21: ControlType, 23: Name, 27: IsKeyboardFocusable, 29: AutomationId
-        lines.append('%s%s "%s" id=%s%s' % ('  ' * depth, KINDS.get(number(element, 21), number(element, 21)), word(element, 23), word(element, 29),
-                                            ' key' if number(element, 27) else ''))
+    def show(element, depth):                                                       # 21: ControlType, 23: Name, 27: IsKeyboardFocusable, 29: AutomationId, 31: HelpText
+        more = word(element, 31)
+        lines.append('%s%s "%s" id=%s%s%s' % ('  ' * depth, KINDS.get(number(element, 21), number(element, 21)), word(element, 23), word(element, 29),
+                                              ' key' if number(element, 27) else '', ' help="%s"' % more if more else ''))
         child, following = P(), P()
         method(walker, 4, P, P)(element, ctypes.byref(child))                       # GetFirstChildElement
         while child.value:
