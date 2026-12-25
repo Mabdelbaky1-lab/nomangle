@@ -153,6 +153,11 @@ impl Watch {
         }
     }
 
+    /// So long the look has taken, and the pause begins only after it. On a busy PC the next one would be due at once, and nobody would hear the person.
+    pub fn rest(&mut self, took: Duration) {
+        self.next += took;
+    }
+
     /// The next look comes at once: people save and close in one go.
     fn saved(&mut self, now: Duration, data: Vec<u8>) -> News {
         self.next = now;

@@ -194,7 +194,9 @@ impl<M: Mind, H: Hands> Worker<M, H> {
             return Ok(());
         };
         if now >= watched.watch.next() {
-            match watched.watch.look(now, &watched.eyes) {
+            let news = watched.watch.look(now, &watched.eyes);
+            watched.watch.rest(begun.elapsed());
+            match news {
                 Some(News::Saved(data)) => return self.on(Event::Saved(data), begun),
                 Some(News::Closed) => return self.on(Event::Closed, begun),
                 None => {}

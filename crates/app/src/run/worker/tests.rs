@@ -445,6 +445,21 @@ fn a_visit_that_is_over_before_windows_has_answered_counts_too() {
 }
 
 #[test]
+fn the_person_is_heard_however_long_windows_needs_for_its_answers() {
+    let pc = Shared::new();
+    pc.set_open(false);
+    pc.0.lock().unwrap().asking = milliseconds(2200); // longer than from one look to the next
+    let running = Running::new(pc, Some("list.csv"), |event| match event {
+        Event::Open(_) => vec![Act::Watch("list.csv.xlsx".into())],
+        Event::Press(1, id::HARMLESS) => vec![Act::End(4)],
+        _ => vec![],
+    });
+    sleep(milliseconds(100));
+    running.tell(press(1, id::HARMLESS));
+    assert_eq!(running.next(), "End(4)");
+}
+
+#[test]
 fn the_csv_is_looked_at_as_long_as_the_workbook_is_open() {
     let looks = Arc::new(Mutex::new(0));
     let counted = looks.clone();
