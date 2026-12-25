@@ -22,7 +22,7 @@ use super::layout::{
 use super::look::Look;
 use super::signs::Shape;
 use super::tip::Tip;
-use super::win32::{client_area, control, hand_on, listen, send, send_to};
+use super::win32::{client_area, control, hand_on, listen, send, send_to, window_area};
 
 /// What a person has done in the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,12 +41,21 @@ pub struct Listing {
     /// What a reader hears before the number of a line that waits for an answer. The sign says it to the eye.
     unclear: String,
     needs: Vec<Need>,
-    widths: RefCell<Vec<i32>>,
+    widths: RefCell<Widths>,
+    /// Lines come and go with every letter, and the columns stay where they are.
+    is_searched: bool,
     hovered: Slot<Option<(usize, usize)>>,
     tip: Option<Tip>,
     next: Slot<Next>,
     /// What changes now is not the work of the person.
     filling: Slot<bool>,
+}
+
+/// The widths of the columns, and how wide the list was when it got them, with its scroll bar.
+#[derive(Clone, Default)]
+struct Widths {
+    list: i32,
+    columns: Vec<i32>,
 }
 
 /// Which list this is for the person who looks at it.
@@ -150,11 +159,12 @@ impl Listing {
         };
         let list = page.list.as_ref();
         let needs = list.map_or(Vec::new(), |list| needs(list, &look.ruler, look.scale));
-        let needs = match before {
-            Some(old) if after == After::ASearch && Rc::ptr_eq(&old.look, &look) => {
-                together(needs, &old.needs)
-            }
-            _ => needs,
+        let before_the_search =
+            before.filter(|old| after == After::ASearch && Rc::ptr_eq(&old.look, &look));
+        let is_searched = before_the_search.is_some();
+        let (needs, widths) = match before_the_search {
+            Some(old) => (together(needs, &old.needs), old.widths.borrow().clone()),
+            None => (needs, Widths::default()),
         };
         let listing = Rc::new(Listing {
             handle,
@@ -163,7 +173,8 @@ impl Listing {
             of_choices: page.list.is_none(),
             page,
             unclear,
-            widths: RefCell::default(),
+            widths: RefCell::new(widths),
+            is_searched,
             hovered: Slot::new(None),
             tip,
             next: Slot::new(next),
@@ -337,16 +348,21 @@ impl Listing {
         }
     }
 
-    /// The window has another width, or the scroll bar has come or gone.
+    /// The window has another width, or the scroll bar has come or gone. In a search it goes with the lines, and then no column may jump.
     fn take_the_width(&self) {
-        let widths = column_widths(&self.columns(), &self.needs, client_area(self.handle).w);
-        if *self.widths.borrow() == widths {
+        let (list, room) = (window_area(self.handle).w, client_area(self.handle).w);
+        let known = self.widths.borrow().clone();
+        let still_fit = known.list == list && known.columns.iter().sum::<i32>() <= room;
+        if self.is_searched && still_fit {
             return;
         }
-        for (at, width) in widths.iter().enumerate() {
-            send(self.handle, LVM_SETCOLUMNWIDTH, at, *width as isize);
+        let columns = column_widths(&self.columns(), &self.needs, room);
+        if known.columns != columns {
+            for (at, width) in columns.iter().enumerate() {
+                send(self.handle, LVM_SETCOLUMNWIDTH, at, *width as isize);
+            }
         }
-        self.widths.replace(widths);
+        self.widths.replace(Widths { list, columns });
     }
 
     /// Windows makes a line as high as its picture and says how high that is. So the picture gets the height that is missing.
@@ -450,7 +466,7 @@ impl Listing {
 
     /// Where a cell stands and where its text does. `None`: no such column.
     fn areas(&self, row: Area, column: usize) -> Option<(Area, Area)> {
-        let widths = self.widths.borrow();
+        let widths = &self.widths.borrow().columns;
         let width = *widths.get(column)?;
         let x = row.x + widths.iter().take(column).sum::<i32>();
         let px = |points| self.look.scale.px(points);

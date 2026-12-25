@@ -11,7 +11,9 @@ use crate::clipboard;
 use crate::kit::controls;
 use crate::kit::list;
 use crate::kit::parts::{Kind, wanted};
-use crate::kit::win32::{outer_style_of, send_text, send_to, style_of, text_of, window_area};
+use crate::kit::win32::{
+    client_area, outer_style_of, send_text, send_to, style_of, text_of, window_area,
+};
 use crate::testing::Screen;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -266,6 +268,23 @@ fn waits_for_drawing(control: HWND) -> bool {
     unsafe { GetUpdateRect(control, None, false) }.as_bool()
 }
 
+/// What the session answers to a word in the field: one line of all.
+fn one_line_of(page: &Page, word: &str) -> Page {
+    let mut found = Page::clone(page);
+    found.turn += 1;
+    let lines = found.list.as_mut().unwrap();
+    lines.rows.truncate(1);
+    lines.searched = word.into();
+    found
+}
+
+/// Of each column, and then a zero: there are fewer than seven.
+fn widths_of(list: HWND) -> Vec<isize> {
+    let width = |at| send(list, LVM_GETCOLUMNWIDTH, at, 0);
+    (0..7).map(width).collect()
+}
+
+/// The scroll bar goes with the lines, and the columns stay in their places nevertheless.
 #[test]
 fn a_letter_in_the_search_field_changes_only_the_lines() {
     let stage = Stage::new(Lang::En);
@@ -275,17 +294,12 @@ fn a_letter_in_the_search_field_changes_only_the_lines() {
     stage.said();
     let frame = || (stage.controls(), window_area(stage.window.handle));
     let (before, list) = (frame(), stage.control(id::LIST));
-    let widths = || (0..7).map(|at| send(list, LVM_GETCOLUMNWIDTH, at, 0));
-    let widths_before: Vec<isize> = widths().collect();
+    let (widths, room) = (widths_of(list), client_area(list).w);
 
-    let mut found = Page::clone(&page);
-    found.turn += 1;
-    let lines = found.list.as_mut().unwrap();
-    lines.rows.truncate(1);
-    lines.searched = "soap".into();
-    stage.shows_page(found);
+    stage.shows_page(one_line_of(&page, "soap"));
     assert_eq!(send(list, LVM_GETITEMCOUNT, 0, 0), 1);
-    assert_eq!((frame(), widths().collect()), (before, widths_before));
+    assert!(client_area(list).w > room, "there was a scroll bar");
+    assert_eq!((frame(), widths_of(list)), (before, widths.clone()));
     assert_eq!(text_of(field), "soap");
     let drawn_again: Vec<u16> = (stage.controls().into_iter())
         .filter(|control| waits_for_drawing(*control))
@@ -299,10 +313,28 @@ fn a_letter_in_the_search_field_changes_only_the_lines() {
     again.turn += 2;
     stage.shows_page(again);
     assert_eq!(stage.said(), [Event::Search(page.turn + 2, "soap".into())]);
+    assert_eq!((widths_of(list), client_area(list).w), (widths, room));
 
     stage.shows("written");
     stage.shows_page(Page::clone(&page));
     assert_eq!(text_of(stage.control(id::SEARCH)), "");
+}
+
+/// Another width of the window is the only thing that moves the columns during a search.
+#[test]
+fn in_a_wider_window_the_columns_fill_the_list_also_during_a_search() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-300");
+    send_text(stage.control(id::SEARCH), WM_SETTEXT, 0, "soap");
+    stage.shows_page(one_line_of(&page, "soap"));
+    let (window, list) = (stage.window.handle, stage.control(id::LIST));
+    let left_empty = || client_area(list).w - widths_of(list).iter().sum::<isize>() as i32;
+    assert!(left_empty() > 0, "where the scroll bar was");
+
+    let (now, how) = (window_area(window), SWP_NOMOVE | SWP_NOZORDER);
+    // SAFETY: a window of ours, as if the person had pulled at its edge
+    unsafe { SetWindowPos(window, None, 0, 0, now.w + 100, now.h, how) }.unwrap();
+    assert_eq!(left_empty(), 0);
 }
 
 /// Somebody who has typed a word and presses Enter wants to see the lines that were found, and not to write 300 changes.
