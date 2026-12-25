@@ -35,6 +35,8 @@ LOOKS = [('light', 100), ('dark', 100), ('light', 125), ('light', 150), ('light'
 CONTRAST = [('contrast', 100)]                                                      # needs a Windows that is set like this, so they come last
 BOTH = ('en', 'ar')
 FRONT_PAGE = 'changed-300', 'ask', 'damage'                                         # both README files show them, light and dark
+# what Windows itself adds to a choice and to a long list, by the names that a screen reader gets
+OF_WINDOWS = 'DropDown', 'NonClientVerticalScrollBar', 'UpButton', 'UpPageButton', 'ScrollbarThumb', 'DownPageButton', 'DownButton'
 
 
 def file_of(name, language, theme, scale):
@@ -82,7 +84,7 @@ def one(exe, folder, name, language, theme, scale, read=False):
 def seen(exe, folder, name, language, theme, scale):
     """As somebody sees it whose screen really has this scale: Windows has made the title bar and the boxes larger too"""
     file = str(folder / (file_of(name, language, theme, scale) + '.png'))
-    with win.wall(theme == 'dark'), opened(exe, name, language, theme, scale) as (_, window):
+    with opened(exe, name, language, theme, scale) as (_, window), win.wall(theme == 'dark', window):
         taken = win.picture(window, file)
         same = win.as_on_the_screen(taken)
         assert same > 0.99, 'only %.1f %% of it is the same as on the screen' % (100 * same)
@@ -134,7 +136,7 @@ def high_contrast():
     """This Windows draws every button, every box and the edge of every window in high contrast, until the end of the block.
     A theme is started like a document. The other ways change the colours and not the buttons, or work in one version of Windows only"""
     import winreg
-    themes = pathlib.Path(os.environ['SystemRoot']) / 'Resources'
+    themes, before = pathlib.Path(os.environ['SystemRoot']) / 'Resources', set(win.windows())
     old = themes / 'Themes' / 'aero.theme'
     with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes') as key:
         known = pathlib.Path(winreg.QueryValueEx(key, 'CurrentTheme')[0])
@@ -147,6 +149,10 @@ def high_contrast():
     finally:
         os.startfile(old)
         win.wait('the end of high contrast', 60, lambda: not is_high_contrast())
+        time.sleep(3)                                                               # Windows shows its settings too, and they would lie over the next test
+        for window in set(win.windows()) - before:
+            if win.kind(window) == 'ApplicationFrameWindow':
+                win.close(window)
 
 
 def careless():
@@ -224,6 +230,19 @@ def told(file):
     return re.findall(r'^ *(\w+) "(.*?)" id=(.*?)(?: key)?(?: help="(.*?)")?$', text.split('  TitleBar "')[0], re.M | re.S)
 
 
+def first_page(ours, plain):
+    """The plain window shows a long list page by page, and a button there says for example "13–24 / 302". -> our own window without the lines
+    that stand on its other pages"""
+    turns = [re.findall(r'\d+', words) for _, words, _, _ in plain if re.match(r'\d+–\d+ / \d+$', words)]
+    if not turns:
+        return ours
+    lines = [at for at, (kind, *_) in enumerate(ours) if kind == 'ListItem']
+    first, _, count = map(int, turns[0])
+    assert count == len(lines), 'our list has %d lines, and the plain one says %d' % (len(lines), count)
+    behind = next(at for at, (_, _, number, _) in enumerate(ours) if at > lines[-1] and number)
+    return ours[:lines[first - 1]] + ours[behind:]
+
+
 def lost(folder, name, language):
     """-> the words of our own window that the plain one does not show"""
     ours, plain = (told(folder / (file_of(name, language, look, 100) + '.txt')) for look in ('light', 'plain'))
@@ -234,8 +253,8 @@ def lost(folder, name, language):
 
     only_for_a_reader = {words for kind, words, _, _ in ours if kind in ('List', 'Header', 'ComboBox', 'Edit')}
     lines = []
-    for _, words, number, note in ours:
-        if words not in only_for_a_reader and number != 'DropDown':
+    for _, words, number, note in first_page(ours, plain):
+        if words not in only_for_a_reader and number not in OF_WINDOWS:
             words = words[:len(words) - len(note)].rstrip('. ') if note else words
             lines += words.split('\n') + [note]
     return [line for line in lines if not is_there(line)]
@@ -318,11 +337,15 @@ def main():
         bad += 1
         print('WRONG: %s is smaller than it must be. A window larger than the screen has to say so in WM_GETMINMAXINFO' % file)
     for name, language in itertools.product(names, BOTH):
-        with contextlib.suppress(FileNotFoundError):                                # a missing window is a mistake of its own already
+        try:
             gone = lost(folder, name, language)
-            if gone:
-                bad += 1
-                print('WRONG: the plain window of %s, %s, does not show: %s' % (name, language, ' | '.join(gone)))
+        except FileNotFoundError:                                                   # a missing window is a mistake of its own already
+            continue
+        except AssertionError as reason:
+            gone = [str(reason)]
+        if gone:
+            bad += 1
+            print('WRONG: the plain window of %s, %s, does not show: %s' % (name, language, ' | '.join(gone)))
     bad += on_a_scaled_screen(exe, folder / 'scaled', names)
     if not bad:
         wrong = digits(exe, folder, names)

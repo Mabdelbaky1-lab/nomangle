@@ -31,6 +31,7 @@ if WINDOWS:
             (user, 'EnumDisplaySettingsW', B, (W, D, P)), (user, 'ChangeDisplaySettingsW', ctypes.c_long, (P, D)),
             (user, 'SetProcessDpiAwarenessContext', B, (H,)), (user, 'GetWindowLongW', ctypes.c_long, (H, ctypes.c_int)),
             (user, 'SetCursorPos', B, (ctypes.c_int, ctypes.c_int)), (gdi, 'CreateCompatibleDC', H, (H,)), (gdi, 'SelectObject', H, (H, H)),
+            (user, 'SetWindowPos', B, (H, H) + (ctypes.c_int,) * 4 + (wintypes.UINT,)),
             (user, 'WindowFromPoint', H, (wintypes.POINT,)), (user, 'GetAncestor', H, (H, wintypes.UINT)),
             (user, 'CreateWindowExW', H, (D, W, W, D) + (ctypes.c_int,) * 4 + (H, H, H, P)), (user, 'UpdateWindow', B, (H,)), (user, 'DestroyWindow', B, (H,)),
             (gdi, 'CreateDIBSection', H, (H, P, wintypes.UINT, P, H, D)), (gdi, 'DeleteObject', B, (H,)), (gdi, 'DeleteDC', B, (H,)),
@@ -153,11 +154,16 @@ def large_screen():
         struct.pack_into('<I', mode, 72, 0x180000)                                  # change only width and height, until the next start of the PC
         struct.pack_into('<II', mode, 172, 1920, 1080)
         user.ChangeDisplaySettingsW(mode, 0)
-    if os.environ.get('GITHUB_ACTIONS'):
-        user.SetCursorPos(0, 0)                                                     # in the middle of the screen it would light up a button
+    mouse_away()
     size = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
     print('screen: %d x %d' % size)
     return size
+
+
+def mouse_away():
+    """in the middle of the screen it would light up a button. The mouse of a person is never moved"""
+    if os.environ.get('GITHUB_ACTIONS'):
+        user.SetCursorPos(0, 0)
 
 
 def larger_letters(percent):
@@ -175,19 +181,22 @@ def larger_letters(percent):
     least, _, most = struct.unpack_from('<3i', asked, 20)                           # steps, counted from what Windows recommends for this screen
     step = min(SCALES.index(percent) + least, most)
     user.DisplayConfigSetDeviceInfo(ctypes.create_string_buffer(struct.pack('<iI', -4, 24) + first + struct.pack('<i', step), 24))
-    time.sleep(3)                                                                   # the desktop follows
+    time.sleep(3)                                                                   # the desktop follows, and the mouse stands in its middle again
+    mouse_away()
     print('letters on the screen: %d %%' % SCALES[step - least])
     return SCALES[step - least]
 
 
 @contextlib.contextmanager
-def wall(is_dark):
-    """The whole screen white or black, behind the windows that come after it"""
-    kind = 0x90000000 | (4 if is_dark else 6)                                       # WS_POPUP, WS_VISIBLE, and SS_BLACKRECT or SS_WHITERECT
+def wall(is_dark, window):
+    """The whole screen white or black, right behind this window: nothing else shows through its edge"""
+    kind = 0x80000000 | (4 if is_dark else 6)                                       # WS_POPUP, and SS_BLACKRECT or SS_WHITERECT
     size = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
-    made = need(user.CreateWindowExW(0x80, 'Static', None, kind, 0, 0, *size, None, None, None, None), 'CreateWindowExW')
+    made = need(user.CreateWindowExW(0x08000080, 'Static', None, kind, 0, 0, *size, None, None, None, None), 'CreateWindowExW')
     try:
+        need(user.SetWindowPos(made, window, 0, 0, 0, 0, 0x53), 'SetWindowPos')     # only its place among the windows. It is shown, and not active
         user.UpdateWindow(made)
+        time.sleep(0.5)
         yield
     finally:
         user.DestroyWindow(made)
