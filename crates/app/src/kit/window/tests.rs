@@ -7,6 +7,7 @@ use nomangle_flow::texts::Words;
 use nomangle_flow::{pages, samples};
 
 use super::*;
+use crate::clipboard;
 use crate::kit::controls;
 use crate::kit::list;
 use crate::kit::parts::{Kind, wanted};
@@ -370,6 +371,40 @@ fn enter_opens_a_line_that_waits_for_an_answer_and_else_presses_the_main_button(
             "{said:?}"
         );
     }
+}
+
+/// As if the person held this key down. It counts only for the thread of this test.
+fn hold(key: VIRTUAL_KEY) {
+    let mut keys = [0; 256];
+    keys[usize::from(key.0)] = 0x80;
+    // SAFETY: Windows reads the 256 bytes
+    unsafe { SetKeyboardState(&keys) }.unwrap();
+}
+
+#[test]
+fn a_marked_line_can_be_pasted_as_text_and_as_a_table() {
+    let stage = Stage::new(Lang::Ar);
+    stage.shows("unclear"); // the first question is marked from the beginning
+    stage.said();
+    hold(VK_CONTROL);
+    stage.key(VK_C);
+    assert_eq!(stage.said(), []);
+    let (text, table) = clipboard::pasted();
+    assert_eq!(
+        text,
+        "12\tشاي بالزعفران 50 جم\tالسعر\t14.00\t2026-05-14\tحوّلها إكسل إلى تاريخ"
+    );
+    assert_eq!(table, clipboard::as_html(&text, true));
+}
+
+#[test]
+fn without_a_marked_line_the_whole_list_is_copied() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-3");
+    stage.said();
+    hold(VK_CONTROL);
+    stage.key(VK_C);
+    assert_eq!(stage.said(), [Event::Press(page.turn, id::COPY)]);
 }
 
 /// Which buttons have the look of the one that Enter presses.

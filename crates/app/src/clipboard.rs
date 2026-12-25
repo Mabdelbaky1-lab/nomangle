@@ -50,6 +50,8 @@ fn escaped(value: &str) -> String {
 
 #[cfg(windows)]
 pub use of_windows::copy;
+#[cfg(all(test, windows))]
+pub use of_windows::pasted;
 
 #[cfg(windows)]
 mod of_windows {
@@ -117,6 +119,45 @@ mod of_windows {
             if place.is_null() || SetClipboardData(format, memory).is_null() {
                 GlobalFree(memory);
             }
+        }
+    }
+
+    #[cfg(test)]
+    windows::core::link!("user32.dll" "system" fn GetClipboardData(format: u32) -> *mut c_void);
+    #[cfg(test)]
+    windows::core::link!("kernel32.dll" "system" fn GlobalSize(memory: *mut c_void) -> usize);
+
+    /// The text and the page of HTML that another program gets when somebody pastes there.
+    #[cfg(test)]
+    pub fn pasted() -> (String, String) {
+        // SAFETY: the clipboard is open while its memory is read
+        let (letters, page) = unsafe {
+            assert!(opened(HWND::default()));
+            let letters = taken(UNICODE_TEXT);
+            let page = taken(RegisterClipboardFormatW(w!("HTML Format")));
+            let _ = CloseClipboard();
+            (letters, page)
+        };
+        let letters = letters.as_chunks::<2>().0.iter();
+        let letters = letters.map(|two| u16::from_le_bytes(*two));
+        let letters: Vec<u16> = letters.take_while(|letter| *letter != 0).collect();
+        let page = page.into_iter().take_while(|byte| *byte != 0).collect();
+        let text = String::from_utf16(&letters).unwrap();
+        (text, String::from_utf8(page).unwrap())
+    }
+
+    /// The memory can be longer than what was written into it.
+    #[cfg(test)]
+    unsafe fn taken(format: u32) -> Vec<u8> {
+        // SAFETY: Windows says how long the memory is, and nobody changes it before the clipboard is closed
+        unsafe {
+            let memory = GetClipboardData(format);
+            let place = GlobalLock(memory);
+            assert!(!place.is_null(), "format {format} is not there");
+            let bytes = std::slice::from_raw_parts(place.cast::<u8>(), GlobalSize(memory));
+            let bytes = bytes.to_vec();
+            let _ = GlobalUnlock(memory);
+            bytes
         }
     }
 }
