@@ -177,10 +177,12 @@ pub fn read_rows(
         };
         row_count += 1;
         if keep {
+            // a copy has no spare room, and there can be a million of them
             rows.push(RawRow {
-                fields: std::mem::take(&mut fields),
+                fields: fields.clone(),
                 end,
             });
+            fields.clear();
         }
         if limit == Some(row_count) {
             break;
