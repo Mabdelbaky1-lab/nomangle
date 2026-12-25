@@ -100,6 +100,16 @@ impl<'a> Facts<'a> {
         }
     }
 
+    /// Has every difference between the disk and the new CSV its line in the list? Anything else is a mistake in this program, and then nothing may be
+    /// written: nobody would have seen it.
+    pub fn are_complete(&self) -> bool {
+        let is_line = |place: &usize| *place < self.outcome.lines.len();
+        let is_row = |row: &usize| *row < self.disk.sources.len();
+        self.changed.len() == self.since.changed.len()
+            && self.since.added.iter().all(is_line)
+            && self.since.removed.iter().all(is_row)
+    }
+
     /// What stands in this cell in the file now. `None`: the file does not have this row or this column.
     pub fn in_the_file(&self, old_row: Option<usize>, column: Col) -> Option<Cow<'a, str>> {
         let row = self.disk.row(old_row?)?;

@@ -220,9 +220,13 @@ impl Made {
     pub fn remove(&mut self, row: usize) {
         let old_row = row - 1;
         self.since.removed.push(old_row);
-        self.outcome
-            .lines
-            .retain(|line| line.source != Some(old_row));
+        let lines = &mut self.outcome.lines;
+        let place = lines.iter().position(|line| line.source == Some(old_row));
+        let place = place.expect("a row of the CSV");
+        lines.remove(place);
+        for added in &mut self.since.added {
+            *added -= usize::from(*added > place);
+        }
         self.outcome.removed.push(RemovedRow {
             old_row,
             cells: self

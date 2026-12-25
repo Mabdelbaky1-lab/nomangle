@@ -31,7 +31,7 @@ fn question(name: &'static str, width: u16, sign: Sign, title: String) -> Page {
 }
 
 /// The three buttons that change nothing: `b.close`, `b.cancel`, `b.later`, or one with words of its own.
-fn harmless(w: Words, key: &str) -> Button {
+pub(crate) fn harmless(w: Words, key: &str) -> Button {
     Button::new(id::HARMLESS, w.t(key, &[]))
 }
 
