@@ -47,6 +47,27 @@ pub struct Seen<'a> {
     pub rows: Option<Rows>,
 }
 
+/// Every workbook in `vectors/` that the program takes, with the name of its case. In file 17 something is written already.
+pub fn saves() -> impl Iterator<Item = (String, Save)> {
+    let files = ["8-attacks", "16-books", "18-two-doubts"].into_iter();
+    let first = files.flat_map(|file| {
+        let cases: Vec<Value> = common::lines(&format!("{file}.jsonl.gz")).collect();
+        let named = move |case: Value| Some((format!("{file}: {}", case["name"]), taken(&case)?));
+        cases.into_iter().filter_map(named)
+    });
+    let second = common::lines("17-second-save.jsonl.gz");
+    let second = second.map(|case| (format!("17: {}", case["name"]), Save::second(&case)));
+    first.chain(second)
+}
+
+/// `None`: the program does not take this workbook, for example because a column was deleted.
+fn taken(case: &Value) -> Option<Save> {
+    let csv = common::bytes_of(case, "csv");
+    let note = common::report::note(&csv, &case["system"]).ok()?;
+    let save = Save::first("shop.csv", csv, note, &case["parts"]);
+    save.review().is_ok().then_some(save)
+}
+
 impl Save {
     /// Nothing is written yet.
     pub fn first(file: &str, csv: Vec<u8>, note: Note, parts: &Value) -> Save {
@@ -87,12 +108,27 @@ impl Save {
         self.read(|read| read.look(&read.result(answers, rest), look))
     }
 
-    pub fn read<T>(&self, work: impl FnOnce(&Read<'_>) -> T) -> T {
+    /// The new CSV is written, and the person saves the same workbook again.
+    pub fn after(&self, csv: &[u8], rows: &Rows) -> Save {
+        Save {
+            disk: csv.to_vec(),
+            rows: rows.clone(),
+            csv: self.csv.clone(),
+            note: self.note.clone(),
+            workbook: self.workbook.clone(),
+            file: self.file.clone(),
+        }
+    }
+
+    fn review(&self) -> Result<Review, Refused> {
         let (limits, allowed) = (Limits::default(), Allowed::default());
         let (book, csv, note) = (&self.workbook, self.csv.clone(), Some(&self.note));
-        let review = Review::new(book, csv, note, allowed, &limits);
-        let review = review.map_err(|why| why.code()).unwrap();
-        let table = open_written(self.disk.clone(), &self.note, &limits);
+        Review::new(book, csv, note, allowed, &limits)
+    }
+
+    pub fn read<T>(&self, work: impl FnOnce(&Read<'_>) -> T) -> T {
+        let review = self.review().map_err(|why| why.code()).unwrap();
+        let table = open_written(self.disk.clone(), &self.note, &Limits::default());
         let table = table.map_err(|why| why.code()).unwrap();
         let lines = self.rows.lines();
         let disk = OnDisk::new(&table, &lines, &self.rows.columns);

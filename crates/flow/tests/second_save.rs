@@ -216,25 +216,39 @@ fn an_empty_list_with_other_bytes_is_only_another_order() {
 #[test]
 fn after_the_writing_nothing_is_new() {
     let mut written = 0;
-    for played in SAVES.iter().filter(|save| !save.takes_back()) {
-        let (Some(csv), Some(rows)) = (&played.said.csv, &played.said.rows) else {
-            continue;
-        };
-        let first = &played.save;
-        let after_the_writing = Save {
-            disk: csv.clone(),
-            rows: rows.clone(),
-            csv: first.csv.clone(),
-            note: first.note.clone(),
-            workbook: first.workbook.clone(),
-            file: first.file.clone(),
-        };
-        let (again, what) = (say_in(played.way, &after_the_writing), &played.what);
-        assert!(again.csv.as_ref() == Some(csv), "{what}");
-        assert_eq!(again.rows.as_ref(), Some(rows), "{what}");
-        assert_eq!(again.numbers, [0; 5], "{what}");
-        assert!(!again.has_moved && !again.can_be_written, "{what}");
-        written += 1;
+    for played in SAVES.iter().filter(|played| !played.takes_back()) {
+        written += usize::from(is_quiet(
+            &played.save,
+            played.way,
+            &played.said,
+            &played.what,
+        ));
     }
     assert!(written > 900, "{written}");
+}
+
+#[test]
+fn after_a_first_writing_nothing_is_new() {
+    let mut written = 0;
+    let first = real::saves().filter(|(name, _)| !name.starts_with("17"));
+    for (name, save) in first {
+        for way in ["clear", "suggested"] {
+            let said = say_in(way, &save);
+            written += usize::from(is_quiet(&save, way, &said, &format!("{name} ({way})")));
+        }
+    }
+    assert!(written > 500, "{written}");
+}
+
+/// `false`: there was nothing to write, because every question has to be answered first.
+fn is_quiet(save: &Save, way: &str, said: &Said, what: &str) -> bool {
+    let (Some(csv), Some(rows)) = (&said.csv, &said.rows) else {
+        return false;
+    };
+    let again = say_in(way, &save.after(csv, rows));
+    assert!(again.csv.as_ref() == Some(csv), "{what}");
+    assert_eq!(again.rows.as_ref(), Some(rows), "{what}");
+    assert_eq!(again.numbers, [0; 5], "{what}");
+    assert!(!again.has_moved && !again.can_be_written, "{what}");
+    true
 }
