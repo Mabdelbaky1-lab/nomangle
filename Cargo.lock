@@ -361,10 +361,12 @@ dependencies = [
 name = "nomangle-flow"
 version = "1.0.0"
 dependencies = [
+ "flate2",
  "nomangle-core",
  "serde",
  "serde_json",
  "sha2",
+ "zip",
 ]
 
 [[package]]

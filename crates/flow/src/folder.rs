@@ -547,6 +547,13 @@ pub struct Rows {
 }
 
 impl Rows {
+    /// The CSV that was opened stands on the disk until something is written.
+    pub fn opened(note: &Note) -> Rows {
+        let lines: Vec<Option<usize>> = (0..note.rows).map(Some).collect();
+        let columns = (0..note.columns).map(ColName::Old).collect();
+        Rows::pack(&note.sha256, &note.sha256, &lines, columns)
+    }
+
     pub fn pack(
         sha256: &str,
         opened: &str,
