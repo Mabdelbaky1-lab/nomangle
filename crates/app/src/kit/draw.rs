@@ -191,6 +191,9 @@ impl Drop for GdiRuler {
 
 impl Ruler for GdiRuler {
     fn measure(&self, font: Font, text: &str, width: i32) -> (i32, i32) {
+        if text.is_empty() {
+            return (0, self.measure(font, "x", width).1); // see `text` below
+        }
         let mut letters = letters_of(text);
         let mut needed = RECT {
             right: width,
@@ -222,6 +225,9 @@ pub enum How {
 }
 
 pub fn text(dc: HDC, font: HFONT, ink: COLORREF, text: &str, place: Area, how: How) {
+    if text.is_empty() {
+        return; // Windows looks at the first letter also when it is told that there is none
+    }
     let mut letters = letters_of(text);
     let flags = match how {
         How::Lines => AS_A_LABEL,
@@ -291,4 +297,29 @@ pub fn draw_icon(dc: HDC, icon: HICON, place: Area, turns: bool) {
     };
     // SAFETY: only handles and numbers. When it fails, a sign is missing beside words that say the same
     let _ = unsafe { DrawIconEx(dc, place.x, place.y, icon, place.w, place.h, 0, None, how) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_without_a_letter_is_a_text_too() {
+        let fonts = Rc::new(Fonts::new(Scale(96)).unwrap());
+        let ruler = GdiRuler::new(fonts.clone());
+        let place = Area::new(0, 0, 100, 20);
+        for how in [
+            How::Lines,
+            How::Line { to_the_end: false },
+            How::Line { to_the_end: true },
+        ] {
+            for words in ["", " ", "a"] {
+                let ink = colour(0x1a1a1a);
+                text(ruler.page, fonts.get(Font::Body), ink, words, place, how);
+            }
+        }
+        let (width, height) = ruler.measure(Font::Body, "", 100);
+        assert_eq!((width, height), (0, ruler.measure(Font::Body, "a", 100).1));
+        assert!(height > 0);
+    }
 }
