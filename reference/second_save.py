@@ -94,8 +94,14 @@ class Day:
 
 def with_new_columns(result):
     """As the remembered answers do it: the new columns go in, all other questions stay open. None: there is no new column"""
-    answers = [['column', q['column'], None, 'in'] for q in result.questions() if q['kind'] == 'column']
+    answers = answers_to(result, ['column'])
     return result.review.result(answers, rest='stay') if answers else None
+
+
+def answers_to(result, kinds):
+    """The answers of a person who wants the new columns, and takes what is suggested for all other questions"""
+    return [[q['kind'], q['column'], item['row'], 'in' if q['kind'] == 'column' else item['suggested']]
+            for q in result.questions() if q['kind'] in kinds for item in q['items']]
 
 
 def small_list(r):
@@ -270,22 +276,47 @@ def went_back(opened, disk, new, sheet):
     return 'a new row' if (kept & stands) - stays else None
 
 
-def judge(day, end, opened, result, suggested):
-    """-> what is to be said about this result"""
+def is_told(disk, new, news):
+    """The rows on the disk with everything that the list says are the rows of the new CSV"""
+    columns = set(news['columns in'] + news['columns out'])         # one line for a whole column: its cells are not told
+    text = lambda cells: json.dumps({c: text for c, text in cells.items() if text and c not in columns}, sort_keys=True)
+    rows = [(row[0], dict(row[1])) for row in disk]
+    numbered = {row: cells for row, cells in rows if row is not None}
+    for row, c, old, now in news['changed']:
+        if numbered[row].get(c, '') != old:
+            return False
+        numbered[row][c] = now
+    told = collections.Counter(text(cells) for _, cells in rows)
+    told.subtract(map(text, news['removed']))
+    told.update(map(text, news['added']))
+    told.subtract(text(row[1]) for row in new)
+    return not any(told.values())
+
+
+# what judge() can say, and the program writes the file then
+WRITTEN, IN_PART, MOVED = 'written', 'the clear changes are written, a question is open', 'only the order of the rows is new'
+
+
+def judge(day, end, opened, result, sheet):
+    """-> what is to be said about this result. sheet: what the workbook says, the result with an answer to every question"""
     rows = rows_of(result)
     news = since(day.rows, rows, result.open)
     is_empty = not any(value for name, value in news.items() if name != 'takes back')
+    if not is_told(day.rows, rows, news):
+        return 'WRONG: the list does not say what is new'
     if result.csv == day.disk:
-        return 'nothing changed' if is_empty else 'WRONG: the same bytes, and a list'
+        return 'nothing changed'
+    if is_empty and result.open:
+        return 'only questions'                                     # a new column in which every value waits for an answer
     if is_empty:
         same = sorted(day.disk.rstrip(end).split(end)) == sorted(result.csv.rstrip(end).split(end))
-        return 'only the order of the rows is new' if same else 'WRONG: other bytes, and an empty list'
+        return MOVED if same else 'WRONG: other bytes, and an empty list'
     if not result.open:
-        return 'written'
-    back = went_back(opened, day.rows, rows, rows_of(suggested)) if suggested.csv is not None else None
+        return WRITTEN
+    back = went_back(opened, day.rows, rows, rows_of(sheet)) if sheet.csv is not None else None
     if news['takes back']:
         return 'WRONG: nothing is written yet, and something goes back' if day.disk == day.table.data else 'the questions come first'
-    return 'WRONG: %s goes back' % back if back else 'the clear changes are written, a question is open'
+    return 'WRONG: %s goes back' % back if back else IN_PART
 
 
 def play(count, seed):
@@ -300,17 +331,20 @@ def play(count, seed):
         for _ in range(5):
             for _ in range(r.randrange(1, 3)):
                 edit(r, day.book, rows)
+            if r.random() < .3:
+                word = r.choice(['colour', 'colour', 'green', 'white', '5-5', ''])
+                day.book.type(day.book.sheets[0], r.choice([1, 1, 2, 3, 4]), r.choice([5, 5, 6]), word)
             try:
-                clear, suggested = day.save()
+                clear = day.save()[0]                               # the answers of the last time are lost
             except core.Refused:
                 break
-            words = judge(day, end, opened, clear, suggested)
-            found[words] += 1
-            if suggested.csv is not None and clear.open:
-                found[judge(day, end, opened, suggested, suggested)] += 1
-            chosen = suggested if words == 'the questions come first' or clear.open and r.random() < .5 else clear
-            if chosen.csv is not None and r.random() < .8:
-                day.write(chosen)
+            kept = with_new_columns(clear) or clear                 # they count again
+            sheet = kept.review.result(answers_to(kept, core.KINDS))
+            words = [judge(day, end, opened, result, sheet) for result in (clear, kept, sheet) if result.csv is not None]
+            found.update(words)
+            both = [(result, what) for result, what in zip((kept, sheet), words[1:]) if what in (WRITTEN, IN_PART, MOVED)]
+            if both and r.random() < .8:
+                day.write(r.choice(both)[0])
     return found
 
 

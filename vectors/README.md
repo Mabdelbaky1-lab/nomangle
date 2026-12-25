@@ -72,7 +72,7 @@ A test compares **the bytes of the new CSV, the questions with their answers, an
     python3 accidents.py 8000 1                        # values that move without their row: what is asked and what is written, without a file
     python3 books.py 5000 7 more.gz                    # 5,000 workbooks with random work and random answers, as in file 16
     python3 books.py --damaged 5000 7 more.gz          # the same with small damage inside their XML: read right, or refused
-    python3 second_save.py 6000 1                      # 6,000 days with many saves: does anything that is written go back by itself?
+    python3 second_save.py 6000 1                      # 6,000 days with many saves: the list against the CSV on the disk
 
 ## About `real-excel/`
 
