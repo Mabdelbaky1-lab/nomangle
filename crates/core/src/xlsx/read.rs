@@ -48,6 +48,18 @@ pub struct Limits {
     pub cells: usize,
 } // tests make them small
 
+impl Default for Limits {
+    fn default() -> Limits {
+        Limits {
+            csv_bytes: 256 << 20,
+            parts: 10_000,
+            unpacked: 2 << 30,
+            string: 1 << 20,
+            cells: 30_000_000,
+        }
+    }
+}
+
 impl Workbook {
     pub fn open(data: &[u8], limits: &Limits) -> Result<Workbook, Refused> {
         todo!()

@@ -1,4 +1,14 @@
 //! `CORE.md`, chapter 8. Which row is which
+//!
+//! A row has no mark, so every row of the sheet gets the old row that it probably was. One thought
+//! decides every doubt: a wrong "nothing was moved" is harmless, because then the file follows the
+//! sheet. A wrong "rows were moved" puts a change at a place that nobody touched.
+
+mod lists;
+mod order;
+mod search;
+
+use std::collections::HashSet;
 
 use crate::*;
 
@@ -7,6 +17,8 @@ pub struct Pair {
     pub old: usize,
     pub sure: bool,
 }
+
+/// A cell as something that can be hashed. A number by its bits: there is no NaN here, and no -0.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Key {
     Empty,
@@ -14,13 +26,131 @@ pub enum Key {
     Text(String),
     Bool(bool),
     Error(Option<String>),
-} // a cell as something that can be hashed
-pub fn key_column(rows: &[Vec<Key>]) -> Option<usize> {
-    todo!()
 }
-pub fn longest_rise(numbers: &[usize]) -> Vec<usize> {
-    todo!()
-} // the places of its longest rising part. Of equally long ones the one with the smallest last number, then the smallest number before it, and so on
+
+/// For every new row the old row that it was. `head`: the old row with the titles.
+///
+/// This decides which old bytes can be used again, how a change is told, and where a row goes when
+/// rows were moved. What is written always comes from the workbook. `sure` decides whether the old
+/// text may be offered as an answer.
 pub fn match_rows(old: &[Vec<Key>], new: &[Vec<Key>], head: Option<usize>) -> Vec<Option<Pair>> {
-    todo!()
+    let first = head.map_or(0, |head| head + 1);
+    let lists = lists::Lists::new(old, new, first);
+    let found = search::pairs(&lists);
+    let pairs = order::moved_or_typed(&lists, old, found);
+
+    // Or does every row stand where it stood, and only cells were moved? A column that slid down by
+    // one row looks like many new rows
+    let place = lists.every_row_in_its_place();
+    if lists.price(&place).cells < lists.price(&pairs).cells {
+        place
+    } else {
+        pairs
+    }
+}
+
+/// The first column that names every row, with texts or whole numbers: an order number, a product
+/// code. Empty rows do not count.
+pub fn key_column(rows: &[Vec<Key>]) -> Option<usize> {
+    let is_filled = |row: &&Vec<Key>| row.iter().any(|key| *key != Key::Empty);
+    let rows: Vec<&Vec<Key>> = rows.iter().filter(is_filled).collect();
+    let can_name = |key: &Key| match key {
+        Key::Empty => false,
+        Key::Number(bits) => f64::from_bits(*bits).fract() == 0.0,
+        _ => true,
+    };
+    let names_all = |column: &usize| {
+        let mut seen = HashSet::new();
+        let mut cells = rows.iter().map(|row| row.get(*column));
+        cells.all(|key| key.is_some_and(|key| can_name(key) && seen.insert(key)))
+    };
+    let shortest = rows.iter().map(|row| row.len()).min().unwrap_or(0);
+    (0..shortest).find(names_all).filter(|_| rows.len() > 1)
+}
+
+/// The places of the longest rising part: the rows that kept their order. Of equally long ones the
+/// one with the smallest last number, then the smallest number before it, and so on.
+pub fn longest_rise(numbers: &[usize]) -> Vec<usize> {
+    let mut ends: Vec<usize> = Vec::new(); // where the part with 1, 2, 3 numbers ends lowest
+    let mut before: Vec<Option<usize>> = Vec::with_capacity(numbers.len());
+    for (place, &number) in numbers.iter().enumerate() {
+        let shorter = ends.partition_point(|&end| numbers[end] < number);
+        before.push(shorter.checked_sub(1).map(|last| ends[last]));
+        match ends.get_mut(shorter) {
+            Some(end) => *end = place,
+            None => ends.push(place),
+        }
+    }
+    let last = ends.last().copied();
+    let mut rise: Vec<usize> = std::iter::successors(last, |&place| before[place]).collect();
+    rise.reverse();
+    rise
+}
+
+/// Did somebody sort the rows? `order`: the numbers of the old rows as they stand now. The answer is
+/// the first column in which they are in order now and were not before, and whether its highest value
+/// stands first.
+pub fn sorted_by(old: &[Vec<Key>], order: &[usize]) -> Option<(usize, bool)> {
+    let mut before = order.to_vec();
+    before.sort_unstable();
+    let sorted = |rows: &[usize], column: usize| {
+        let cell = |row: &usize| old.get(*row).and_then(|row| row.get(column));
+        Sorted::of(rows.iter().map(|row| Rank::of(cell(row))))
+    };
+    let width = old.iter().map(Vec::len).max().unwrap_or(0);
+    (0..width).find_map(|column| {
+        let now = sorted(order, column);
+        if !now.up && !now.down {
+            return None;
+        }
+        let before = sorted(&before, column);
+        if now.up && !before.up {
+            Some((column, false))
+        } else {
+            (now.down && !before.down).then_some((column, true))
+        }
+    })
+}
+
+/// The place of a value in a sorted column of Excel.
+#[derive(PartialEq, PartialOrd)]
+enum Rank {
+    Number(f64),
+    Text(String),
+    Other,
+    Empty,
+}
+
+impl Rank {
+    fn of(key: Option<&Key>) -> Rank {
+        match key {
+            None | Some(Key::Empty) => Rank::Empty,
+            Some(Key::Number(bits)) => Rank::Number(f64::from_bits(*bits)),
+            Some(Key::Text(text)) => Rank::Text(text.to_lowercase()),
+            Some(Key::Bool(_) | Key::Error(_)) => Rank::Other,
+        }
+    }
+}
+
+/// Which way a column is sorted. Both ways, when all its values are equal.
+struct Sorted {
+    up: bool,
+    down: bool,
+}
+
+impl Sorted {
+    fn of(ranks: impl Iterator<Item = Rank>) -> Sorted {
+        let (mut up, mut down) = (true, true);
+        let mut ranks = ranks.peekable();
+        while let Some(above) = ranks.next()
+            && let Some(rank) = ranks.peek()
+            && (up || down)
+        {
+            // Excel puts what is empty below everything, whichever way it sorts
+            let empty = *rank == Rank::Empty;
+            up &= empty || above <= *rank;
+            down &= empty || above >= *rank;
+        }
+        Sorted { up, down }
+    }
 }
