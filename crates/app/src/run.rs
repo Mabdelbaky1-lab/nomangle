@@ -21,8 +21,10 @@ pub enum Mail {
     Event(Event),
     /// The person has closed the window in the middle of the work.
     Close,
-    /// Something has happened in the folder of the workbook.
-    Stirred,
+    /// Something has happened in the folder of the workbook. Was the owner file there in that moment?
+    Stirred {
+        owner_file: bool,
+    },
     /// The person has started the program once more for the same CSV and looks for the workbook now.
     Summoned,
 }

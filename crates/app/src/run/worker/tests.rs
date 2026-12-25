@@ -65,11 +65,23 @@ struct Pc {
     saves: u128,
     /// So long it takes only to read it.
     reading: Duration,
+    /// Excel has it, and its owner file lies beside it.
+    is_open: bool,
+    /// So long Windows needs to say who has it.
+    asking: Duration,
     done: Vec<String>,
-    tell: Option<Box<dyn Fn() + Send>>,
+    tell: Option<Box<dyn Fn(bool) + Send>>,
     /// So long the program for the workbook needs, and what comes of it.
     opening: Option<(Duration, Option<i32>)>,
     has_another_window: bool,
+}
+
+impl Pc {
+    fn stir(&self) {
+        if let Some(tell) = &self.tell {
+            tell(self.is_open);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -81,6 +93,8 @@ impl Shared {
             saved: OURS.into(),
             saves: 0,
             reading: Duration::ZERO,
+            is_open: true,
+            asking: Duration::ZERO,
             done: vec![],
             tell: None,
             opening: None,
@@ -90,13 +104,16 @@ impl Shared {
     fn done(&self, what: String) {
         self.0.lock().unwrap().done.push(what);
     }
+    fn set_open(&self, is_open: bool) {
+        let mut pc = self.0.lock().unwrap();
+        pc.is_open = is_open;
+        pc.stir();
+    }
     fn save(&self, data: &str) {
         let mut pc = self.0.lock().unwrap();
         pc.saved = data.into();
         pc.saves += 1;
-        if let Some(tell) = &pc.tell {
-            tell();
-        }
+        pc.stir();
     }
 }
 
@@ -121,10 +138,15 @@ impl Eyes for Shared {
         true
     }
     fn owner_file(&self) -> bool {
-        true
+        self.0.lock().unwrap().is_open
     }
     fn held(&self) -> Held {
-        Held::Yes
+        let time = self.0.lock().unwrap().asking;
+        sleep(time);
+        match self.0.lock().unwrap().is_open {
+            true => Held::Yes,
+            false => Held::No,
+        }
     }
 }
 
@@ -137,7 +159,7 @@ impl Hands for Shared {
     fn eyes(&self, _: &Path) -> Shared {
         self.clone()
     }
-    fn ear(&self, _: &Path, tell: Box<dyn Fn() + Send>) -> Option<()> {
+    fn ear(&self, _: &Path, tell: Box<dyn Fn(bool) + Send>) -> Option<()> {
         self.0.lock().unwrap().tell = Some(tell);
         Some(())
     }
@@ -197,7 +219,7 @@ impl Running {
 
     /// The next order in short: the name of a page, else the order itself.
     fn next(&self) -> String {
-        match self.orders.recv_timeout(Duration::from_secs(5)) {
+        match self.orders.recv_timeout(Duration::from_secs(10)) {
             Ok(Order::Show(page)) => page.name.into(),
             Ok(Order::Busy(page)) => format!("busy {}", page.name),
             Ok(order) => format!("{order:?}"),
@@ -402,6 +424,24 @@ fn a_save_that_was_faster_than_our_first_look_is_a_save_too() {
         _ => vec![],
     });
     assert_eq!(running.all(), ["changed-3", "End(0)"]);
+}
+
+/// On a PC without a free processor Windows needs seconds to say who has the workbook. In this time somebody opens it and closes it again.
+#[test]
+fn a_visit_that_is_over_before_windows_has_answered_counts_too() {
+    let pc = Shared::new();
+    pc.set_open(false);
+    pc.0.lock().unwrap().asking = milliseconds(300);
+    let running = Running::new(pc, Some("list.csv"), |event| match event {
+        Event::Open(_) => vec![Act::Watch("list.csv.xlsx".into())],
+        Event::Closed => vec![Act::End(0)],
+        _ => vec![],
+    });
+    sleep(milliseconds(100));
+    running.pc.set_open(true);
+    sleep(milliseconds(50));
+    running.pc.set_open(false);
+    assert_eq!(running.next(), "End(0)");
 }
 
 #[test]

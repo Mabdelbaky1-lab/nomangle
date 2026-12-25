@@ -12,8 +12,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use super::worker::{Hands, Mind, Opened};
 use crate::kit::win32::{first_window, text_of};
 use crate::real::Real;
-use crate::watch::Content;
 use crate::watch::on_disk::{Ear, OnDisk};
+use crate::watch::{Content, Eyes};
 use crate::{claim, files, shell};
 
 impl Mind for Session<Real> {
@@ -49,8 +49,9 @@ impl Hands for ThisPc {
         OnDisk(workbook.into())
     }
 
-    fn ear(&self, workbook: &Path, tell: Box<dyn Fn() + Send>) -> Option<Ear> {
-        Ear::at(workbook.parent()?, tell).ok()
+    fn ear(&self, workbook: &Path, tell: Box<dyn Fn(bool) + Send>) -> Option<Ear> {
+        let eyes = self.eyes(workbook);
+        Ear::at(workbook.parent()?, move || tell(eyes.owner_file())).ok()
     }
 
     fn open(&self) -> Arc<dyn Fn(Opened) -> io::Result<()> + Send + Sync> {
@@ -89,6 +90,48 @@ impl Hands for ThisPc {
                     let _ = ShowWindowAsync(window, SW_RESTORE);
                 }
                 let _ = SetForegroundWindow(window);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::iter;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::testing::Folder;
+    use crate::watch::owner_files;
+
+    #[test]
+    fn the_ear_says_when_somebody_comes_and_when_he_goes() {
+        const SOON: Duration = Duration::from_secs(5);
+        let folder = Folder::new("visit");
+        let workbook = folder.0.join("list.csv.xlsx");
+        let this_pc = ThisPc {
+            home: folder.0.clone(),
+            window: 0,
+        };
+        let (out, news) = channel();
+        let tell = move |owner_file| {
+            let _ = out.send(owner_file);
+        };
+        let _ear = this_pc.ear(&workbook, Box::new(tell)).unwrap();
+        for owner_file in owner_files(&workbook) {
+            for is_there in [true, false] {
+                match is_there {
+                    true => fs::write(&owner_file, "Sara").unwrap(),
+                    false => fs::remove_file(&owner_file).unwrap(),
+                }
+                // One step can be told twice, and the second time it is over already
+                let mut told = iter::from_fn(|| news.recv_timeout(SOON).ok());
+                assert!(
+                    told.any(|told| told == is_there),
+                    "{owner_file:?}, {is_there}"
+                );
             }
         }
     }

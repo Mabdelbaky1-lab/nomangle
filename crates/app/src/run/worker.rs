@@ -33,8 +33,9 @@ pub trait Hands {
     /// The one path of a file, for a file that a person has given to us in any way.
     fn resolved(&self, file: PathBuf) -> PathBuf;
     fn eyes(&self, workbook: &Path) -> Self::Eyes;
-    /// `None`: this folder tells nothing, and looking every two seconds has to do.
-    fn ear(&self, workbook: &Path, tell: Box<dyn Fn() + Send>) -> Option<Self::Ear>;
+    /// `None`: this folder tells nothing, and looking every two seconds has to do. `tell` comes from another thread and says whether the owner file is there
+    /// in this moment, because we can be busy for seconds.
+    fn ear(&self, workbook: &Path, tell: Box<dyn Fn(bool) + Send>) -> Option<Self::Ear>;
     /// Opens something as a double click does. It can take half a minute, so it gets a thread of its own.
     fn open(&self) -> Arc<dyn Fn(Opened) -> io::Result<()> + Send + Sync>;
     /// False: we cannot reach that window.
@@ -171,9 +172,9 @@ impl<M: Mind, H: Hands> Worker<M, H> {
                 let acts = self.closed(Vec::new());
                 self.do_all(acts)
             }
-            Mail::Stirred => {
+            Mail::Stirred { owner_file } => {
                 if let Some(watched) = &mut self.watched {
-                    watched.watch.stir(self.start.elapsed(), &watched.eyes);
+                    watched.watch.stir(self.start.elapsed(), owner_file);
                 }
                 Ok(())
             }
@@ -319,7 +320,7 @@ impl<M: Mind, H: Hands> Worker<M, H> {
     fn watch(&self, workbook: PathBuf) -> Watched<H> {
         let now = self.start.elapsed();
         let mail = self.to_ourselves.clone();
-        let tell = Box::new(move || drop(mail.send(Mail::Stirred)));
+        let tell = Box::new(move |owner_file| drop(mail.send(Mail::Stirred { owner_file })));
         Watched {
             eyes: self.hands.eyes(&workbook),
             _ear: self.hands.ear(&workbook, tell),

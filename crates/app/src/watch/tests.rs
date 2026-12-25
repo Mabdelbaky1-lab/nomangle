@@ -128,8 +128,9 @@ impl Story {
             let next = watch.next().as_millis() as u64;
             if let Some((at, now)) = steps.next_if(|(at, _)| *at <= next) {
                 now.iter().for_each(|step| step(&mut folder.borrow_mut()));
-                if std::mem::take(&mut folder.borrow_mut().is_stirred) {
-                    watch.stir(Duration::from_millis(at), &folder);
+                let mut folder = folder.borrow_mut();
+                if std::mem::take(&mut folder.is_stirred) {
+                    watch.stir(Duration::from_millis(at), folder.owner_file);
                 }
                 continue;
             }

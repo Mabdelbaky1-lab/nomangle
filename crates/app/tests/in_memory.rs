@@ -80,15 +80,19 @@ type Deed = Box<dyn FnOnce(&Pc) + Send>;
 
 /// What people and other programs do. The PC belongs to the second thread, so all of it waits here until that one looks around.
 #[derive(Clone, Default)]
-struct Deeds(Arc<Mutex<VecDeque<Deed>>>);
+struct Deeds {
+    waiting: Arc<Mutex<VecDeque<Deed>>>,
+    /// As that thread has seen it last. The news of this folder only say when to look.
+    owner_file: Arc<AtomicBool>,
+}
 
 impl Deeds {
     fn add(&self, deed: impl FnOnce(&Pc) + Send + 'static) {
-        let mut deeds = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut deeds = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
         deeds.push_back(Box::new(deed));
     }
     fn next(&self) -> Option<Deed> {
-        let mut deeds = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut deeds = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
         deeds.pop_front()
     }
 }
@@ -117,7 +121,9 @@ impl Eyes for Seen {
     }
     fn owner_file(&self) -> bool {
         let files = owner_files(&self.workbook);
-        files.iter().any(|file| self.pc.about(file).is_some())
+        let is_there = files.iter().any(|file| self.pc.about(file).is_some());
+        self.deeds.owner_file.store(is_there, Ordering::Relaxed);
+        is_there
     }
     fn held(&self) -> Held {
         let file = self.pc.about(&self.workbook);
@@ -147,7 +153,7 @@ impl Hands for OnThisPc {
             workbook: workbook.into(),
         }
     }
-    fn ear(&self, _: &Path, _: Box<dyn Fn() + Send>) -> Option<()> {
+    fn ear(&self, _: &Path, _: Box<dyn Fn(bool) + Send>) -> Option<()> {
         None // `Person::does` says it when something happens
     }
     fn open(&self) -> Arc<dyn Fn(Opened) -> io::Result<()> + Send + Sync> {
@@ -279,7 +285,8 @@ impl Person {
     fn does<T: Send + 'static>(&self, deed: impl FnOnce(&Pc) -> T + Send + 'static) -> T {
         let (done, answer) = channel();
         self.deeds.add(move |pc| drop(done.send(deed(pc))));
-        self.mail.send(Mail::Stirred).unwrap();
+        let owner_file = self.deeds.owner_file.load(Ordering::Relaxed);
+        self.mail.send(Mail::Stirred { owner_file }).unwrap();
         answer.recv_timeout(PATIENCE).unwrap()
     }
 

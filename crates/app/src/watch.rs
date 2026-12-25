@@ -126,12 +126,12 @@ impl Watch {
         }
     }
 
-    /// Something has happened in the folder. The owner file cannot wait until it is quiet: a person can open the workbook, see what he wants to know and
-    /// close it again before that.
-    pub fn stir(&mut self, now: Duration, eyes: &impl Eyes) {
+    /// Something has happened in the folder, and in that moment the owner file was there or not. That cannot wait until we look: a person can open the
+    /// workbook, see what he wants to know and close it again before that.
+    pub fn stir(&mut self, now: Duration, owner_file: bool) {
         let first = self.stirred.map_or(now, |stirred| stirred.first);
         self.stirred = Some(Stirred { first, last: now });
-        self.open.notice(eyes.owner_file());
+        self.open.notice(owner_file);
     }
 
     /// When to look again.
