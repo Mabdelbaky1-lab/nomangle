@@ -32,7 +32,7 @@ pub struct Start {
     /// The CSV files that were opened here, the one that was used last first. None: the window is `first`, else it is `home`.
     files: Vec<Folder>,
     selected: usize,
-    /// The box in `first`: shall we stand under "Open with"? Nothing is done before one of the two big buttons is pressed.
+    /// The box in `first`: shall we stand in the right-click menu? Nothing is done before one of the two big buttons is pressed.
     wants_entry: bool,
     above: Option<Above>,
     /// Why the last thing that the person has done was not possible.
@@ -105,7 +105,7 @@ impl Start {
             Some(Above::Pc { bytes }) => {
                 let folder = world.home().to_string_lossy().into_owned();
                 let may_have_one = may_have_an_entry(world);
-                pages::pc(w, &folder, *bytes, world.open_with(), may_have_one)
+                pages::pc(w, &folder, *bytes, world.has_menu_entry(), may_have_one)
             }
             Some(Above::Remove { versions, keep }) => pages::remove(w, *versions, *keep),
             Some(Above::Removed) => pages::removed(w, &world.exe().to_string_lossy()),
@@ -228,7 +228,7 @@ impl Start {
             None => self.write_without_asking(world, w, on)?,
             Some(Above::Pc { .. }) => {
                 let changed = change_entry(world, w, on);
-                self.wants_entry = world.open_with(); // both boxes for the entry say the same
+                self.wants_entry = world.has_menu_entry(); // both boxes for the entry say the same
                 changed?;
             }
             Some(Above::Remove { keep, .. }) => *keep = on,
@@ -252,7 +252,7 @@ impl Start {
         self.selected = self.files.iter().position(is_marked).unwrap_or(0);
         if !self.files.is_empty() {
             // `home` has no box for the entry. When `first` comes again one day, its box says what is so
-            self.wants_entry = world.open_with();
+            self.wants_entry = world.has_menu_entry();
         }
         Ok(())
     }
@@ -291,13 +291,13 @@ impl Start {
 
     // ---- our traces on this PC
 
-    /// The entry in "Open with" becomes what the box in `first` says. When Windows refuses that, the box says what is so, and the next press goes on.
+    /// The entry in the right-click menu becomes what the box in `first` says. When Windows refuses that, the box says what is so, and the next press goes on.
     fn keep_wish<W: World>(&mut self, world: &W, w: Words) -> Result<(), Why> {
-        if !may_have_an_entry(world) || self.wants_entry == world.open_with() {
+        if !may_have_an_entry(world) || self.wants_entry == world.has_menu_entry() {
             return Ok(());
         }
         let changed = change_entry(world, w, self.wants_entry);
-        self.wants_entry = world.open_with();
+        self.wants_entry = world.has_menu_entry();
         changed
     }
 
@@ -325,7 +325,7 @@ fn may_have_an_entry<W: World>(world: &W) -> bool {
 }
 
 fn change_entry<W: World>(world: &W, w: Words, on: bool) -> Result<(), Why> {
-    let changed = world.set_open_with(on);
+    let changed = world.set_menu_entry(on);
     changed.map_err(|error| reasons::no_entry(w, world.trouble(&error, &world.exe())))
 }
 

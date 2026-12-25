@@ -79,7 +79,7 @@ def one_by_one(rounds, pictures):
             table.stop()
     if entries():
         bad += 1
-        print('WRONG: the program wrote into the registry although nobody asked for "Open with": %s' % entries())
+        print('WRONG: the program wrote into the registry although nobody asked for the entry in the right-click menu: %s' % entries())
     return bad
 
 

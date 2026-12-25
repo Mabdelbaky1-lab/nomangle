@@ -123,7 +123,7 @@ pub struct Settings {
     pub knows_who_holds: bool,
     pub exe: PathBuf,
     pub stands: Stands,
-    pub open_with: bool,
+    pub menu_entry: bool,
 }
 
 /// Which step is meant: the one with this number from now on, or the next one with this name.
@@ -355,7 +355,7 @@ impl Pc {
             knows_who_holds: true,
             exe: "C:/Users/Sara/Tools/nomangle.exe".into(),
             stands: Stands::Firm,
-            open_with: false,
+            menu_entry: false,
         };
         let mut state = State {
             files: BTreeMap::new(),
@@ -525,7 +525,7 @@ impl Pc {
     }
 
     pub fn has_entry(&self) -> bool {
-        self.0.borrow().settings.open_with
+        self.0.borrow().settings.menu_entry
     }
 
     /// The names of all steps so far.
@@ -1006,16 +1006,16 @@ impl World for Program {
     fn stands(&self) -> Stands {
         self.state(|state| state.settings.stands)
     }
-    fn open_with(&self) -> bool {
-        self.state(|state| state.settings.open_with)
+    fn has_menu_entry(&self) -> bool {
+        self.state(|state| state.settings.menu_entry)
     }
-    fn set_open_with(&self, on: bool) -> io::Result<()> {
+    fn set_menu_entry(&self, on: bool) -> io::Result<()> {
         self.step(
             "entry",
             Path::new(if on { "on" } else { "off" }),
             nothing,
             |state| {
-                state.settings.open_with = on;
+                state.settings.menu_entry = on;
                 Ok(())
             },
         )

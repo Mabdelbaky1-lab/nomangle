@@ -77,7 +77,7 @@ pub enum NotRemoved {
         folder: PathBuf,
         why: Stopped,
     },
-    /// Windows does not let us take the entry in "Open with" away.
+    /// Windows does not let us take the entry in the right-click menu away.
     Entry(Trouble),
     NotKept(NotKept),
 }
@@ -493,10 +493,10 @@ impl<W: World> Home<'_, W> {
     /// folder.
     pub fn remove(&self, keep_versions: bool) -> Result<Removed, NotRemoved> {
         let home = self.0.home();
-        let was_there = self.0.open_with() || !Own(self.0).names(&home)?.is_empty();
+        let was_there = self.0.has_menu_entry() || !Own(self.0).names(&home)?.is_empty();
         let folders = self.every_folder()?;
         let removed = self.may_all_go(&folders).and_then(|()| {
-            let entry = self.0.set_open_with(false);
+            let entry = self.0.set_menu_entry(false);
             entry.map_err(|error| NotRemoved::Entry(self.0.trouble(&error, &self.0.exe())))?;
             for folder in &folders {
                 self.remove_one(folder.clone(), keep_versions)?;

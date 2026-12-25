@@ -10,13 +10,14 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use nomangle_core::{Alphabet, Disk, Region};
+use nomangle_flow::home::Home;
 use nomangle_flow::world::{Held, Lang, Moment, Stamp, Stands, Trouble, World};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 
 use crate::claim::Claims;
 use crate::files::{self, resolved};
-use crate::open_with::OpenWith;
+use crate::menu_entry::MenuEntry;
 use crate::trouble::{INTERNAL_ERROR, Loss, is_in_the_way, loss_in, patiently, trouble_of};
 use crate::watch::{Content, owner_files};
 use crate::{region, registry, shell};
@@ -36,6 +37,12 @@ impl Real {
             home,
             known: RefCell::default(),
         }
+    }
+
+    /// For what stays in Windows. `--lang` is not asked, because it counts for one start only.
+    pub fn chosen_language(&self) -> Lang {
+        let chosen = Home(self).settings().language;
+        chosen.unwrap_or_else(|| self.language())
     }
 
     /// What the session knows of this workbook. When the person saves while the session still compares, the file is another one already.
@@ -227,13 +234,13 @@ impl World for Real {
     fn stands(&self) -> Stands {
         shell::stands(&self.exe())
     }
-    fn open_with(&self) -> bool {
-        OpenWith::of_this_person().starts(&self.exe())
+    fn has_menu_entry(&self) -> bool {
+        MenuEntry::of_this_person().starts(&self.exe())
     }
-    fn set_open_with(&self, on: bool) -> io::Result<()> {
-        let entry = OpenWith::of_this_person();
+    fn set_menu_entry(&self, on: bool) -> io::Result<()> {
+        let entry = MenuEntry::of_this_person();
         match on {
-            true => entry.turn_on(&self.exe(), self.language()),
+            true => entry.turn_on(&self.exe(), self.chosen_language()),
             false => entry.turn_off(),
         }
     }

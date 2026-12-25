@@ -26,7 +26,7 @@ pub mod id {
     pub const MINIMISE: u16 = 17;
     pub const OPEN: u16 = 20;
     pub const SAMPLE: u16 = 21;
-    pub const OPEN_WITH: u16 = 22;
+    pub const MENU_ENTRY: u16 = 22;
     pub const LANGUAGE: u16 = 23;
     pub const WHAT_CHANGES: u16 = 24;
     pub const REMOVE: u16 = 25;

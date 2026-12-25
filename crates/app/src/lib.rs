@@ -16,7 +16,7 @@ pub mod console;
 #[cfg(windows)]
 pub mod files;
 #[cfg(windows)]
-pub mod open_with;
+pub mod menu_entry;
 #[cfg(windows)]
 pub mod real;
 #[cfg(windows)]

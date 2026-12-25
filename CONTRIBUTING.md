@@ -10,7 +10,7 @@ For code, please open an issue first and say what you want to change. English or
 |---|---|---|
 | `crates/core` | all rules: letters, rows, numbers, the Excel file, decisions, the list of changes, backups | every system |
 | `crates/flow` | what happens after what: saved, asked, written, taken back; the texts of all windows | every system |
-| `crates/app` | windows, files and "Open with", with the functions of Windows | Windows |
+| `crates/app` | windows, files and the right-click menu, with the functions of Windows | Windows |
 | `reference` | the same rules as Python programs. They came first | every system |
 | `vectors` | the test files, and `check.mjs`: a third program, written from the text alone, in JavaScript | every system |
 | `texts.csv` | every word that a person sees, in English and Arabic | |

@@ -1,4 +1,4 @@
-//! What stands behind the name of the program: a file from "Open with", files dropped on it, or a command from a terminal.
+//! What stands behind the name of the program: a file from the right-click menu, files dropped on it, or a command from a terminal.
 
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;

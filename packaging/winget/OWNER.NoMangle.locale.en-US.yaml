@@ -16,6 +16,6 @@ Tags:
 - excel
 - spreadsheet
 ReleaseNotesUrl: https://github.com/OWNER/nomangle/releases/tag/vVERSION
-InstallationNotes: Start "nomangle" once to get the entry under "Open with". Before you uninstall, run "nomangle remove", which takes the entry away again.
+InstallationNotes: Start "nomangle" once to get "Edit with NoMangle" in the right-click menu of CSV files. Before you uninstall, run "nomangle remove", which takes it away again.
 ManifestType: defaultLocale
 ManifestVersion: 1.12.0

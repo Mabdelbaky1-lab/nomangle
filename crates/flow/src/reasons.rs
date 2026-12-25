@@ -212,7 +212,7 @@ pub fn not_written_yet(w: Words, file: &str) -> String {
     w.t("remove.pending", &[("file", &isolated(file))])
 }
 
-/// The entry under "Open with" could not be made or taken away.
+/// The entry in the right-click menu could not be made or taken away.
 pub fn no_entry(w: Words, trouble: Trouble) -> Vec<String> {
     with_more(w, w.t("no.entry", &[]), Some(trouble))
 }

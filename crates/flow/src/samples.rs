@@ -102,7 +102,7 @@ fn first(w: Words) -> Page {
             answer(w, id::OPEN, "home.open", Some("home.open.note")),
             answer(w, id::SAMPLE, "home.sample", Some("home.sample.note")),
         ],
-        tick: tick(w, id::OPEN_WITH, "home.openwith", true),
+        tick: tick(w, id::MENU_ENTRY, "home.entry", true),
         foot: vec![Button::new(id::WHAT_CHANGES, w.t("home.pc", &[]))],
         language: Some((w.t("home.language", &[]), w.0)),
         main: Some(id::OPEN),
@@ -887,7 +887,7 @@ fn pc(w: Words) -> Page {
     let path = format!("C:\\Users\\Sara\\{}", w.app());
     let size = w.t("pc.size", &[("size", &isolated(&size(SIZE)))]);
     let folder = w.t("pc.folder", &[("path", &isolated(&path))]);
-    let entry = w.t("pc.openwith", &[]);
+    let entry = w.t("pc.entry", &[]);
     Page {
         headline: w.t("pc.head", &[]),
         lines: vec![
@@ -895,7 +895,7 @@ fn pc(w: Words) -> Page {
             Text::plain(format!("2. {entry}")), // only when the entry is there
             w.s("pc.nothing", &[]),
         ],
-        tick: tick(w, id::OPEN_WITH, "home.openwith", true), // as it is now
+        tick: tick(w, id::MENU_ENTRY, "home.entry", true), // as it is now
         foot: vec![
             Button::new(id::REMOVE, w.t("home.remove", &[])),
             Button::new(id::LICENCES, w.t("pc.licences", &[])),

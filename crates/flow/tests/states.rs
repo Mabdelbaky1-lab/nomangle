@@ -125,15 +125,31 @@ fn where_the_program_stands_decides_about_the_entry() {
     assert_eq!(window.is_ticked(), None);
     window.on(Event::Tick(window.page.turn, true)); // a click on a box that is not there any more
     // the entry of the copy that she has unpacked stays where it is
-    pc.set(|settings| settings.open_with = true);
+    pc.set(|settings| settings.menu_entry = true);
     Window::start(&pc).press(id::OPEN);
     assert_eq!(entries(&pc), [""; 0]);
 
-    pc.set(|settings| settings.open_with = false);
+    pc.set(|settings| settings.menu_entry = false);
     pc.set(|settings| settings.stands = Stands::Downloads);
     let window = Window::start(&pc);
     assert_eq!(window.is_ticked(), Some(true));
     assert!(window.page.small[0].text.contains("Downloads folder"));
+}
+
+/// The menu of Windows 11 is a short one. Somebody who has said yes and does not find the command there must know where it is.
+#[test]
+fn the_box_says_where_the_command_stands() {
+    let pc = Pc::new();
+    let mut window = Window::start(&pc);
+    let wanted = "Show “Edit with NoMangle” when I right-click a CSV file (on Windows 11 under “Show more options”)";
+    let label = |window: &Window| {
+        let tick = window.page.tick.as_ref();
+        tick.map(|tick| nomangle_flow::texts::unframed(&tick.text))
+    };
+    assert_eq!(label(&window).as_deref(), Some(wanted));
+    window.press(id::WHAT_CHANGES);
+    assert_eq!(window.page.name, "pc");
+    assert_eq!(label(&window).as_deref(), Some(wanted));
 }
 
 #[test]
@@ -149,7 +165,7 @@ fn when_windows_refuses_the_entry_the_window_says_so_and_the_next_press_goes_on(
         "the box for files would stand above the reason"
     );
     let said = window.lines().split_off(lines.len());
-    assert_eq!(said[0], "The entry under “Open with” could not be changed.");
+    assert_eq!(said[0], "The right-click menu could not be changed.");
     assert!(said[1].ends_with("(5)"), "{said:?}");
     assert_eq!(window.is_ticked(), Some(false));
     window.press(id::OPEN);
@@ -226,7 +242,7 @@ fn later_the_files_stand_there_and_the_one_that_was_used_last_is_the_first() {
         ]
     );
     // meanwhile somebody has made the entry in another window
-    pc.set(|settings| settings.open_with = true);
+    pc.set(|settings| settings.menu_entry = true);
     window.press(id::OPEN);
     assert_eq!(window.acts, [Act::PickFile]);
     assert_eq!(entries(&pc), [""; 0], "nobody is asked in this window");
@@ -761,11 +777,11 @@ fn the_entry_can_be_made_and_taken_away_on_any_later_day() {
     window.tick();
     assert!(pc.has_entry());
     assert_eq!((window.is_ticked(), window.lines().len()), (Some(true), 3));
-    assert!(window.lines()[1].contains("“Open with”"));
+    assert!(window.lines()[1].contains("“Edit with NoMangle”"));
     pc.at("entry off", Break::Error(Trouble::NoRight));
     window.tick();
     assert_eq!(window.is_ticked(), Some(true));
-    let refused = "The entry under “Open with” could not be changed.";
+    let refused = "The right-click menu could not be changed.";
     assert_eq!(window.lines()[3], refused);
     window.tick();
     assert!(!pc.has_entry());
@@ -826,7 +842,7 @@ fn our_folder_and_the_licences_can_be_looked_at() {
 fn remove_asks_and_keeps_the_versions_unless_the_box_is_cleared() {
     for keeps in [true, false] {
         let pc = pc_with_two_files();
-        pc.set(|settings| settings.open_with = true);
+        pc.set(|settings| settings.menu_entry = true);
         let mut window = Window::start(&pc);
         window.press(id::WHAT_CHANGES);
         window.press(id::REMOVE);

@@ -93,7 +93,7 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 
 ## How it works
 
-1. NoMangle reads the CSV and makes an Excel file from it, in its own folder. Codes, barcodes and phone numbers become text. Prices and amounts stay numbers, so that sums and filters work.
+1. You right-click a CSV and choose **Edit with NoMangle** (on Windows 11 under **Show more options**). NoMangle reads the file and makes an Excel file from it, in its own folder. Codes, barcodes and phone numbers become text. Prices and amounts stay numbers, so that sums and filters work.
 2. You work in this Excel file. NoMangle waits until you save.
 3. It compares every cell with the value that it put there. **The old text of a cell is used again only if the Excel file still holds exactly that value.** Anything else is your change, or a question to you.
 4. After your OK it keeps the old file, writes the new one next to it, swaps the two in one step and reads the result again.
@@ -105,7 +105,7 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 | What | Where | How it goes away |
 |---|---|---|
 | One folder with the Excel files you work in and the earlier versions of your CSV files | `%USERPROFILE%\NoMangle` | delete it |
-| One entry under **Open with**, only for you. The tick for it can be taken out at the first start | `HKEY_CURRENT_USER\Software`: `Classes\NoMangle.csv`, `Classes\Applications\nomangle.exe`, `NoMangle`, and one value each in `Classes\.csv\OpenWithProgids` and `RegisteredApplications` | `nomangle remove` |
+| Two entries for CSV files, only for you: **Edit with NoMangle** in the right-click menu, and NoMangle among the other apps under **Open with**. The tick for them can be taken out at the first start | `HKEY_CURRENT_USER\Software\Classes`: `SystemFileAssociations\.csv\shell\NoMangle` and `Applications\nomangle.exe` | `nomangle remove` |
 | For the moment of writing: a second file next to your CSV | the folder of the CSV | by itself |
 
 ## What it never does
@@ -198,7 +198,7 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | `nomangle FILE.csv` | open the file in Excel |
 | `nomangle check FILE.csv` | show what Excel alone would change |
 | `nomangle undo FILE.csv` | bring back the version from before the last writing; `--list` shows all versions |
-| `nomangle remove` | delete the entry under **Open with** and the settings |
+| `nomangle remove` | delete the entry in the right-click menu and the settings |
 
 The output is in English; `--lang ar` switches to Arabic. Exit codes: 0 done, 1 wrong command, 2 not possible and the file was not touched, 3 something went wrong that must not happen, 4 changes that are not written yet.
 

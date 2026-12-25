@@ -98,7 +98,7 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 ## كيف يعمل
 
-1. يقرأ NoMangle ملف CSV، ويُنشئ منه ملف إكسل في مجلد خاص به. تصبح الرموز والباركود وأرقام الجوال نصًا، وتبقى الأسعار والكميات أرقامًا، فتعمل المجاميع والتصفية.
+1. انقر بالزر الأيمن على ملف CSV واختر **تعديل باستخدام NoMangle** (في ويندوز 11 بعد اختيار إظهار المزيد من الخيارات). يقرأ NoMangle الملف، ويُنشئ منه ملف إكسل في مجلد خاص به. تصبح الرموز والباركود وأرقام الجوال نصًا، وتبقى الأسعار والكميات أرقامًا، فتعمل المجاميع والتصفية.
 2. تعمل أنت في ملف إكسل هذا، وينتظر NoMangle حتى تحفظ.
 3. يقارن كل خلية بالقيمة التي وضعها فيها. **لا يُستخدم النص القديم للخلية إلا إذا كانت القيمة في ملف إكسل هي نفسها تمامًا.** وما عدا ذلك فهو تغيير منك، أو سؤال لك.
 4. بعد موافقتك يحتفظ بالملف القديم، ويكتب الجديد بجانبه، ثم يستبدله به في خطوة واحدة، ويقرأ النتيجة مرة أخرى.
@@ -110,7 +110,7 @@ GitHub sets the direction of each paragraph by its first letter. So
 | ماذا | أين | كيف يُزال |
 |---|---|---|
 | مجلد واحد، فيه ملفات إكسل التي تعمل عليها والنسخ السابقة من ملفات CSV | <code dir="ltr">%USERPROFILE%\\NoMangle</code> | تحذفه بنفسك |
-| مدخل واحد ضمن «فتح باستخدام»، لحسابك فقط، ويمكنك إلغاء اختياره عند أول تشغيل | في <code dir="ltr">HKEY_CURRENT_USER\\Software</code>: المفاتيح <code dir="ltr">Classes\\NoMangle.csv</code> و<code dir="ltr">Classes\\Applications\\nomangle.exe</code> و<code dir="ltr">NoMangle</code>، وقيمة واحدة في كل من <code dir="ltr">Classes\\.csv\\OpenWithProgids</code> و<code dir="ltr">RegisteredApplications</code> | <code dir="ltr">nomangle remove</code> |
+| مدخلان لملفات CSV، لحسابك فقط: **تعديل باستخدام NoMangle** في قائمة الزر الأيمن، وNoMangle بين التطبيقات الأخرى ضمن **فتح باستخدام**. ويمكنك إلغاء اختيارهما عند أول تشغيل | في <code dir="ltr">HKEY_CURRENT_USER\\Software\\Classes</code>: المفتاحان <code dir="ltr">SystemFileAssociations\\.csv\\shell\\NoMangle</code> و<code dir="ltr">Applications\\nomangle.exe</code> | <code dir="ltr">nomangle remove</code> |
 | أثناء الحفظ فقط: ملف ثانٍ بجانب ملف CSV | مجلد ملف CSV | يختفي من تلقاء نفسه |
 
 ## ما لا يفعله أبدًا
@@ -211,7 +211,7 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | <code dir="ltr">nomangle FILE.csv</code> | فتح الملف في إكسل |
 | <code dir="ltr">nomangle check FILE.csv</code> | عرض ما يغيّره إكسل وحده |
 | <code dir="ltr">nomangle undo FILE.csv</code> | استعادة النسخة التي سبقت آخر حفظ، ومع <code dir="ltr">--list</code> تظهر كل النسخ |
-| <code dir="ltr">nomangle remove</code> | حذف المدخل من «فتح باستخدام» مع الإعدادات |
+| <code dir="ltr">nomangle remove</code> | حذف المدخل من قائمة الزر الأيمن مع الإعدادات |
 
 مخرجات الأوامر بالإنجليزية لأن بعض نوافذ الأوامر تعكس ترتيب الحروف العربية. أضف <code dir="ltr">--lang ar</code> لتظهر بالعربية. ورموز الخروج هي: 0 تم الأمر، و1 أمر غير معروف، و2 لم يكن ممكنًا ولم يُمس الملف، و3 حدث ما لا ينبغي أن يحدث، و4 تغييرات لم تُحفظ بعد.
 

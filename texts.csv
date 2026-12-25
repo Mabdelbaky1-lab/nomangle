@@ -20,9 +20,9 @@ home.open,Open a CSV file,فتح ملف CSV,"first start, big button"
 home.open.note,Or drop the file on this window.,أو اسحب الملف وأفلته في هذه النافذة.,"first start, under the big button"
 home.sample,Try it with a sample,تجربة على ملف جاهز,"first start, big button"
 home.sample.note,The price list of an invented shop. None of your files is touched.,قائمة أسعار لمتجر غير حقيقي، ولن تُمس ملفاتك.,"first start, under the big button"
-home.openwith,Show {app} under “Open with” when I right-click a CSV file,إظهار {app} ضمن «فتح باستخدام» عند النقر بالزر الأيمن على ملف CSV,"first start, box"
-home.downloads,"{app} is still in your Downloads folder. Move it to a place where it can stay and start it there, or “Open with” stops working when you tidy up.",ما زال {app} في مجلد التنزيلات. انقله إلى مكان دائم وشغّله من هناك، وإلا فسيتوقف «فتح باستخدام» عندما تنظّف هذا المجلد.,"first start, small line under the box, only when the program stands in the folder Downloads"
-home.temporary,{app} runs out of a .zip file or a temporary folder at the moment. Unpack it to a place where it can stay and start it there. Then it can stand under “Open with”.,يعمل {app} الآن من داخل ملف مضغوط أو مجلد مؤقت. فُك الضغط إلى مكان دائم وشغّله من هناك، وبعدها يمكن إظهاره ضمن «فتح باستخدام».,"first start, small line in the place of the box, when the program stands in a temporary folder"
+home.entry,Show “Edit with {app}” when I right-click a CSV file (on Windows 11 under “Show more options”),إظهار «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV (في ويندوز 11 بعد اختيار إظهار المزيد من الخيارات),"first start and what changes on the PC, box"
+home.downloads,"{app} is still in your Downloads folder. Move it to a place where it can stay and start it there, or “Edit with {app}” stops working when you tidy up.",ما زال {app} في مجلد التنزيلات. انقله إلى مكان دائم وشغّله من هناك، وإلا فسيتوقف «تعديل باستخدام {app}» عندما تنظّف هذا المجلد.,"first start, small line under the box, only when the program stands in the folder Downloads"
+home.temporary,{app} runs out of a .zip file or a temporary folder at the moment. Unpack it to a place where it can stay and start it there. Then it can show “Edit with {app}” when you right-click a CSV file.,يعمل {app} الآن من داخل ملف مضغوط أو مجلد مؤقت. فُك الضغط إلى مكان دائم وشغّله من هناك، وبعدها يمكن إظهار «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV.,"first start, small line in the place of the box, when the program stands in a temporary folder"
 home.language,Language,اللغة,"first start and later starts, beside the field"
 home.pc,What {app} changes on this PC,ما الذي يغيّره {app} في هذا الجهاز؟,"first start, link"
 home.remove,Remove {app},إزالة {app},"window ""What {app} changes"", link"
@@ -383,7 +383,7 @@ no.cloud,The file is only in the cloud at the moment and could not be fetched.,�
 no.name,The name of this file or of one of its folders holds signs that are no text. Rename it and try again.,في اسم هذا الملف أو في اسم أحد مجلداته رموز ليست نصًا. غيّر الاسم ثم حاول مرة أخرى.,the file cannot be opened; from Windows
 no.noexcel,Windows knows no program for Excel files (.xlsx) on this PC. {app} needs one.,لا يوجد في هذا الجهاز برنامج يفتح ملفات إكسل (xlsx)، و{app} يحتاج إليه.,the file cannot be opened; from Windows
 no.own-folder,{app} cannot write into its own folder: {path},لا يستطيع {app} الكتابة في مجلده الخاص: {path},"the file cannot be opened, or something of ours cannot be deleted"
-no.entry,The entry under “Open with” could not be changed.,تعذّر تغيير المدخل في «فتح باستخدام».,"first start, what changes on the PC, remove: Windows said no; what it said follows"
+no.entry,The right-click menu could not be changed.,تعذّر تغيير قائمة الزر الأيمن.,"first start, what changes on the PC, remove: Windows said no; what it said follows"
 no.windows,Windows says: {message} ({number}),رسالة ويندوز: {message} ({number}),opening or writing was not possible for a reason that has no sentence of its own; the words and the number come from Windows
 no.unexpected,"Something went wrong in {app} itself, and it has to close. Your CSV is whole, and your work is still in the Excel file. Open the CSV again to go on.",حدث خطأ في {app} نفسه ولا بد من إغلاقه. ملف CSV سليم، وعملك ما زال محفوظًا في ملف إكسل. افتح ملف CSV من جديد لتتابع.,a mistake in the program; it ends with 3 after this sentence
 again.head,You already worked on {file},سبق أن عدّلت على {file},"a working copy exists, headline"
@@ -463,13 +463,13 @@ abc.more,None of these? <a>Show all alphabets</a>,لا شيء منها؟ <a>عر
 abc.keep,The file is written back in the same alphabet.,يُحفظ الملف لاحقًا بالترميز نفسه.,"question for the alphabet, small line"
 pc.head,What {app} changes on this PC,ما الذي يغيّره {app} في هذا الجهاز؟,link in the first window
 pc.folder,"One folder, {path}. It holds the Excel files you work in and the earlier versions of your CSV files.",مجلد واحد، {path}، فيه ملفات إكسل التي تعمل عليها والنسخ السابقة من ملفات CSV.,what changes on the PC
-pc.openwith,"One entry under “Open with” for CSV files, only for you. A double click works as before.",مدخل واحد ضمن «فتح باستخدام» لملفات CSV، لحسابك فقط. ويبقى النقر المزدوج كما كان.,what changes on the PC
+pc.entry,"“Edit with {app}” when you right-click a CSV file, and {app} among the other apps under “Open with”. Only for you. A double click works as before.",الأمر «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV، و{app} بين التطبيقات الأخرى ضمن «فتح باستخدام». لحسابك فقط، ويبقى النقر المزدوج كما كان.,what changes on the PC
 pc.nothing,"Nothing else. No installation, no network, nothing inside Excel, and nothing keeps running when you are done.",لا شيء غير ذلك: لا تثبيت، ولا اتصال بالشبكة، ولا إضافة داخل إكسل، ولا يبقى شيء يعمل بعد أن تنتهي.,what changes on the PC
 pc.show,Open this folder,فتح هذا المجلد,button
 pc.licences,Licences,التراخيص,"link in the window ""What {app} changes on this PC"""
 pc.size,Size of the earlier versions and saved Excel files: {size}.,حجم النسخ السابقة وملفات إكسل المحفوظة: {size}.,"what changes on the PC, under the folder"
 remove.head,Remove {app} from this PC?,هل تريد إزالة {app} من هذا الجهاز؟,"remove, headline"
-remove.body,The entry under “Open with” and the settings are deleted. Your CSV files stay as they are.,سيُحذف المدخل من «فتح باستخدام» مع الإعدادات، وتبقى ملفات CSV كما هي.,remove
+remove.body,The entry in the right-click menu and the settings are deleted. Your CSV files stay as they are.,سيُحذف المدخل من قائمة الزر الأيمن مع الإعدادات، وتبقى ملفات CSV كما هي.,remove
 remove.keep,Keep the earlier versions of my files ({size}),الإبقاء على النسخ السابقة من ملفاتي ({size}),"remove, box, ticked"
 remove.do,&Remove,إ&زالة,"remove, button"
 remove.open,{file} is still open in Excel. Save and close it first.,الملف {file} ما زال مفتوحًا في إكسل. احفظه وأغلقه أولًا.,"remove, undo and deleting the copies, while a window of ours has the file"
@@ -497,7 +497,8 @@ month.9,Sep,سبتمبر,month in the time of a version
 month.10,Oct,أكتوبر,month in the time of a version
 month.11,Nov,نوفمبر,month in the time of a version
 month.12,Dec,ديسمبر,month in the time of a version
-shell.openwith,{app},{app},"name in the list ""Open with"""
+shell.openwith,{app},{app},"name among the other apps in the list ""Open with"""
+shell.command,Edit with {app},تعديل باستخدام {app},the command in the menu of the right mouse button for a CSV file; the box in the first window names it
 sample.file,sample-products.csv,sample-products.csv,name of the invented sample file
 shell.dialog,Which CSV file do you want to open?,أي ملف CSV تريد فتحه؟,title of the file dialog
 shell.filter,CSV files,ملفات CSV,"file dialog, list of types (*.csv;*.tsv;*.txt)"
@@ -508,7 +509,7 @@ cli.help.open,{exe} FILE.csv              open the file in Excel,{exe} FILE.csv 
 cli.help.check,{exe} check FILE.csv        show what Excel alone would change; writes nothing,{exe} check FILE.csv        عرض ما يغيّره إكسل وحده، دون تعديل أي شيء,"terminal, help"
 cli.help.undo,{exe} undo FILE.csv         bring back the version from before the last writing,{exe} undo FILE.csv         استعادة النسخة التي سبقت آخر حفظ,"terminal, help"
 cli.help.undo.list,{exe} undo FILE.csv --list  list the earlier versions,{exe} undo FILE.csv --list  عرض النسخ السابقة,"terminal, help"
-cli.help.remove,{exe} remove                delete the entry under “Open with” and the settings,{exe} remove                حذف المدخل من «فتح باستخدام» مع الإعدادات,"terminal, help"
+cli.help.remove,{exe} remove                delete the entry in the right-click menu and the settings,{exe} remove                حذف المدخل من قائمة الزر الأيمن مع الإعدادات,"terminal, help"
 cli.help.lang,--lang en or --lang ar         language of the output,--lang en أو --lang ar         لغة المخرجات,"terminal, help"
 cli.help.version,{exe} --version             the number of this version,{exe} --version             رقم هذا الإصدار,"terminal, help"
 cli.help.wait,"A terminal does not wait for a program with a window. Typed by hand: start /wait {exe} check FILE.csv. A script (.cmd) waits by itself, and there {exe} check FILE.csv > OUT.txt works too. In PowerShell: {exe} check FILE.csv | Out-Host","لا تنتظر نافذة الأوامر برنامجًا له نافذة. عند الكتابة باليد: start /wait {exe} check FILE.csv. أما ملف الأوامر (.cmd) فينتظر من نفسه، ويعمل فيه أيضًا {exe} check FILE.csv > OUT.txt. وفي PowerShell: {exe} check FILE.csv | Out-Host","terminal, help, last line"
@@ -523,8 +524,8 @@ cli.check.end,"Nothing was written. Open the file with “{exe} {file}”, and n
 cli.check.letters,{file} does not say in which alphabet it was written. Open it with “{exe} {file}” and choose the alphabet there.,لا يذكر الملف {file} الترميز الذي كُتب به. افتحه بالأمر «{exe} {file}» واختر الترميز هناك.,"terminal, check: nothing is asked in a terminal, it ends with 2"
 cli.undo.done,{file} is as it was {time}. The version from before this step is kept: {path},عاد الملف {file} إلى ما كان عليه {time}. والنسخة التي سبقت هذه الخطوة محفوظة: {path},"terminal, undo"
 cli.undo.line,{id}  {version},{id}  {version},"terminal, undo --list: the name of the file in our folder, and what the window says about this version"
-cli.remove.done,Removed: the entry under “Open with” and the settings. Kept: {path},حُذف المدخل من «فتح باستخدام» مع الإعدادات. وبقي المجلد: {path},"terminal, remove"
-cli.remove.all,Removed: the entry under “Open with” and the settings.,حُذف المدخل من «فتح باستخدام» مع الإعدادات.,"terminal, remove, when nothing else is there"
+cli.remove.done,Removed: the entry in the right-click menu and the settings. Kept: {path},حُذف المدخل من قائمة الزر الأيمن مع الإعدادات. وبقي المجلد: {path},"terminal, remove"
+cli.remove.all,Removed: the entry in the right-click menu and the settings.,حُذف المدخل من قائمة الزر الأيمن مع الإعدادات.,"terminal, remove, when nothing else is there"
 cli.remove.none,There was nothing to remove.,لم يكن هناك ما يُزال.,"terminal, remove"
 cli.error,{exe}: {reason},{exe}: {reason},"terminal, every error; the reason is one of the texts above"
 cli.usage,Unknown command. Help: {exe} --help,أمر غير معروف. المساعدة: {exe} --help,terminal

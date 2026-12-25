@@ -371,7 +371,7 @@ mod tests {
             [
                 id::OPEN,
                 id::SAMPLE,
-                id::OPEN_WITH,
+                id::MENU_ENTRY,
                 id::LANGUAGE,
                 id::WHAT_CHANGES
             ]

@@ -165,7 +165,7 @@ pub struct Stamp {
     pub read_only: bool,
 }
 
-/// Where the .exe stands. An entry in "Open with" needs a place that stays.
+/// Where the .exe stands. An entry in the right-click menu needs a place that stays.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stands {
     Firm,
@@ -215,10 +215,10 @@ pub trait World: Disk {
     /// The path with which the program was started.
     fn exe(&self) -> PathBuf;
     fn stands(&self) -> Stands;
-    /// Is our entry in "Open with" there, and does it start this .exe?
-    fn open_with(&self) -> bool;
-    /// Makes the five entries for this person, or takes exactly these five away. Nothing happens when it is so already.
-    fn set_open_with(&self, on: bool) -> io::Result<()>;
+    /// Is our entry in the right-click menu there, and does it start this .exe?
+    fn has_menu_entry(&self) -> bool;
+    /// Makes the entry for this person, or takes it away again. Nothing happens when it is so already.
+    fn set_menu_entry(&self, on: bool) -> io::Result<()>;
 }
 
 #[cfg(test)]

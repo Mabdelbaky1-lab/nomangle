@@ -42,7 +42,7 @@ impl Window {
         window
     }
 
-    /// A double click on this CSV, or "Open with". Then it is the first thing that the session hears.
+    /// The command in the right-click menu of this CSV. Then it is the first thing that the session hears.
     pub fn open(world: Program, csv: impl AsRef<Path>, wish: Option<Lang>) -> Window {
         let mut window = Window::new(world, wish);
         let event = Event::Open(csv.as_ref().into());

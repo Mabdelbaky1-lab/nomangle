@@ -3,7 +3,7 @@
     "description": "Edit a CSV in Excel. Only your changes go into the file.",
     "homepage": "https://github.com/OWNER/nomangle",
     "license": "MIT",
-    "notes": "Right-click a CSV file, \"Open with\", NoMangle. For that entry start NoMangle once from the Start menu.",
+    "notes": "Start NoMangle once from the Start menu. Then the right-click menu of a CSV file has \"Edit with NoMangle\", on Windows 11 under \"Show more options\".",
     "architecture": {
         "64bit": {
             "url": "https://github.com/OWNER/nomangle/releases/download/vVERSION/nomangle.exe",

@@ -68,7 +68,7 @@ enum Asks {
     Rescue { folder: Folder, what: Rescue },
 }
 
-/// A double click on a CSV, "Open with", or a choice in our first window.
+/// The command in the right-click menu of a CSV, or a choice in our first window.
 pub fn open<W: World>(world: &W, w: Words, csv: &Path) -> Opened {
     let home = Home(world);
     match home.take(csv) {

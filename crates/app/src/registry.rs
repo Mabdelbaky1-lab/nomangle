@@ -4,6 +4,7 @@ use std::io;
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::*;
+use windows::Win32::UI::Shell::SHDeleteEmptyKeyW;
 use windows::core::HSTRING;
 
 pub fn number(root: HKEY, key: &str, name: &str) -> Option<u32> {
@@ -78,21 +79,17 @@ pub fn set_text(key: &str, name: &str, value: &str) -> io::Result<()> {
 /// With everything below it. Nothing happens when it is not there.
 pub fn remove_key(key: &str) -> io::Result<()> {
     // SAFETY: reads one text
-    gone(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key)) })
-}
-
-/// Nothing happens when it is not there.
-pub fn remove_value(key: &str, name: &str) -> io::Result<()> {
-    let (key, name) = (HSTRING::from(key), HSTRING::from(name));
-    // SAFETY: reads two texts
-    gone(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &name) })
-}
-
-fn gone(answer: WIN32_ERROR) -> io::Result<()> {
+    let answer = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key)) };
     if answer == ERROR_FILE_NOT_FOUND {
         return Ok(());
     }
     done(answer)
+}
+
+/// Nothing happens when something is left in it. Otherwise nobody misses it, and nobody is harmed when it stays.
+pub fn remove_empty_key(key: &str) {
+    // SAFETY: reads one text
+    let _ = unsafe { SHDeleteEmptyKeyW(HKEY_CURRENT_USER, &HSTRING::from(key)) };
 }
 
 fn done(answer: WIN32_ERROR) -> io::Result<()> {

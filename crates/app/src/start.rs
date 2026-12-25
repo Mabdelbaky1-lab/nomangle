@@ -18,7 +18,7 @@ use windows::Win32::System::LibraryLoader::{
 use crate::command::{self, Call};
 use crate::files::resolved;
 use crate::kit::plain;
-use crate::open_with::OpenWith;
+use crate::menu_entry::MenuEntry;
 use crate::real::{self, Real};
 use crate::run::desk::{self, Wires};
 use crate::run::this_pc::ThisPc;
@@ -124,18 +124,18 @@ fn in_a_window(
         let window = wires.window.unwrap_or_default();
         let ours = wires.window.map(|window| HWND(window as *mut _));
         let world = Real::new(home.clone(), ours);
-        keep_the_entry_right(wish);
+        keep_the_entry_right(&world);
         let session = Session::new(world, wish);
         let hands = ThisPc { home, window };
         Worker::new(session, hands, wires.front, wires.mailbox, Pace::default()).run(file);
     })
 }
 
-/// The person has moved the .exe or uses a newer one: then the entry under "Open with" has to show the way to this one.
-fn keep_the_entry_right(wish: Option<Lang>) {
-    let lang = wish.unwrap_or_else(region::language);
+/// The person has moved the .exe, uses a newer one or has chosen the other language: then the entry in the right-click menu has to say so too.
+fn keep_the_entry_right(world: &Real) {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = OpenWith::of_this_person().follow(&exe, shell::stands(&exe), lang); // no reason to refuse the work of the person
+        let (stands, lang) = (shell::stands(&exe), world.chosen_language());
+        let _ = MenuEntry::of_this_person().follow(&exe, stands, lang); // no reason to refuse the work of the person
     }
 }
 

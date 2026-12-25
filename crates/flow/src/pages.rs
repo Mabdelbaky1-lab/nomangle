@@ -84,8 +84,8 @@ pub fn with_reason(page: Page, why: &[String]) -> Page {
 
 // ---- the start ----
 
-/// As long as no CSV was opened. `open_with`: the box, ticked at the first start. `program`: what Windows opens for .xlsx.
-pub fn first(w: Words, stands: Stands, open_with: bool, program: Option<&str>) -> Page {
+/// As long as no CSV was opened. `entry`: the box, ticked at the first start. `program`: what Windows opens for .xlsx.
+pub fn first(w: Words, stands: Stands, entry: bool, program: Option<&str>) -> Page {
     let place = match stands {
         Stands::Firm => None,
         Stands::Downloads => Some(w.s("home.downloads", &[])),
@@ -110,7 +110,7 @@ pub fn first(w: Words, stands: Stands, open_with: bool, program: Option<&str>) -
             answer(w, id::SAMPLE, "home.sample", Some("home.sample.note")),
         ],
         small: place.into_iter().chain(other).collect(),
-        tick: may_have_an_entry.then(|| tick(w, id::OPEN_WITH, "home.openwith", open_with)),
+        tick: may_have_an_entry.then(|| tick(w, id::MENU_ENTRY, "home.entry", entry)),
         foot: vec![button(w, id::WHAT_CHANGES, "home.pc")],
         language: Some((w.t("home.language", &[]), w.0)),
         main: Some(id::OPEN),
@@ -713,7 +713,7 @@ fn harmed(w: Words, (harm, count, at): (Harm, usize, &HarmAt)) -> Row {
 
 // ---- our own traces ----
 
-/// `folder`: our folder. `bytes`: how much is in it, or `None` when there is none yet. `entry`: we stand under "Open with".
+/// `folder`: our folder. `bytes`: how much is in it, or `None` when there is none yet. `entry`: we stand in the right-click menu.
 /// `may_have_an_entry`: not from a temporary folder.
 pub fn pc(
     w: Words,
@@ -730,7 +730,7 @@ pub fn pc(
             format!("{folder} {size}")
         }
     };
-    let entry_line = entry.then(|| w.t("pc.openwith", &[]));
+    let entry_line = entry.then(|| w.t("pc.entry", &[]));
     let traces: Vec<String> = [folder].into_iter().chain(entry_line).collect();
     let numbered = (1..).zip(&traces).map(|(n, trace)| match traces.len() {
         1 => trace.clone(),
@@ -741,7 +741,7 @@ pub fn pc(
     Page {
         headline: w.t("pc.head", &[]),
         lines,
-        tick: may_have_an_entry.then(|| tick(w, id::OPEN_WITH, "home.openwith", entry)),
+        tick: may_have_an_entry.then(|| tick(w, id::MENU_ENTRY, "home.entry", entry)),
         foot: vec![
             button(w, id::REMOVE, "home.remove"),
             button(w, id::LICENCES, "pc.licences"),

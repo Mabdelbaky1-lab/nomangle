@@ -96,7 +96,7 @@ pub fn program_for(extension: &str) -> Option<String> {
     (answer == S_OK && !name.is_empty()).then(|| String::from_utf16_lossy(name))
 }
 
-/// Where this .exe stands: an entry in "Open with" needs a place that stays.
+/// Where this .exe stands: an entry in the right-click menu needs a place that stays.
 pub fn stands(exe: &Path) -> Stands {
     stands_among(exe, &std::env::temp_dir(), downloads().as_deref())
 }

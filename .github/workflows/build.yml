@@ -3,7 +3,7 @@
 # core      the part that reads, compares and writes files, on Linux and macOS; the same rules as Python and as JavaScript programs;
 #           words and numbers of program, pages and packages; security notices
 # windows   everything else, on a real Windows: size and promises of the .exe, a PC without Excel, saving the way Excel does,
-#           "Open with", pictures of all windows, and the whole way with LibreOffice in the place of Excel
+#           the right-click menu, pictures of all windows, and the whole way with LibreOffice in the place of Excel
 #
 # The scripts are in tests/windows. They run on every Windows PC with Python, not only here.
 #
@@ -165,10 +165,10 @@ jobs:
       - name: The .exe keeps its promises
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python tests/windows/exe.py target/release/nomangle.exe --limit-mb 5
-      - name: A PC without a program for .xlsx
+      - name: A PC without a program for .xlsx and .csv
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all first', inputs.only || 'all') }}
         run: python tests/windows/first_start.py target/release/nomangle.exe --no-excel
-      - name: First start, "Open with", remove
+      - name: First start, right-click menu, remove
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all first', inputs.only || 'all') }}
         run: python tests/windows/first_start.py target/release/nomangle.exe
       - name: Saves the way Excel does

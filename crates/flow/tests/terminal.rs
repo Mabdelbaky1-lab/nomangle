@@ -15,7 +15,7 @@ use nomangle_flow::world::{Lang, Trouble, World};
 use work::*;
 
 const SAMPLE: &[u8] = include_bytes!("../../../sample/sample-products.csv");
-const ENTRY: &str = "“Open with”";
+const ENTRY: &str = "the entry in the right-click menu";
 /// The first pages of the project. Both show what `check` says about the sample.
 const PAGES: [&str; 2] = [
     include_str!("../../../README.md"),
@@ -78,7 +78,7 @@ nomangle FILE.csv              open the file in Excel
 nomangle check FILE.csv        show what Excel alone would change; writes nothing
 nomangle undo FILE.csv         bring back the version from before the last writing
 nomangle undo FILE.csv --list  list the earlier versions
-nomangle remove                delete the entry under “Open with” and the settings
+nomangle remove                delete the entry in the right-click menu and the settings
 nomangle --version             the number of this version
 --lang en or --lang ar         language of the output
 
@@ -590,7 +590,7 @@ fn undo_can_break_off_at_every_step() {
 // ---- remove
 
 fn pc_with_settings(pc: Pc) -> Pc {
-    pc.set(|settings| settings.open_with = true);
+    pc.set(|settings| settings.menu_entry = true);
     pc.run(|world| {
         let chosen = |settings: &mut Settings| settings.language = Some(Lang::Ar);
         Home(&world).change_settings(chosen).unwrap();
@@ -601,7 +601,7 @@ fn pc_with_settings(pc: Pc) -> Pc {
 #[test]
 fn remove_says_what_is_gone_and_what_stays() {
     let versions = pc_with_settings(pc_with_versions());
-    let kept = format!("Removed: the entry under {ENTRY} and the settings. Kept: {HOME}");
+    let kept = format!("Removed: {ENTRY} and the settings. Kept: {HOME}");
     assert_eq!(typed(&versions, Command::Remove), (kept, 0));
     assert!(!versions.has_entry());
     assert!(is_somewhere(&versions, ONE) && is_somewhere(&versions, TWO));
@@ -615,7 +615,7 @@ fn remove_says_what_is_gone_and_what_stays() {
     // opened once, and nothing was written: nothing is worth keeping
     let little = pc_with_settings(pc_with_a_csv());
     little.run(|world| start(&world, CSV).unwrap());
-    let removed = format!("Removed: the entry under {ENTRY} and the settings.");
+    let removed = format!("Removed: {ENTRY} and the settings.");
     assert_eq!(typed(&little, Command::Remove), (removed, 0));
     assert!(!little.has_entry() && !little.has_folder(HOME));
 
@@ -629,17 +629,19 @@ fn remove_touches_nothing_when_it_says_no() {
     let open = "products.csv is still open in Excel. Save and close it first.";
     let pending = "products.csv has changes that are not written yet.\n\
         Open it in NoMangle once more, and write them or choose “Start again from the CSV”.";
-    let cases: [(Act, &str); 3] = [
-        (|pc| pc.open(WORKBOOK, EXCEL, Hold::Firm), open),
-        (|_| {}, pending),
+    let menu = "The right-click menu could not be changed.";
+    let cases: [(Act, bool, &str); 3] = [
+        (|pc| pc.open(WORKBOOK, EXCEL, Hold::Firm), false, open),
+        (|_| {}, false, pending),
         (
             |pc| pc.at("entry off", Break::Error(Trouble::NoRight)),
-            "The entry under “Open with” could not be changed.",
+            true,
+            menu,
         ),
     ];
-    for (act, reason) in cases {
+    for (act, is_all_written, reason) in cases {
         let pc = pc_with_settings(pc_with_saved_work());
-        if reason.starts_with("The entry") {
+        if is_all_written {
             pc.run(|world| take(&world, CSV).unwrap().seen(&world, SAVED, true));
         }
         act(&pc);

@@ -730,7 +730,7 @@ fn what_cannot_be_done_is_grey_or_not_there() {
         &pages::undo(w, FILE, &[Version::First(now())], 0, now()),
     );
     assert!(page.buttons.iter().all(|button| !button.enabled));
-    // from a temporary folder there is no entry under "Open with", not even as a box
+    // from a temporary folder nothing goes into the right-click menu, and there is no box for it
     assert!(
         pages::first(w, Stands::Temporary, true, None)
             .tick

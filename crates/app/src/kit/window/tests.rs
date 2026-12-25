@@ -228,8 +228,8 @@ fn what_the_person_ticks_types_and_chooses_is_said() {
     let stage = Stage::new(Lang::En);
     let page = stage.shows("first");
     let was_on = page.tick.as_ref().unwrap().on;
-    stage.press(id::OPEN_WITH);
-    stage.press(id::OPEN_WITH);
+    stage.press(id::MENU_ENTRY);
+    stage.press(id::MENU_ENTRY);
     let tick = |on| Event::Tick(page.turn, on);
     assert_eq!(stage.said(), [tick(!was_on), tick(was_on)]);
     for (at, lang) in Lang::ALL.into_iter().enumerate() {

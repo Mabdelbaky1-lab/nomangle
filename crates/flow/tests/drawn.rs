@@ -150,7 +150,7 @@ fn first_day(lang: Lang, seen: &mut Seen) {
 /// Four files, and each one has another past. Then she looks at what the program has left on her PC.
 fn some_days_later(lang: Lang, seen: &mut Seen) {
     let pc = new_pc(lang);
-    pc.set(|settings| settings.open_with = true);
+    pc.set(|settings| settings.menu_entry = true);
     let documents = |name: &str| format!("C:/Users/Sara/Documents/{name}");
     let shop = Shop::new(lang, 130);
     let dearer = |rows: std::ops::Range<usize>| -> Vec<_> {

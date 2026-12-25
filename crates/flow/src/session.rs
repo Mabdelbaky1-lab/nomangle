@@ -16,7 +16,7 @@ use crate::world::{Lang, World};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Event {
-    /// A CSV was chosen, dropped, or given by "Open with".
+    /// A CSV was chosen, dropped, or given by the right-click menu.
     Open(PathBuf),
     /// The window: a button, an answer or a link, by its number in `page::id`.
     ///

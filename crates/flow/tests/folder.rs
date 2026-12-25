@@ -967,11 +967,11 @@ fn the_copies_of_one_file_go_and_nothing_else() {
     assert_eq!(on_top(&pc), ["products (2).csv.xlsx"]);
 }
 
-/// Two CSV files, one of them with versions, the entry in "Open with", settings, a log, and a file of the person in the middle of ours.
+/// Two CSV files, one of them with versions, the entry in the right-click menu, settings, a log, and a file of the person in the middle of ours.
 fn pc_to_leave() -> Pc {
     let pc = pc_with_versions();
     pc.write(NORTH, ONE);
-    pc.set(|settings| settings.open_with = true);
+    pc.set(|settings| settings.menu_entry = true);
     pc.write(Path::new(HOME).join("my notes.txt"), "not ours");
     pc.run(|world| {
         let home = Home(&world);
@@ -1132,7 +1132,7 @@ fn nothing_goes_before_a_lost_csv_is_back() {
     for delete in deletes {
         for way in [Break::Lost, Break::Vanished] {
             let pc = pc_with_versions();
-            pc.set(|settings| settings.open_with = true);
+            pc.set(|settings| settings.menu_entry = true);
             pc.run(|world| {
                 let (mut folder, _) = start(&world, CSV).unwrap();
                 pc.at("swap products.csv", way);

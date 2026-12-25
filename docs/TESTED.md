@@ -30,6 +30,6 @@ The [first page](../README.md#what-it-never-does) makes nine promises. Behind ea
 | It never opens half a file | [2-fields.json](../vectors/2-fields.json), [3-cells.json](../vectors/3-cells.json): one row, one column or one letter too much, or a quotation mark that is never closed |
 | It never goes online | [exe.py](../tests/windows/exe.py) reads the names of all functions that the `.exe` uses, and [deny.toml](../deny.toml) stops the build when a part for the network comes in |
 | It never puts anything into Excel | [exe.py](../tests/windows/exe.py): no function that reaches into other programs. [7-reader.json](../vectors/7-reader.json) shows the seven parts of the workbook, and none of them can hold a macro |
-| It never changes which program opens a CSV with a double click | [first_start.py](../tests/windows/first_start.py) asks Windows before the first start and after it |
+| It never changes which program opens a CSV with a double click | [first_start.py](../tests/windows/first_start.py): a double click before our entry is made and after it, on a PC with a program for CSV files and without one |
 | It never asks for administrator rights | [exe.py](../tests/windows/exe.py) reads it in the `.exe` |
 | It never keeps running when your work is done | [like_excel.py](../tests/windows/like_excel.py): the workbook is closed, and the program must end within 30 seconds |

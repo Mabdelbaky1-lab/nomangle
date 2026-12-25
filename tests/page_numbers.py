@@ -163,6 +163,7 @@ def sources(end, rules):
         Source(window('damage', '614', '402', '230', '31', '7')),
         Source('a study from 2016'),
         Source('', 'Windows-1256', maybe=True),
+        Source(re.search(r'\(on (Windows \d+) under', read('texts.csv')).group(1)),       # where the command stands, as the first window says it
         Source(' '.join(map(str, limits))),
         Source('', str(tables(read(rules))[2])),                                    # tests/examples.py plays them through the rules
         Source('', re.search(r'^version = "(\d+)', read('Cargo.toml'), flags=re.M).group(1), maybe=True),
