@@ -115,7 +115,7 @@ fn create(around: &Around, wanted: Wanted) -> Result<Control> {
         _ => control(
             around.window,
             class,
-            &sent(&wanted),
+            &draw::with_our_digits(&wanted.text),
             style,
             outer,
             wanted.number,
@@ -143,24 +143,14 @@ fn change(around: &Around, mut known: Control, new: Wanted) -> Control {
     let is_new_text = old.text != known.wanted.text || around.is_new_look; // digits belong to the look
     if is_new_text {
         // SAFETY: the text lives as long as the call
-        let _ = unsafe { SetWindowTextW(known.handle, &HSTRING::from(sent(&known.wanted))) };
+        let _ = unsafe { SetWindowTextW(known.handle, &HSTRING::from(&*text)) };
+        let text = draw::with_our_digits(&known.wanted.text);
     }
     if around.is_new_look || old.font != known.wanted.font {
         known.dress(around.look);
     }
     known.fill(around, is_new_text);
     known
-}
-
-/// The text as it goes to Windows. In a link the sign for the digits has to stand inside, because each piece is drawn by itself.
-fn sent(wanted: &Wanted) -> String {
-    match wanted.kind {
-        Kind::Link => {
-            let inner = wanted.text.trim_start_matches("<a>");
-            format!("<a>{}", draw::with_our_digits(inner))
-        }
-        _ => draw::with_our_digits(&wanted.text).into_owned(),
-    }
 }
 
 fn always_from_left_to_right(handle: HWND) {

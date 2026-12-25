@@ -1,5 +1,6 @@
 //! One function shows every `Page`. The controls are Windows' own, nothing is drawn that Windows can draw.
 
+pub mod digits;
 pub mod layout;
 pub mod parts;
 pub mod place;

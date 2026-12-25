@@ -14,6 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, Result};
 
+use super::digits;
 use super::layout::{Area, Font, Ruler, Scale};
 use super::signs::{self, Paint, Shape};
 
@@ -42,7 +43,7 @@ pub fn area(rect: RECT) -> Area {
 
 static DIGITS_ARE_REPLACED: AtomicBool = AtomicBool::new(false);
 
-/// Some PCs draw 123 with other digits, always or behind an Arabic word. In a window that promises "this stands in your file" that is a wrong picture.
+/// Whether this PC draws the digits 0 to 9 as other ones. The person can change that while the program runs.
 pub fn ask_for_digits() {
     let mut answer = [0; 4];
     // SAFETY: Windows writes at most as many letters as `answer` has
@@ -52,10 +53,10 @@ pub fn ask_for_digits() {
     DIGITS_ARE_REPLACED.store(!never, Ordering::Relaxed);
 }
 
-/// Every text goes to Windows in this way: the sign in front, which nobody sees, lets the digits 0 to 9 stay what they are.
+/// Every text goes to Windows in this way.
 pub fn with_our_digits(text: &str) -> Cow<'_, str> {
     match DIGITS_ARE_REPLACED.load(Ordering::Relaxed) {
-        true => format!("\u{206f}{text}").into(),
+        true => digits::kept(text).into(),
         false => text.into(),
     }
 }
@@ -377,6 +378,32 @@ mod tests {
         for value in ["(قهوة)", "-قهوة", "قهوة."] {
             let must = english(&format!("\u{202e}{value}\u{202c}"));
             assert!(english(&isolated(value)) == must, "{value}");
+        }
+    }
+
+    #[test]
+    fn the_sign_that_keeps_the_digits_changes_nothing_else() {
+        let ruler = GdiRuler::new(Rc::new(Fonts::new(Scale(96)).unwrap()));
+        let long = "7".repeat(42);
+        for value in [
+            "14-5",
+            "-0.50",
+            "$5.00",
+            "1,312,540",
+            "list (2).csv",
+            "ق1",
+            &long,
+        ] {
+            for line in [
+                format!("الصف 12، {}، 100%", isolated(value)),
+                format!("Row 12, {}, 100%", isolated(value)),
+            ] {
+                for direction in [LAYOUT_RTL, DC_LAYOUT(0)] {
+                    let same = dots(&ruler, direction, &digits::kept(&line))
+                        == dots(&ruler, direction, &line);
+                    assert!(same, "{line}");
+                }
+            }
         }
     }
 }
