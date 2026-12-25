@@ -168,6 +168,7 @@ fn half_a_file_is_not_compared_with_anything() {
     office.saves(workbook[..workbook.len() / 2].into());
     assert_eq!(office.name(), "cannot-locked");
     assert_eq!(office.window.acts, [Act::Appear]);
+    assert!(office.says("Excel did not finish saving. Save again in Excel."));
     assert_eq!(office.text(CSV), SHOP);
     // Excel has finished in the meantime
     office.saves_unheard(&workbook);
@@ -189,6 +190,21 @@ fn a_column_is_never_removed() {
     office.window.press(id::HARMLESS);
     assert_eq!(office.name(), "waiting");
     assert_eq!(office.window.acts, [Act::BackToExcel]);
+    office.types(&[(2, 3, price("3.5"))]);
+    assert_eq!(office.list(), [DEARER]);
+}
+
+/// She has given the workbook a password, or has saved it in the old format of Excel: both begin with the same signs. The CSV waits for the next save.
+#[test]
+fn a_workbook_with_a_password_is_not_read() {
+    let mut office = shop();
+    office.saves(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 and more".into());
+    let why = "The Excel file has a password now, or it was saved in another format than .xlsx.";
+    assert!(office.says(why), "{:?}", office.window.lines());
+    assert_eq!(office.log().last().unwrap(), "stopped why=not-xlsx");
+    assert_eq!(office.text(CSV), SHOP);
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.name(), "waiting");
     office.types(&[(2, 3, price("3.5"))]);
     assert_eq!(office.list(), [DEARER]);
 }
