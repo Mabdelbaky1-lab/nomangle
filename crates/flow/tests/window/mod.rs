@@ -1,6 +1,7 @@
 //! Our window without Windows. It shows the last page, a person presses only what stands on it, and every act is kept.
 //!
-//! It looks at everything that a session says: each page is complete, no page comes twice, and nothing comes behind the end.
+//! It looks at everything that a session says: each page is complete, no page comes twice, none stays only because the work is over, and nothing comes behind
+//! the end.
 
 use nomangle_flow::page::{Page, id};
 use nomangle_flow::session::{Act, Event, Session};
@@ -48,8 +49,26 @@ impl Window {
 
     pub fn on(&mut self, event: Event) {
         assert_eq!(self.end, None, "nobody is there any more to hear {event:?}");
+        let busy = self.session.busy(&event);
+        let before = self.page.turn;
         let acts = self.session.on(event);
         self.take(acts);
+        if let Some(busy) = busy {
+            self.comes_behind(&busy, before);
+        }
+    }
+
+    /// Work that lasts longer than a second has this page. It stands there until another one comes, there is nothing to press on it, and the X counts for no
+    /// other one.
+    fn comes_behind(&self, busy: &Page, before: u32) {
+        checks::check(busy.name, busy);
+        let mut buttons = busy.buttons.iter().chain(&busy.foot);
+        let something = buttons.find(|button| button.enabled);
+        assert_eq!(something, None, "{}", busy.name);
+        assert!(busy.turn > before, "{} has the old turn", busy.name);
+        if self.end.is_none() {
+            assert!(self.page.turn > busy.turn, "{} stays for ever", busy.name);
+        }
     }
 
     fn take(&mut self, acts: Vec<Act>) {

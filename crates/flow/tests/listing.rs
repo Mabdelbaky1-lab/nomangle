@@ -110,6 +110,17 @@ fn a_few_changes_need_no_heading_and_no_note() {
     assert_eq!(listing.page.lines.len(), 1);
 }
 
+/// After a save the window comes by itself. Who does not see it hears first that this is the list.
+#[test]
+fn a_screen_reader_says_that_the_changes_are_here() {
+    let mut made = shop(10);
+    made.change(3, STOCK, "");
+    let said = listed(&made).page.said();
+    let said: Vec<&str> = said.split("\r\n").collect();
+    assert_eq!(said[0], "Your changes are here: 1 cell changed");
+    assert_eq!(said.len(), 2, "and what stands above the list");
+}
+
 #[test]
 fn from_31_changes_on_there_are_sums_and_a_box_to_search_in() {
     let long = |cells: usize| {

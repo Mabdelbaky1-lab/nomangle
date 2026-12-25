@@ -19,8 +19,6 @@ pub(super) struct Row {
     pub(super) width: usize,
     /// The cells that do not hold the value that we put there, with their columns in the CSV.
     pub(super) slots: Vec<(usize, Slot)>,
-    /// What stands in columns that the CSV does not have, with their places in the sheet.
-    pub(super) more: Vec<(usize, Slot)>,
     /// What is not clear about the whole row.
     pub(super) kind: Option<Kind>,
     /// Empty rows that stand together are one.
@@ -37,7 +35,6 @@ impl Row {
             sure: pair.is_some_and(|pair| pair.sure),
             width: 0,
             slots: Vec::new(),
-            more: Vec::new(),
             kind: None,
             count: 1,
             stays: false,
@@ -45,18 +42,9 @@ impl Row {
     }
 
     pub(super) fn slot(&self, column: usize) -> Option<&Slot> {
-        find(&self.slots, column)
+        let found = self.slots.binary_search_by_key(&column, |(at, _)| *at);
+        self.slots.get(found.ok()?).map(|(_, slot)| slot)
     }
-
-    /// What stands in a new column.
-    pub(super) fn more(&self, place: usize) -> Option<&Slot> {
-        find(&self.more, place)
-    }
-}
-
-fn find(slots: &[(usize, Slot)], at: usize) -> Option<&Slot> {
-    let found = slots.binary_search_by_key(&at, |(at, _)| *at).ok()?;
-    slots.get(found).map(|(_, slot)| slot)
 }
 
 /// A formula over several cells, `=SUM(G2:G15)` or `=SUBTOTAL(109,[price])`.

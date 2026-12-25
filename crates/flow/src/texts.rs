@@ -94,15 +94,16 @@ pub fn number(n: usize) -> String {
     out
 }
 
-/// `412 KB`, `38 MB`, `1.2 GB`, as Explorer counts: 1 KB are 1,024 bytes, and one byte more is one KB more.
+/// `412 KB`, `38 MB`, `1.2 GB`, as Explorer counts: 1 KB are 1,024 bytes, and one byte more is one KB more. No line ends between the number and its unit: the
+/// space between them is U+00A0.
 pub fn size(bytes: u64) -> String {
     const KB: u64 = 1 << 10;
     const MB: u64 = 1 << 20;
     const GB: u64 = 1 << 30;
     match bytes {
-        0..MB => format!("{} KB", bytes.div_ceil(KB)),
-        MB..GB => format!("{} MB", bytes / MB),
-        _ => format!("{}.{} GB", bytes / GB, bytes % GB * 10 / GB),
+        0..MB => format!("{}\u{a0}KB", bytes.div_ceil(KB)),
+        MB..GB => format!("{}\u{a0}MB", bytes / MB),
+        _ => format!("{}.{}\u{a0}GB", bytes / GB, bytes % GB * 10 / GB),
     }
 }
 
@@ -236,6 +237,10 @@ impl Words {
     pub fn head(self, file: &str, parts: &[String]) -> String {
         let parts = self.joined(parts);
         self.t("part.head", &[("file", &isolated(file)), ("parts", &parts)])
+    }
+    /// `Your changes are here: 3 cells changed`. Who sees the window reads the name of the file in its place.
+    pub fn head_aloud(self, parts: &[String]) -> String {
+        self.t("a11y.ready", &[("parts", &self.joined(parts))])
     }
     /// The parts of a headline in one line.
     pub fn joined(self, parts: &[String]) -> String {
@@ -447,11 +452,13 @@ mod tests {
             40_000_000,
             1_300_000_000,
         ];
+        let said = [
+            "0 KB", "1 KB", "1 KB", "2 KB", "1024 KB", "1 MB", "38 MB", "1.2 GB",
+        ];
         assert_eq!(
             sizes.map(size),
-            [
-                "0 KB", "1 KB", "1 KB", "2 KB", "1024 KB", "1 MB", "38 MB", "1.2 GB"
-            ]
+            said.map(|size| size.replace(' ', "\u{a0}")),
+            "at the end of a line the number and its unit stay together"
         );
     }
 

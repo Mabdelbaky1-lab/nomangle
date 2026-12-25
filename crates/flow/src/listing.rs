@@ -213,6 +213,7 @@ fn around(
         width: if shown.notes || is_long { 760 } else { 660 },
         title: w.titled(facts.file),
         headline: w.head(facts.file, &parts),
+        aloud: Some(w.head_aloud(&parts)),
         lines,
         small,
         buttons: vec![

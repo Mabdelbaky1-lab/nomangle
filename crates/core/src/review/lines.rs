@@ -44,8 +44,8 @@ pub(super) struct Writer<'a> {
     pub(super) review: &'a Review,
     pub(super) asking: Asking<'a>,
     order: Order,
-    /// The places of the new columns that go into the file.
-    pub(super) inside: Vec<usize>,
+    /// The new columns that go into the file, from left to right.
+    pub(super) inside: Vec<&'a NewColumn>,
     /// The columns of the new file from left to right, with their places in the sheet. The same in all rows.
     pub(super) columns: Vec<(usize, Col)>,
     /// The new file has the columns of the old one, in their order, and no others.
@@ -124,7 +124,7 @@ impl<'a> Writer<'a> {
         writer
     }
 
-    fn ask_about_new_columns(&mut self) -> Vec<usize> {
+    fn ask_about_new_columns(&mut self) -> Vec<&'a NewColumn> {
         let mut inside = vec![];
         for column in &self.review.extra {
             let mut options = vec![(Choice::Out, String::new())];
@@ -143,10 +143,17 @@ impl<'a> Writer<'a> {
                 is_first_suggested: true,
             });
             if matches!(answer, Some((Reply::Choice(Choice::In), _))) {
-                inside.push(column.place);
+                inside.push(column);
             }
         }
         inside
+    }
+
+    /// What stands in a row in the new columns that go in.
+    pub(super) fn beside(&self, row: &Row) -> Vec<(&'a NewColumn, &'a Cell)> {
+        let cells = self.review.sheet.row(row.row);
+        let cell = |column: &&'a NewColumn| Some((*column, cells?.cell(column.place)?));
+        self.inside.iter().filter_map(cell).collect()
     }
 
     fn spend(&mut self, texts: usize) -> Result<(), Refused> {
@@ -207,7 +214,7 @@ impl<'a> Writer<'a> {
         for row in &self.review.rows {
             let mut kind = row.kind;
             if kind == Some(Kind::BlankRow) {
-                if self.inside.iter().any(|place| row.more(*place).is_some()) {
+                if !self.beside(row).is_empty() {
                     kind = Some(self.kind_beside(row));
                 } else if row.row >= self.review.found {
                     continue;
@@ -229,12 +236,7 @@ impl<'a> Writer<'a> {
     }
 
     fn kind_beside(&self, row: &Row) -> Kind {
-        let sheet_row = self.review.sheet.row(row.row);
-        let mut cells = self
-            .inside
-            .iter()
-            .filter_map(|place| sheet_row?.cell(*place));
-        let has_total = cells.any(|cell| {
+        let has_total = self.beside(row).iter().any(|(_, cell)| {
             let formula = cell.formula.as_ref();
             formula.is_some_and(|formula| is_wide(&formula.text))
         });
@@ -332,12 +334,8 @@ impl<'a> Writer<'a> {
                 _ => old().unwrap_or_default(),
             }
         };
-        let cell = |place: &usize| {
-            row.more(*place)?;
-            let cell = review.sheet.row(row.row)?.cell(*place);
-            Some(review.shown(cell))
-        };
-        let new = self.inside.iter().filter_map(cell);
+        let new = self.beside(row).into_iter();
+        let new = new.map(|(_, cell)| review.shown(Some(cell)));
         (0..row.width).map(shown).chain(new).collect()
     }
 
@@ -531,10 +529,12 @@ impl Review {
     }
 
     /// The columns of the new file from left to right, when these new ones go in.
-    fn columns_with(&self, inside: &[usize]) -> Vec<(usize, Col)> {
+    fn columns_with(&self, inside: &[&NewColumn]) -> Vec<(usize, Col)> {
         let now = self.places.now.iter().enumerate();
         let old = now.filter_map(|(column, place)| Some(((*place)?, Col::Old(column))));
-        let new = inside.iter().map(|place| (*place, Col::New(*place)));
+        let new = inside
+            .iter()
+            .map(|column| (column.place, Col::New(column.place)));
         let mut columns: Vec<(usize, Col)> = old.chain(new).collect();
         columns.sort_unstable();
         columns

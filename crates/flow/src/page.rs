@@ -264,6 +264,7 @@ pub struct Page {
     pub title: String,
     pub sign: Sign,
     pub headline: String,
+    pub aloud: Option<String>, // what a screen reader says in the place of the headline
     pub lines: Vec<Text>,
     pub excerpt: Vec<Excerpt>,
     pub choices: Vec<Choice>,
@@ -297,7 +298,7 @@ impl Page {
 
     /// What a screen reader says when the page appears.
     pub fn said(&self) -> String {
-        let mut out = self.headline.clone();
+        let mut out = self.aloud.as_ref().unwrap_or(&self.headline).clone();
         for line in &self.lines {
             out.push_str("\r\n");
             out.push_str(&line.text);
