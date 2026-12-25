@@ -1,8 +1,9 @@
 <!--
-Draft of the page for version 1. Not published. The same content as README.md, written for readers in Arabic.
+Draft of the page for version 1. Not published. The same facts as in README.md, written for readers in Arabic.
 OWNER    the name of the GitHub account
-REPEAT   the same marks as in README.md, see LOOK.md, chapter 6. When no REPEAT is left, delete this comment.
-Three rules, because GitHub sets the direction of each paragraph by its first letter:
+REPEAT   the same marks as in README.md, and one more: 8 the exact words of the warning on an Arabic Windows.
+When python3 -I tools/check_pages.py --release finds nothing that is open, keep only the three rules of this comment:
+GitHub sets the direction of each paragraph by its first letter. So
 - every paragraph, title and list entry starts with an Arabic word
 - every code and command stands in <code dir="ltr">, or 2E+12 is shown as 12+2E
 - blocks of code stand outside of <div dir="rtl">
@@ -16,20 +17,22 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 
 <p align="center"><a href="README.md">English</a> · العربية</p>
 
-<!-- REPEAT 1: the film (movie/SCRIPT.md) takes the place of this drawing -->
-<p align="center"><img src="docs/pictures/main-ar.png" width="820" alt="قائمة أسعار مفتوحة في إكسل، وأمامها نافذة NoMangle: تغيّرت خليتان، ولم يُحفظ شيء في ملف CSV بعد. وفي القائمة الصف والاسم والعمود والقيمة القديمة والجديدة."></p>
-
 <div dir="rtl">
 
 بإعداداته المعتادة، يغيّر إكسل ملف CSV بمجرد فتحه: الرمز <code dir="ltr">0104</code> يصبح <code dir="ltr">104</code>، والباركود <code dir="ltr">2000000001041</code> يصبح <code dir="ltr">2E+12</code>، والمقاس <code dir="ltr">1-2</code> يصبح تاريخًا، وقد تتحوّل الحروف العربية إلى رموز غريبة. ثم تضغط «حفظ»، فيدخل ذلك كله إلى ملفك.
 
 أما NoMangle فيفتح الملف في إكسل الموجود على جهازك، وكل قيمة فيه كما هي. تعمل وتحفظ كالمعتاد، ثم تظهر لك قائمة بما غيّرته، ولا يُحفظ في ملف CSV إلا ما في هذه القائمة. وما عدا ذلك يبقى كما هو، حرفًا بحرف.
 
-**[تنزيل nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** لنظامي Windows 10 و11. ملف واحد، مجاني، ولا يحتاج إلى تثبيت. ويلزم أن يكون على الجهاز إكسل أو LibreOffice.
+**لا يحفظ أبدًا** قبل أن يحتفظ بنسخة من الملف القديم، ولا يخمّن إذا كان شيء ما غير واضح، ولا يتصل بالإنترنت. [القائمة كاملة](#ما-لا-يفعله-أبدًا)
+
+**[تنزيل nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** لنظامي ويندوز 10 و11. ملف واحد، مجاني، ولا يحتاج إلى تثبيت. ويلزم أن يكون على الجهاز إكسل أو LibreOffice. وفي النافذة الأولى زر **تجربة على ملف جاهز**، فتجرّبه ولا تُمس ملفاتك.
 
 <!-- REPEAT 8: write the exact words of an Arabic Windows here, when somebody has seen them -->
 
-> الملف غير موقّع رقميًا حتى الآن، ولذلك قد يعرض Windows تحذيرًا عند أول تشغيل. افتح المعلومات الإضافية في نافذة التحذير، ثم اختر التشغيل. ويمكنك قبل ذلك [التحقق من الملف](#التحقق-من-الملف).
+> الملف غير موقّع رقميًا حتى الآن، ولذلك قد يعرض ويندوز تحذيرًا عند أول تشغيل. افتح المعلومات الإضافية في نافذة التحذير، ثم اختر التشغيل. افعل هذا مع الملف المنزّل من هذه الصفحة فقط، ويمكنك قبل ذلك [التحقق منه](#التحقق-من-الملف). وفي بعض أجهزة ويندوز 11 حماية أشد اسمها Smart App Control لا تقبل أي استثناء، فنرجو ألا توقفها من أجل NoMangle.
+
+<!-- REPEAT 1: the film takes the place of this drawing -->
+<p align="center"><img src="docs/pictures/main-ar.png" width="820" alt="قائمة أسعار مفتوحة في إكسل، وأمامها نافذة NoMangle: تغيّرت خليتان، ولم يُحفظ شيء في ملف CSV بعد. وفي القائمة الصف والاسم والعمود والقيمة القديمة والجديدة."></p>
 
 ## تغيير سعر واحد
 
@@ -48,7 +51,7 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 | جوال المورّد | <code dir="ltr">"07700900109"</code> | <code dir="ltr">"07700900109"</code> | <code dir="ltr">7700900109</code> |
 | نهايات الأسطر | LF | LF | CRLF |
 
-اطّلع على الملفين: [مع NoMangle](compare/with-nomangle-ar.csv)، و[مع إكسل وحده](compare/excel-alone-ar.calculated.csv). العمود الأخير محسوب لإكسل بإعداداته المعتادة ومنطقة الولايات المتحدة، وفق ما تكتبه Microsoft عن [الأصفار والأرقام الطويلة](https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7)، و[التواريخ](https://support.microsoft.com/en-us/office/stop-automatically-changing-numbers-to-dates-452bd2db-cc96-47d1-81e4-72cec11c4ed8)، و[ما يُكتب في ملف CSV](https://support.microsoft.com/en-us/excel/excel-formatting-and-features-that-are-not-transferred-to-other-file-formats). جرّب بنفسك: افتح القائمة التجريبية بالنقر المزدوج، واكتب 14 في الخلية E5، ثم احفظ، وانظر إلى الملف في المفكرة.
+اطّلع على الملفين: [مع NoMangle](compare/with-nomangle-ar.csv)، و[مع إكسل وحده](compare/excel-alone-ar.calculated.csv). العمود الأخير محسوب لإكسل بإعداداته المعتادة ومنطقة الولايات المتحدة، وفق ما تكتبه مايكروسوفت عن [الأصفار والأرقام الطويلة](https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7)، و[التواريخ](https://support.microsoft.com/en-us/office/stop-automatically-changing-numbers-to-dates-452bd2db-cc96-47d1-81e4-72cec11c4ed8)، و[ما يُكتب في ملف CSV](https://support.microsoft.com/en-us/excel/excel-formatting-and-features-that-are-not-transferred-to-other-file-formats). جرّب بنفسك: افتح القائمة التجريبية بالنقر المزدوج، واكتب 14 في الخلية E5، ثم احفظ، وانظر إلى الملف في المفكرة.
 
 ## ماذا يقدّم لك
 
@@ -63,7 +66,7 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ask-ar-dark.png"><img src="docs/pictures/ask-ar-light.png" width="500" alt="سؤال: حوّل إكسل هذا الرقم إلى تاريخ. والأجوبة: إبقاء 14.00، أو اعتماد التاريخ، أو إعادة كتابة القيمة في إكسل."></picture></p>
 
-اكتب <code dir="ltr">14-5</code> في عمود السعر، فيحوّلها إكسل إلى تاريخ. ينتبه NoMangle لذلك ويسألك، وتبقى القيمة القديمة في الملف حتى تقرّر.
+اكتب <code dir="ltr">14-5</code> في عمود السعر، فيحوّلها إكسل إلى تاريخ. ينتبه NoMangle لذلك ويسألك، وتبقى القيمة القديمة في الملف حتى تقرّر. اقرأ [كيف يقرّر](docs/RULES.ar.md) في صفحة واحدة مع أمثلة.
 
 ### ترتيبك أنت، أو ترتيب الملف
 
@@ -85,13 +88,13 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/damage-ar-dark.png"><img src="docs/pictures/damage-ar-light.png" width="680" alt="قائمة لملف واحد: تضيع الأصفار من أول الرقم في 614 خلية، ومن آخره في 402، وتفقد الأرقام الطويلة خاناتها الأخيرة في 230، وتتحوّل الرموز إلى تواريخ في 31، وإلى أرقام بصيغة علمية في 7."></picture></p>
 
-لكل ملف CSV ترى كم خلية على الأقل كانت ستتغيّر من تلقاء نفسها، وما هي. والعدد محسوب وفق ما تكتبه Microsoft عن إكسل، ولا يُحسب ما ليس مؤكدًا.
+لكل ملف CSV ترى كم خلية على الأقل كانت ستتغيّر من تلقاء نفسها، وما هي. والعدد محسوب وفق ما تكتبه مايكروسوفت عن إكسل، ولا يُحسب ما ليس مؤكدًا.
 
 ولا يقتصر الأمر على المتاجر. وجدت [دراسة نُشرت عام 2016](https://doi.org/10.1186/s13059-016-1044-7) أن أسماء جينات تحوّلت إلى تواريخ أو أرقام في نحو خُمس الأبحاث التي أُرفقت بها قوائم جينات بصيغة إكسل، وأُعطيت بعض الجينات [أسماء جديدة](https://blog.genenames.org/newsletters/2020/08/28/Summer_newsletter/) لهذا السبب. جرّب ذلك على [قائمة جينات](sample/sample-genes.csv).
 
 ### بالعربية والإنجليزية
 
-كل النوافذ باللغتين، وبالاتجاه الصحيح لكل لغة. وإذا كانت عناوين الأعمدة بالعربية، تبدأ ورقة إكسل من اليمين. والملفات المكتوبة بترميز Windows العربي القديم (Windows-1256) تُقرأ وتُحفظ بالترميز نفسه.
+كل النوافذ باللغتين، وبالاتجاه الصحيح لكل لغة. وإذا كانت عناوين الأعمدة بالعربية، تبدأ ورقة إكسل من اليمين. والملفات المكتوبة بترميز ويندوز العربي القديم (Windows-1256) تُقرأ وتُحفظ بالترميز نفسه.
 
 ## كيف يعمل
 
@@ -122,16 +125,16 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 - لا يطلب صلاحيات المسؤول.
 - لا يبقى يعمل بعد أن تنتهي.
 
-يقرأ [أحد الاختبارات](tests/windows/exe.py) وظائف Windows التي يستخدمها <code dir="ltr">nomangle.exe</code> بعد اكتماله. فإن كانت فيها وظيفة للاتصال بالشبكة أو للتدخل في برامج أخرى، فلا يصدر البرنامج.
+يقرأ [أحد الاختبارات](tests/windows/exe.py) وظائف ويندوز التي يستخدمها <code dir="ltr">nomangle.exe</code> بعد اكتماله. فإن كانت فيها وظيفة للاتصال بالشبكة أو للتدخل في برامج أخرى، فلا يصدر البرنامج.
 
 ## ما لا يستطيعه
 
-- تنتهي ورقة إكسل عند 1,048,576 صفًا و16,384 عمودًا. ولا يُفتح ملف CSV أطول من ذلك، ولا ملف يزيد حجمه على 256 ميجابايت.
+- تنتهي ورقة إكسل عند 1,048,576 صفًا و16,384 عمودًا، وتنتهي الخلية عند 32,767 حرفًا أو 253 سطرًا جديدًا. ولا يُفتح ملف CSV يتجاوز ذلك، ولا ملف يزيد حجمه على 256 ميجابايت أو عدد قيمه على 30 مليونًا.
 - لا يحمل ملف CSV إلا القيم. تبقى الألوان والورقة الثانية والمعادلات في ملف إكسل، ويُحفظ في ملف CSV ناتج المعادلة.
-- لا يُفتح ملف فيه علامة اقتباس ناقصة. وسترى السطر لتصحّحه.
+- لا يُفتح ملف فيه علامة اقتباس ناقصة، ولا ملف اختلط فيه ترميزان. وسترى السطر لتصحّحه.
 - يضيف خطوة قصيرة إلى عملك، ولا يجعل إكسل أسرع.
-- بعض الأخطاء لا يستطيع أي برنامج اكتشافها، لأن إكسل لا يحفظ ما كتبته بل ما فهمه منه. في سعر بخانتين عشريتين تصبح <code dir="ltr">12:00</code> هي <code dir="ltr">0.50</code>، وتصبح <code dir="ltr">5%</code> هي <code dir="ltr">0.05</code>. والرقم الجديد <code dir="ltr">0123</code> يفقد صفره في عمود من الأرقام العادية. والسعر 15.30 المكتوب بدل 13.50 يبدو مثل أي سعر آخر. وكل ذلك تراه في القائمة قبل حفظ أي شيء.
-- يعمل الإصدار الأول على Windows فقط.
+- بعض الأخطاء لا يستطيع أي برنامج اكتشافها، لأن إكسل لا يحفظ ما كتبته بل ما فهمه منه. في سعر بخانتين عشريتين تصبح <code dir="ltr">12:00</code> هي <code dir="ltr">0.50</code>، وتصبح <code dir="ltr">5%</code> هي <code dir="ltr">0.05</code>. والرقم الجديد <code dir="ltr">0123</code> يفقد صفره في عمود من الأرقام العادية. والسعر 15.30 المكتوب بدل 13.50 يبدو مثل أي سعر آخر. وكل ذلك تراه في القائمة قبل حفظ أي شيء. [أمثلة أخرى](docs/RULES.ar.md#ما-لا-يستطيع-أحد-أن-يعرفه)
+- يعمل الإصدار الأول على ويندوز فقط.
 
 ## جُرّب مع
 
@@ -139,18 +142,20 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 
 | البرنامج | التاريخ | ما الذي جُرّب | النتيجة |
 |---|---|---|---|
-| إكسل 16.118.1 لأجهزة Mac | 24 ديسمبر 2026 | طريقة العمل نفسها، بنسخة أولى مكتوبة بلغة Python: خمسة ملفات و152 خطوة | صحّت الخطوات كلها |
-| إكسل على Windows | | لم يُجرَّب بعد | |
-| المجلدات التي يزامنها OneDrive | | لم تُجرَّب بعد | |
+| إكسل 16.118.1 لأجهزة Mac | 24 ديسمبر 2026 | القواعد، بنسخة أولى مكتوبة بلغة Python: خمسة ملفات و152 خطوة كُتبت وحُفظت في إكسل نفسه | صحّت الخطوات كلها، وعددها 152 |
+
+**لم يُجرَّب بعد:** إكسل على ويندوز، ومجلدات OneDrive، ومجلدات الشبكة على خادم حقيقي، وويندوز 10 على جهاز حقيقي. [كل تجربة بتاريخها](docs/TESTED.md)
 
 وهكذا يُختبر البرنامج:
 
-<!-- REPEAT 6: only tests that exist and are green; add the number of tests and of random files -->
+<!-- REPEAT 6: only what exists and is green with the finished program. The numbers stand in vectors/README.md -->
 
-- ما حفظه إكسل فعلًا جزء من الاختبارات، ومعه ملف CSV وقائمة التغييرات اللذان يجب أن ينتجا عنه.
-- تُجرى تغييرات عشوائية على ملفات عشوائية، ويجب أن تطابق النتيجة نسخة بسيطة من الجدول حُسبت بطريقة أخرى.
-- يحفظ برنامج صغير الملفات بالطرق التي يحفظ بها إكسل بينما يقرؤها NoMangle، ويجب ألا يظهر لإكسل أي خطأ بسبب ذلك.
-- تُلتقط صورة لكل نافذة باللغتين، بالمظهر الفاتح والداكن، ويجب أن يظهر كل نص كاملًا.
+- **ما حفظه إكسل فعلًا** جزء من الاختبارات: 16 ملف إكسل، ومع كل منها ملف CSV وقائمة التغييرات اللذان يجب أن ينتجا عنه.
+- **محاولات لخداع القواعد** عددها 316، ومعها 98 حالة يجتمع فيها خطآن معًا، و131 ملفًا لا يكتب إكسل مثلها أبدًا.
+- **جداول عشوائية** عددها 6,800، تُجرى عليها تغييرات عشوائية، ويجب أن تطابق النتيجة نسخة بسيطة من الجدول حُسبت بطريقة أخرى.
+- **ينقطع الحفظ** عند كل خطوة على القرص، بـ 59 طريقة، وبـ 54 طريقة أخرى يكتب فيها برنامج آخر في اللحظة نفسها. ويبقى ملف CSV دائمًا ملفًا واحدًا كاملًا، ولا يضيع شيء مما كتبه البرنامج الآخر.
+- **ثلاثة برامج يجب أن تتفق**: هذا البرنامج، و[نسخته الأولى بلغة Python](reference)، و[برنامج ثالث بلغة JavaScript](vectors/check.mjs) كُتب من نص [القواعد](docs/core.md).
+- **على ويندوز نفسه** يحفظ برنامج صغير الملفات بالطرق التي يحفظ بها إكسل بينما يقرؤها NoMangle، ويجب ألا يظهر لإكسل أي خطأ بسبب ذلك. وتُلتقط صورة لكل نافذة باللغتين، بالمظهر الفاتح والداكن، ويجب أن يظهر كل نص كاملًا.
 
 ## طرق أخرى
 
@@ -189,8 +194,8 @@ Three rules, because GitHub sets the direction of each paragraph by its first le
 sample-products.csv: 31 rows, 7 columns, UTF-8, comma, every value in quotation marks, line ends LF
 sample-products.csv: Excel alone would change at least 121 cells
 Zeros in front are lost: 59, for example 0101 -> 101 (row 2, column SKU)
-Zeros at the end are lost: 28, for example 32.00 -> 32 (row 2, column Price)
 Long numbers lose their last digits: 30, for example 2000000001010 -> 2E+12 (row 2, column Barcode)
+Zeros at the end are lost: 28, for example 32.00 -> 32 (row 2, column Price)
 Codes become dates: 3, for example 1-2 -> 2-Jan (row 4, column Size)
 Codes become powers of ten: 1, for example 11E2 -> 1.10E+03 (row 31, column SKU)
 Quotation marks are removed: "0101" -> 0101
@@ -207,7 +212,7 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | <code dir="ltr">nomangle undo FILE.csv</code> | استعادة النسخة التي سبقت آخر حفظ، ومع <code dir="ltr">--list</code> تظهر كل النسخ |
 | <code dir="ltr">nomangle remove</code> | حذف المدخل من «فتح باستخدام» مع الإعدادات |
 
-مخرجات الأوامر بالإنجليزية لأن بعض نوافذ الأوامر تعكس ترتيب الحروف العربية. أضف <code dir="ltr">--lang ar</code> لتظهر بالعربية. ورمز الخروج 0 يعني أن الأمر تم، و2 يعني أنه لم يكن ممكنًا ولم يُمس الملف.
+مخرجات الأوامر بالإنجليزية لأن بعض نوافذ الأوامر تعكس ترتيب الحروف العربية. أضف <code dir="ltr">--lang ar</code> لتظهر بالعربية. ورموز الخروج هي: 0 تم الأمر، و1 أمر غير معروف، و2 لم يكن ممكنًا ولم يُمس الملف، و3 خطأ في NoMangle نفسه، و4 تغييرات لم تُحفظ بعد.
 
 ## التحقق من الملف
 
@@ -227,7 +232,7 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 
 [![حالة البناء](https://github.com/OWNER/nomangle/actions/workflows/build.yml/badge.svg)](https://github.com/OWNER/nomangle/actions/workflows/build.yml)
 
-يلزمك [Rust](https://rustup.rs) على Windows:
+يلزمك [Rust](https://rustup.rs) على ويندوز:
 
 </div>
 
@@ -238,11 +243,20 @@ cargo build --release --bin nomangle
 
 <div dir="rtl">
 
-لا يعتمد الجزء الذي يقرأ الملفات ويقارنها ويكتبها على Windows، ولذلك تعمل اختباراته على Linux وmacOS أيضًا.
+| الجزء | ما يفعله |
+|---|---|
+| [<code dir="ltr">crates/core</code>](crates/core) | يقرأ ملف CSV وملف إكسل، ويجد التغييرات، ويقرّر ويكتب. ليس فيه شيء من ويندوز ولا <code dir="ltr">unsafe</code>، وتعمل اختباراته على Linux وmacOS أيضًا |
+| [<code dir="ltr">crates/flow</code>](crates/flow) | أي نافذة تظهر ومتى، وماذا تقول باللغتين |
+| [<code dir="ltr">crates/app</code>](crates/app) | النوافذ، وكل ما لا يقدر عليه إلا ويندوز. وهو الجزء الوحيد الذي فيه <code dir="ltr">unsafe</code>، في مواضع صغيرة مع ذكر السبب في كل منها |
+| [<code dir="ltr">vectors</code>](vectors) و[<code dir="ltr">reference</code>](reference) | ملفات الاختبار، والقواعد نفسها مكتوبة بلغة Python |
+
+تجد القواعد خطوة بخطوة في [docs/core.md](docs/core.md)، وكل الاختبارات وأوامرها في [CONTRIBUTING.md](CONTRIBUTING.md)، وكلاهما بالإنجليزية.
 
 ## هل حدث خطأ؟
 
-[افتح بلاغًا](https://github.com/OWNER/nomangle/issues/new) واذكر ما كتبته وما ظهر لك. ويُرجى عدم إرفاق ملف فيه أسماء أو أسعار حقيقية، فعشرة أسطر من خيالك تكفي.
+هل كتب NoMangle شيئًا غير صحيح في ملفك؟ **[أخبرنا](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv-ar.yml) من فضلك**، فهذا أكثر ما يفيدنا. والنموذج قصير: ماذا كتبت، وماذا ظهر في الملف. لا تضع فيه أسماء أو أسعارًا حقيقية، فبضعة أسطر من خيالك تكفي. ونسختك السابقة محفوظة، ويعيدها إليك زر **تراجع…**
+
+أما الثغرات الأمنية فمكانها [هنا](SECURITY.md)، وليس في نموذج يراه الجميع.
 
 ## الرخصة
 
