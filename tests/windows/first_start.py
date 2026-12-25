@@ -21,6 +21,8 @@ from like_excel import OPENED, OPEN_WITH, SAMPLE, WRITE, Editor, NoMangle, edit,
 KEYS = (r'Software\Classes\NoMangle.csv', r'Software\Classes\Applications\nomangle.exe', r'Software\NoMangle')
 VALUES = ((r'Software\Classes\.csv\OpenWithProgids', 'NoMangle.csv'), (r'Software\RegisteredApplications', 'NoMangle'))
 PRICE = 'E5'                                                                        # of one product in the sample
+TOP = pathlib.Path(__file__).resolve().parents[2]
+BEFORE, AFTER = TOP / 'sample' / 'sample-products.csv', TOP / 'compare' / 'with-nomangle.csv'       # the README shows both: "One price changed"
 
 
 def entries():
@@ -101,7 +103,7 @@ def no_excel(exe, csv, folder, running):
 
 def first_start(exe, home, wants_entry, running):
     """Somebody starts the program for the first time and takes the sample. Without the entry he only looks at it, else he changes a price and writes
-    it. -> the sample, and what must stand in it now"""
+    it. -> the sample"""
     assert not entries(), 'not a clean PC: %s' % entries()
     is_shown(home.parent, None)
     running.append(clean)
@@ -122,10 +124,8 @@ def first_start(exe, home, wants_entry, running):
     is_shown(home.parent, exe if wants_entry else None)
 
     sample, = home.glob('*.csv')
-    wanted = sample.read_bytes()
+    assert sample.read_bytes() == BEFORE.read_bytes(), 'this is another sample'
     if wants_entry:
-        assert wanted.count(b'"13.50"') == 1
-        wanted = wanted.replace(b'"13.50"', b'"14.00"')
         excel.save(edit(excel.path.read_bytes(), {PRICE: 14}))
         nm.next('changes', 0)
         win.press(nm.window(), WRITE)
@@ -134,8 +134,8 @@ def first_start(exe, home, wants_entry, running):
     excel.close()
     code = nm.program.end(40)
     assert code == 0, 'the program ended with %d' % code
-    assert sample.read_bytes() == wanted, 'the sample is not what it must be'
-    return sample, wanted
+    assert sample.read_bytes() == (AFTER if wants_entry else BEFORE).read_bytes(), 'the sample is not what it must be'
+    return sample
 
 
 def remove(exe, home):
@@ -157,7 +157,7 @@ def with_excel(exe, folder, running):
     left = remove(exe, folder / 'without')
     assert not (folder / 'without').exists(), 'the sample was only looked at, and yet something is left: %s' % left
 
-    sample, wanted = first_start(exe, folder / 'with', True, running)
+    sample = first_start(exe, folder / 'with', True, running)
     print('In HKEY_CURRENT_USER, after a yes to "Open with":\n  ' + '\n  '.join(entries()))
     import winreg
     command = winreg.QueryValue(winreg.HKEY_CURRENT_USER, KEYS[0] + r'\shell\open\command')
@@ -166,12 +166,12 @@ def with_excel(exe, folder, running):
 
     left = remove(exe, folder / 'with')
     print('Left after "remove":\n  ' + '\n  '.join(left))
-    assert sample.read_bytes() == wanted, '"remove" has touched a CSV'
+    assert sample.read_bytes() == AFTER.read_bytes(), '"remove" has touched a CSV'
     ours = [name for name in left if name != sample.name]
     assert ours and all(name.startswith('files/') for name in ours), 'only the earlier versions and the saved Excel file may stay'
     double_click(csv)
     code, told = terminal(exe, folder / 'with', 'undo', sample, '--lang', 'en')
-    assert code == 0 and sample.read_bytes() == wanted.replace(b'"14.00"', b'"13.50"'), 'the earlier version cannot be brought back: ' + told
+    assert code == 0 and sample.read_bytes() == BEFORE.read_bytes(), 'the earlier version cannot be brought back: ' + told
 
 
 def main():
