@@ -34,6 +34,7 @@ fn sentences(page: &Page) -> Vec<&str> {
     let lines = page.lines.iter().chain(&page.small);
     let buttons = page.buttons.iter().chain(&page.foot);
     let mut all = vec![page.title.as_str(), page.headline.as_str()];
+    all.extend(page.aloud.as_deref());
     all.extend(lines.map(|line| line.text.as_str()));
     all.extend(buttons.map(|button| button.text.as_str()));
     all.extend(page.answers.iter().map(|answer| answer.text.as_str()));

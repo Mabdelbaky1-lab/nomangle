@@ -6,14 +6,13 @@ use std::path::{Path, PathBuf};
 use nomangle_core::{LookAt, Notice};
 
 /// What the flow does not say itself, and who does. A text that the flow says must not stand here.
-const SAID_ELSEWHERE: [(&str, &str); 11] = [
+const SAID_ELSEWHERE: [(&str, &str); 10] = [
     ("app.short", "the .exe: its description in Windows"),
     ("shell.openwith", "the window: the name of the entry"),
     ("shell.dialog", "the window: title of the file dialog"),
     ("shell.filter", "the window: the kinds of files in it"),
     ("a11y.list", "the window: read aloud"),
     ("a11y.unclear", "the window: read aloud"),
-    ("a11y.ready", "the window: read aloud"),
     (
         "no.unexpected",
         "the window: the last sentence before it ends with 3",

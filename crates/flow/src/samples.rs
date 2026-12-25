@@ -295,6 +295,7 @@ fn list(w: Words, name: &'static str, parts: &[String], rows: Vec<Row>, writes: 
         },
         title: w.titled(FILE),
         headline: w.head(FILE, parts),
+        aloud: Some(w.head_aloud(parts)),
         lines: vec![w.s("changed.body", &[])],
         list: Some(List {
             columns: titles

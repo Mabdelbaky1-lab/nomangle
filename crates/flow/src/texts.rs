@@ -238,6 +238,10 @@ impl Words {
         let parts = self.joined(parts);
         self.t("part.head", &[("file", &isolated(file)), ("parts", &parts)])
     }
+    /// `Your changes are here: 3 cells changed`. Who sees the window reads the name of the file in its place.
+    pub fn head_aloud(self, parts: &[String]) -> String {
+        self.t("a11y.ready", &[("parts", &self.joined(parts))])
+    }
     /// The parts of a headline in one line.
     pub fn joined(self, parts: &[String]) -> String {
         parts.join(&self.t("part.join", &[]))
