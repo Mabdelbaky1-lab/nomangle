@@ -10,16 +10,16 @@ use windows::Win32::System::Console::*;
 
 use crate::files::numbered;
 
-/// Without a terminal, a file and a pipe there is nobody who could read it.
+/// Without a terminal, a file and a pipe there is nobody who could read it. When the file cannot take it, because the disk is full, it stands in the terminal.
 pub fn say(text: &str) {
     let text = format!("{}\n", text.trim_end());
     let given = given_output(); // before the next line, because Windows may put the terminal in its place there
     // SAFETY: takes a number. An error means that we have a terminal already, or that there is none
     let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
-    let _ = match given.filter(|output| !is_a_terminal(output)) {
-        Some(mut file) => file.write_all(text.as_bytes()),
-        None => to_the_terminal(&text),
-    };
+    let given = given.filter(|output| !is_a_terminal(output));
+    if !given.is_some_and(|mut file| file.write_all(text.as_bytes()).is_ok()) {
+        let _ = to_the_terminal(&text);
+    }
 }
 
 /// What stands behind a `>` or a `|`. `None`: nothing does.

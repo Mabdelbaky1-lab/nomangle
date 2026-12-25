@@ -150,6 +150,17 @@ fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
     ));
 }
 
+/// Nobody would know that the words are lost. A full disk says no to them, and so does this file, which `<` opens only for reading.
+#[test]
+fn words_that_the_file_does_not_take_stand_on_the_screen() {
+    let place = Place::new("full");
+    let typed = "@nomangle check \"list (2).csv\" 1<\"list (2).csv\"\r\n";
+    fs::write(place.0.join("typed.cmd"), typed).unwrap();
+    let screen = place.screen_after(&["cmd", "/d", "/c", "typed.cmd"]);
+    assert_says_everything(&screen, "the screen");
+    assert_eq!(place.read("list (2).csv"), CSV);
+}
+
 /// Both ways wait for the end. PowerShell reads what comes through a `|` with the letters of the terminal, and those are not UTF-8.
 #[test]
 fn powershell_shows_the_words_too() {
