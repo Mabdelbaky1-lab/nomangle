@@ -177,15 +177,8 @@ fn too_much_is_refused_before_it_is_in_the_memory() {
         ),
         (&merged, Limits { cells: 9, ..usual }, "merged cells"),
         (&formula, Limits { cells: 9, ..usual }, "formulas"),
-        // the five texts have 34 letters, and a letter of the CSV can have four bytes here
-        (
-            &parts(),
-            Limits {
-                csv_bytes: 8,
-                ..usual
-            },
-            "texts",
-        ),
+        // the five texts have 34 letters
+        (&parts(), Limits { texts: 33, ..usual }, "texts"),
     ] {
         let book = common::workbook(parts);
         assert!(read(&book, &usual).is_ok(), "{what}");
