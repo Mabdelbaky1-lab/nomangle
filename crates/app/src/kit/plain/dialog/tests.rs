@@ -6,9 +6,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
 use std::rc::Weak;
 
+use nomangle_flow::page::NAMES;
 use nomangle_flow::samples;
 
 use super::*;
+use crate::kit::order::two_melt_into_one;
 use crate::kit::win32::outer_style_of;
 use crate::testing::{Screen, dropping};
 
@@ -205,6 +207,26 @@ fn files_can_be_dropped_on_the_box() {
     ]);
     story.end.unwrap();
     assert_eq!(story.dropped, [first, second].map(PathBuf::from));
+}
+
+/// The box puts the cells of a line side by side by itself, with nothing but bars between them. In an Arabic line the old value would stand below the title of
+/// the new one.
+#[test]
+fn values_that_stand_side_by_side_stay_apart_on_their_way_to_windows() {
+    let plain = Plain::new(Lang::Ar, |_| {});
+    let mut pages_at_risk = 0;
+    for name in NAMES {
+        for lang in Lang::ALL {
+            let page = samples::page(name, lang).unwrap();
+            let sheet = Sheet::of(&page, lang, 0);
+            pages_at_risk += usize::from(sheet.text.lines().any(two_melt_into_one));
+            let shown = Shown::new(Rc::new(page), sheet, lang, &plain);
+            for text in shown._texts.iter().map(HSTRING::to_string_lossy) {
+                assert!(!two_melt_into_one(&text), "{name}, {lang:?}: {text}");
+            }
+        }
+    }
+    assert!(pages_at_risk > 0, "this test cannot fail");
 }
 
 /// Else the program would open one box after the other, without an end.

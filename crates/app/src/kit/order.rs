@@ -21,32 +21,27 @@ pub fn in_order(text: &str, lang: Lang) -> Cow<'_, str> {
     }
 }
 
+/// Is there a value that has only signs without a direction between itself and the next one?
+#[cfg(test)]
+pub fn two_melt_into_one(text: &str) -> bool {
+    let behind_a_value = text.split(END).skip(1);
+    let mut between = behind_a_value.filter_map(|rest| rest.split_once(['\u{202a}', '\u{202b}']));
+    let has_a_direction =
+        |sign: char| sign.is_alphabetic() || matches!(sign, '\u{200e}' | '\u{200f}');
+    between.any(|(between, _)| !between.contains(has_a_direction))
+}
+
 #[cfg(test)]
 mod tests {
-    use nomangle_flow::texts::{Words, isolated};
+    use nomangle_flow::texts::isolated;
 
     use super::*;
-
-    /// Is there a value that has only signs without a direction between itself and the next one?
-    fn two_melt_into_one(text: &str) -> bool {
-        let behind_a_value = text.split(END).skip(1);
-        let mut between =
-            behind_a_value.filter_map(|rest| rest.split_once(['\u{202a}', '\u{202b}']));
-        let has_a_direction =
-            |sign: char| sign.is_alphabetic() || matches!(sign, '\u{200e}' | '\u{200f}');
-        between.any(|(between, _)| !between.contains(has_a_direction))
-    }
 
     #[test]
     fn an_old_and_a_new_value_stay_two_values() {
         for lang in Lang::ALL {
-            for (old, new) in [("13.50", "14.00"), ("قهوة", "شاي")] {
-                let values = [
-                    ("old", &*isolated(old)),
-                    ("new", &isolated(new)),
-                    ("n", "298"),
-                ];
-                let line = Words(lang).t("changed.sum.same", &values);
+            for cells in [["13.50", "14.00"], ["قهوة", "شاي"]] {
+                let line = cells.map(isolated).join("  |  "); // as the plain window puts them side by side
                 assert!(two_melt_into_one(&line), "this test cannot fail");
                 assert!(!two_melt_into_one(&in_order(&line, lang)), "{line}");
             }
