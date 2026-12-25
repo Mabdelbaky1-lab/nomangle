@@ -223,6 +223,7 @@ impl Save {
             });
         }
         let before = self.questions();
+        // of two answers to one question the last one counts
         let answers = self.answers.iter().cloned().chain(given).collect();
         self.find_again(answers, self.wants_new_order)?;
 
