@@ -3,7 +3,6 @@
 //! `shows.rs`: from one page to the next. `stands.rs`: size and place on the screen. `hears.rs`: clicks and keys.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -16,12 +15,12 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::HiDpi::*;
-use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
 use super::appear::Before;
 use super::controls::Control;
+use super::drop::{accept_files, dropped};
 use super::face::{Face, Said};
 use super::layout::{Area, Layout, Part, Scale};
 use super::look::{Look, theme_of_windows};
@@ -211,7 +210,7 @@ impl Window {
                 self.ask_for_other_colours();
                 return None;
             }
-            WM_DROPFILES => (self.out)(Said::Dropped(dropped(HDROP(wparam.0 as *mut _)))),
+            WM_DROPFILES => (self.out)(Said::Dropped(dropped(wparam))),
             WM_TIMER if wparam.0 == RAISE_AGAIN => self.raise_again(),
             CALLED => (self.out)(Said::Called),
             _ if message == *COME_TO_THE_FRONT => (self.out)(Said::Summoned),
@@ -506,7 +505,7 @@ fn create(lang: Lang) -> Result<HWND> {
             LPARAM(0),
         )?;
         let _ = SetDialogDpiChangeBehavior(handle, DDC_DISABLE_ALL, DDC_DISABLE_ALL); // we make a new layout, and Windows would stretch the old one
-        DragAcceptFiles(handle, true);
+        accept_files(handle);
         Ok(handle)
     }
 }
@@ -526,21 +525,4 @@ fn our_sign(size: i32) -> Option<OurSign> {
     unsafe { LoadIconWithScaleDown(Some(instance()), OUR_SIGN, size, size) }
         .ok()
         .map(OurSign)
-}
-
-fn dropped(files: HDROP) -> Vec<PathBuf> {
-    use std::os::windows::ffi::OsStringExt;
-    let mut all = Vec::new();
-    // SAFETY: the handle came with the message, and it is given back here
-    unsafe {
-        for at in 0..DragQueryFileW(files, u32::MAX, None) {
-            let mut letters = vec![0; DragQueryFileW(files, at, None) as usize + 1];
-            let count = DragQueryFileW(files, at, Some(&mut letters)) as usize;
-            all.push(
-                std::ffi::OsString::from_wide(letters.get(..count).unwrap_or_default()).into(),
-            );
-        }
-        DragFinish(files);
-    }
-    all
 }

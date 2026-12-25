@@ -1,5 +1,6 @@
 //! What several tests need on a real Windows.
 
+use std::ffi::c_void;
 use std::fs;
 use std::io::{BufRead, BufReader, Write, stderr};
 use std::iter::successors;
@@ -10,7 +11,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, WPARAM};
+use windows::Win32::UI::Shell::DROPFILES;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::files::resolved;
@@ -104,6 +106,31 @@ fn words_of(window: HWND) -> String {
     // SAFETY: Windows writes at most as many letters as there is room for
     let count = unsafe { InternalGetWindowText(window, &mut letters) };
     String::from_utf16_lossy(letters.get(..count.max(0) as usize).unwrap_or_default())
+}
+
+// The crate has it in a part that we do not use for anything else
+windows::core::link!("kernel32.dll" "system" fn GlobalAlloc(how: u32, bytes: usize) -> *mut c_void);
+
+/// What Windows sends with `WM_DROPFILES` when somebody drops these files on a window.
+pub fn dropping(files: &[&str]) -> WPARAM {
+    let head = DROPFILES {
+        pFiles: size_of::<DROPFILES>() as u32, // the names begin behind it
+        fWide: true.into(),
+        ..Default::default()
+    };
+    let names = files.iter().flat_map(|file| file.encode_utf16().chain([0]));
+    let names: Vec<u16> = names.chain([0]).collect();
+    // SAFETY: the memory is as long as what is written into it. From then on it belongs to whoever gets the message
+    unsafe {
+        let memory = GlobalAlloc(0, size_of::<DROPFILES>() + size_of_val(names.as_slice()));
+        assert!(!memory.is_null());
+        memory.cast::<DROPFILES>().write(head);
+        let place = memory.byte_add(size_of::<DROPFILES>());
+        place
+            .cast::<u16>()
+            .copy_from_nonoverlapping(names.as_ptr(), names.len());
+        WPARAM(memory as usize)
+    }
 }
 
 /// It ends at the latest when it is dropped.

@@ -3,12 +3,14 @@
 use std::cell::OnceCell;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::path::PathBuf;
 use std::rc::Weak;
 
 use nomangle_flow::samples;
 
 use super::*;
-use crate::testing::Screen;
+use crate::kit::win32::outer_style_of;
+use crate::testing::{Screen, dropping};
 
 type Step = Box<dyn Fn(&Plain)>;
 
@@ -23,6 +25,7 @@ struct Seen {
 struct Story {
     end: Result<()>,
     said: Vec<Event>,
+    dropped: Vec<PathBuf>,
     seen: Vec<Seen>,
 }
 
@@ -32,13 +35,15 @@ fn plays(steps: Vec<Step>) -> Story {
     let _screen = Screen::mine(60);
     let itself: Rc<OnceCell<Weak<Plain>>> = Rc::default();
     let said: Rc<RefCell<Vec<Event>>> = Rc::default();
+    let files: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
     let seen: Rc<RefCell<Vec<Seen>>> = Rc::default();
     let fallen: Rc<RefCell<Option<_>>> = Rc::default();
     let steps = RefCell::new(VecDeque::from(steps));
     let (known, hears, sees) = (itself.clone(), said.clone(), seen.clone());
-    let falls = fallen.clone();
+    let (falls, takes) = (fallen.clone(), files.clone());
     let out = move |news| match news {
         Said::Event(event) => hears.borrow_mut().push(event),
+        Said::Dropped(files) => takes.borrow_mut().extend(files),
         Said::Called => {
             let plain = known.get().and_then(Weak::upgrade);
             let Some(plain) = plain.filter(|plain| plain.is_ready()) else {
@@ -58,7 +63,7 @@ fn plays(steps: Vec<Step>) -> Story {
             }
             plain.close();
         }
-        _ => {}
+        Said::Summoned => {}
     };
     let plain = Plain::new(Lang::En, out);
     itself.set(Rc::downgrade(&plain)).unwrap();
@@ -69,6 +74,7 @@ fn plays(steps: Vec<Step>) -> Story {
     Story {
         end,
         said: said.take(),
+        dropped: files.take(),
         seen: seen.take(),
     }
 }
@@ -179,6 +185,20 @@ fn a_tick_of_the_person_leaves_the_box_as_it_is() {
         };
         assert_eq!(at_the_tick.since, at_the_press.since);
     }
+}
+
+#[test]
+fn files_can_be_dropped_on_the_box() {
+    let files = [r"C:\one.csv", r"C:\two.csv"];
+    let story = plays(vec![
+        shows(&sample("first")),
+        Box::new(move |plain| {
+            assert_ne!(outer_style_of(plain.handle()) & WS_EX_ACCEPTFILES.0, 0);
+            send(plain.handle(), WM_DROPFILES, dropping(&files).0, 0);
+        }),
+    ]);
+    story.end.unwrap();
+    assert_eq!(story.dropped, files.map(PathBuf::from));
 }
 
 /// Else the program would open one box after the other, without an end.

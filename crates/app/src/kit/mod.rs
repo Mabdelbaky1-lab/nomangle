@@ -18,6 +18,8 @@ mod controls;
 #[cfg(windows)]
 pub mod draw;
 #[cfg(windows)]
+mod drop;
+#[cfg(windows)]
 mod excerpt;
 #[cfg(windows)]
 pub mod face;

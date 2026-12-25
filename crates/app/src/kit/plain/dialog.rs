@@ -12,12 +12,14 @@ use nomangle_flow::texts::Words;
 use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Controls::*;
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HRESULT, HSTRING, PCWSTR, Result};
 
 use super::sheet::{Does, Push, Sheet};
 use crate::kit::appear::{self, Before};
 use crate::kit::draw::{as_a_sentence, ask_for_digits};
+use crate::kit::drop::{accept_files, dropped};
 use crate::kit::face::{Face, Said};
 use crate::kit::speech;
 use crate::kit::win32::{OUR_SIGN, instance, send};
@@ -158,13 +160,23 @@ impl Plain {
     }
 
     fn stands_there(&self, handle: HWND) {
-        self.handle.set(handle);
+        if self.handle.replace(handle) != handle {
+            self.takes_files(handle);
+        }
         if let Some(next) = self.next.take() {
             self.shown.replace(Some(next));
         }
         self.asked_at.set(None);
         self.shown_at.set(Instant::now());
         self.greys_out();
+    }
+
+    /// The first page says that a file can be dropped on this window, and a box of Windows does not tell that by itself.
+    fn takes_files(&self, handle: HWND) {
+        accept_files(handle);
+        let itself = self as *const Plain as usize;
+        // SAFETY: the function lives as long as the program, and the box is gone before `run` returns
+        let _ = unsafe { SetWindowSubclass(handle, Some(on_message), 1, itself) };
     }
 
     fn closes_the_box(&self) {
@@ -437,6 +449,24 @@ extern "system" fn on_notice(
         true => S_OK,
         false => S_FALSE,
     }
+}
+
+extern "system" fn on_message(
+    handle: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _: usize,
+    plain: usize,
+) -> LRESULT {
+    if message == WM_DROPFILES {
+        // SAFETY: as above, the address that `takes_files` has given
+        let plain = unsafe { &*(plain as *const Plain) };
+        (plain.out)(Said::Dropped(dropped(wparam)));
+        return LRESULT(0);
+    }
+    // SAFETY: goes on with the message as it came
+    unsafe { DefSubclassProc(handle, message, wparam, lparam) }
 }
 
 /// One sentence, and a button of Windows. For what has no page, and for the mistake that nobody expects.
