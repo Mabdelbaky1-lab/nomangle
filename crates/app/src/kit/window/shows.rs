@@ -54,6 +54,7 @@ impl Window {
             self.redraw();
         }
         self.focus_the_right_control(is_new_page);
+        self.marks_the_main_button();
         if self.is_visible() && (is_new_page || old.said() != page.said()) {
             speech::say(self.handle, self.headline(), &page.said());
         }
@@ -114,7 +115,6 @@ impl Window {
             let known = self.controls.take();
             let new = controls::exchange(&around, known, wanted)?;
             self.controls.replace(new);
-            self.is_default_button(page.main.unwrap_or(0));
             self.stand_as_large_as(&layout);
             Ok(Draw::Everything)
         })
@@ -137,11 +137,6 @@ impl Window {
             list.takes_its_room();
         }
         self.is_changing.set(before);
-    }
-
-    /// Enter presses this one, wherever the keyboard is.
-    fn is_default_button(&self, number: u16) {
-        send(self.handle, DM_SETDEFID, number.into(), 0);
     }
 
     /// Puts every control in its place, in the order in which they are read.
@@ -195,17 +190,24 @@ impl Window {
         if is_there && !is_new_page {
             return; // the person is in the middle of something
         }
-        let Some(first) = self.first_control() else {
-            return;
-        };
-        if in_front {
-            controls::focus(self.handle, first);
-        } else {
-            self.next_focus.set(Some(first));
+        match in_front {
+            true => self.focus_the_first_control(),
+            false => self.waits_for_the_keyboard.set(true),
         }
     }
 
-    /// The list, else what Enter takes, else the first one that takes the keyboard.
+    /// A page with nothing but links leaves the keyboard to the window. The frame around a link would only say "press here", and Tab goes to the first one.
+    pub(super) fn focus_the_first_control(&self) {
+        match self.first_control() {
+            Some(first) => controls::focus(self.handle, first),
+            None => {
+                // SAFETY: a window of ours
+                let _ = unsafe { SetFocus(Some(self.handle)) };
+            }
+        }
+    }
+
+    /// The list, else what Enter takes, else the first one that waits for a key.
     pub(super) fn first_control(&self) -> Option<HWND> {
         let page = self.page();
         let controls = self.controls.borrow();
@@ -218,8 +220,29 @@ impl Window {
         find(&|control| control.wanted.part == Part::List)
             .or_else(|| find(&|control| page.main.is_some_and(|main| control.is(main))))
             .or_else(|| {
-                find(&|control| !matches!(control.wanted.kind, Kind::Label | Kind::Excerpt))
+                let waits = |kind| !matches!(kind, Kind::Label | Kind::Excerpt | Kind::Link);
+                find(&|control| waits(control.wanted.kind))
             })
+    }
+
+    /// Enter presses the main button wherever the keyboard is, and the person sees which one that is. Windows gives this look away and takes it back while the
+    /// keyboard goes its way, so this comes last. Another button that has the keyboard keeps the look: there Enter presses that one.
+    fn marks_the_main_button(&self) {
+        let main = self.page().main.unwrap_or(0);
+        if send(self.handle, DM_GETDEFID, 0, 0) as u16 != main {
+            send(self.handle, DM_SETDEFID, main.into(), 0);
+        }
+        // SAFETY: asks for a handle
+        let focus = unsafe { GetFocus() };
+        let controls = self.controls.borrow();
+        let buttons = || controls.iter().filter(|control| control.is_a_button());
+        let is_on_a_button = buttons().any(|button| button.handle == focus);
+        for button in buttons() {
+            button.is_default(match is_on_a_button {
+                true => button.handle == focus,
+                false => button.is(main),
+            });
+        }
     }
 
     fn headline(&self) -> HWND {
@@ -247,6 +270,7 @@ impl Window {
         if self.exchange(Because::OfTheLook, false).is_err() {
             return;
         }
+        self.marks_the_main_button();
         self.redraw();
         drop(old); // only now has every control let go of its fonts
     }

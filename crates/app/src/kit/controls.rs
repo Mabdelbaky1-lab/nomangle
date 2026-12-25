@@ -144,9 +144,9 @@ fn change(around: &Around, mut known: Control, new: Wanted) -> Control {
     }
     let is_new_text = old.text != known.wanted.text || around.is_new_look; // digits belong to the look
     if is_new_text {
+        let text = draw::with_our_digits(&known.wanted.text);
         // SAFETY: the text lives as long as the call
         let _ = unsafe { SetWindowTextW(known.handle, &HSTRING::from(&*text)) };
-        let text = draw::with_our_digits(&known.wanted.text);
     }
     if around.is_new_look || old.font != known.wanted.font {
         known.dress(around.look);
@@ -190,13 +190,10 @@ impl Control {
     /// What stands in the control besides its text. What is right already is not drawn again.
     pub fn fill(&self, around: &Around, is_new_text: bool) {
         let page = around.page;
-        let is_main = page.main == Some(self.wanted.number);
         // SAFETY: changes a window of ours
         let _ = unsafe { EnableWindow(self.handle, self.wanted.enabled) };
         match (self.wanted.kind, self.wanted.part) {
-            (Kind::Button, _) => self.is_default(is_main, BS_PUSHBUTTON, BS_DEFPUSHBUTTON),
             (Kind::Answer, Part::Answer(at)) => {
-                self.is_default(is_main, BS_COMMANDLINK, BS_DEFCOMMANDLINK);
                 let note = page.answers.get(at).map_or("", |answer| &answer.note);
                 send_text(self.handle, BCM_SETNOTE, 0, note);
             }
@@ -229,8 +226,14 @@ impl Control {
         matches!(self.wanted.kind, Kind::Button | Kind::Answer)
     }
 
-    fn is_default(&self, is_main: bool, usual: i32, default: i32) {
-        let style = if is_main { default } else { usual };
+    /// The look of the button that Enter presses.
+    pub fn is_default(&self, yes: bool) {
+        let style = match (self.wanted.kind, yes) {
+            (Kind::Answer, true) => BS_DEFCOMMANDLINK,
+            (Kind::Answer, false) => BS_COMMANDLINK,
+            (_, true) => BS_DEFPUSHBUTTON,
+            (_, false) => BS_PUSHBUTTON,
+        };
         if style_of(self.handle).cast_signed() & BS_TYPEMASK != style {
             send(self.handle, BM_SETSTYLE, style as usize, 1);
         }

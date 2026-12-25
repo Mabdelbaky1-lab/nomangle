@@ -6,6 +6,7 @@ use nomangle_flow::page::{NAMES, id};
 use nomangle_flow::samples;
 
 use super::*;
+use crate::kit::controls;
 use crate::kit::list;
 use crate::kit::parts::{Kind, wanted};
 use crate::kit::win32::{outer_style_of, send_text, send_to, style_of, text_of, window_area};
@@ -366,6 +367,75 @@ fn enter_opens_a_line_that_waits_for_an_answer_and_else_presses_the_main_button(
             Some(&Event::Press(page.turn, pressed)),
             "{said:?}"
         );
+    }
+}
+
+/// Which buttons have the look of the one that Enter presses.
+fn default_buttons(stage: &Stage, page: &Page) -> Vec<u16> {
+    let is_default = |number: &u16| {
+        let look = style_of(stage.control(*number)).cast_signed() & BS_TYPEMASK;
+        look == BS_DEFPUSHBUTTON || look == BS_DEFCOMMANDLINK
+    };
+    let buttons = wanted(page, &stage.window.layout()).into_iter();
+    let buttons = buttons.filter(|one| matches!(one.kind, Kind::Button | Kind::Answer));
+    buttons.map(|one| one.number).filter(is_default).collect()
+}
+
+#[test]
+fn the_main_button_looks_like_it_and_no_other_one_does() {
+    let stage = Stage::new(Lang::En);
+    for name in NAMES {
+        let page = stage.shows(name);
+        let main: Vec<u16> = page.main.into_iter().collect();
+        assert_eq!(default_buttons(&stage, &page), main, "{name}");
+        stage.window.takes_look(|| Theme::Light, Scale(96));
+        assert_eq!(
+            default_buttons(&stage, &page),
+            main,
+            "{name}, other colours"
+        );
+    }
+    let page = stage.shows("changed-3");
+    controls::focus(stage.window.handle, stage.control(id::HARMLESS));
+    assert_eq!(default_buttons(&stage, &page), [id::HARMLESS]);
+    let mut ticked = Page::clone(&page);
+    ticked.tick.as_mut().unwrap().on = true;
+    let page = stage.shows_page(ticked);
+    assert_eq!(default_buttons(&stage, &page), [id::HARMLESS]);
+}
+
+#[test]
+fn a_page_with_nothing_but_links_waits_for_tab() {
+    let stage = Stage::new(Lang::En);
+    // SAFETY: asks for a handle
+    let focus = || unsafe { GetFocus() };
+    for before in ["first", "changed-300"] {
+        stage.shows(before);
+        let page = stage.shows("waiting");
+        // SAFETY: a window of ours. Another program may be in front, and then Windows would do this later
+        let _ = unsafe { SetFocus(Some(stage.window.handle)) };
+        assert_eq!(focus(), stage.window.handle, "after {before}");
+        thread::sleep(HALF_A_SECOND); // else the two keys would not count in any case
+        stage.key_in(focus(), VK_RETURN, ONCE);
+        stage.key_in(focus(), VK_SPACE, ONCE);
+        assert_eq!(stage.said(), []);
+        stage.key_in(focus(), VK_TAB, ONCE);
+        assert_eq!(stage.said(), []);
+        let mut links = wanted(&page, &stage.window.layout()).into_iter();
+        let first = links.find(|one| one.kind == Kind::Link).unwrap();
+        assert_eq!(focus(), stage.control(first.number));
+    }
+}
+
+#[test]
+fn the_keyboard_goes_to_the_list_and_not_to_the_field_above_it() {
+    let stage = Stage::new(Lang::En);
+    for name in ["changed-300", "unclear", "home"] {
+        stage.shows(name);
+        // SAFETY: a window of ours
+        let _ = unsafe { SetFocus(Some(stage.window.handle)) };
+        // SAFETY: asks for a handle
+        assert_eq!(unsafe { GetFocus() }, stage.control(id::LIST), "{name}");
     }
 }
 

@@ -221,12 +221,19 @@ impl Window {
         true
     }
 
+    /// No control has it. Windows would give it to the first link in a sentence, or to the field to search in.
+    pub(super) fn has_the_keyboard(&self) {
+        if let Some(first) = self.first_control() {
+            controls::focus(self.handle, first);
+        }
+    }
+
     pub(super) fn on_activate(&self, wparam: WPARAM, lparam: LPARAM) -> isize {
         // SAFETY: hands the message on as it came: Windows gives the keyboard back to the control that had it
         let answer = unsafe { DefDlgProcW(self.handle, WM_ACTIVATE, wparam, lparam) };
         if wparam.0 as u32 & 0xffff != WA_INACTIVE {
-            if let Some(first) = self.next_focus.take() {
-                controls::focus(self.handle, first);
+            if self.waits_for_the_keyboard.take() {
+                self.focus_the_first_control();
             }
             self.say(Event::Look); // while the person was away, another program may have changed the file
         }

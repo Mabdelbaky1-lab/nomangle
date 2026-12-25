@@ -76,8 +76,8 @@ pub struct Window {
     /// Where the window stood when the person took hold of it.
     held: Cell<Area>,
     before: Before,
-    /// Gets the keyboard as soon as the window has it.
-    next_focus: Cell<Option<HWND>>,
+    /// The first control of the page gets the keyboard as soon as the window has it.
+    waits_for_the_keyboard: Cell<bool>,
 }
 
 thread_local! {
@@ -125,7 +125,7 @@ impl Window {
             kept: Cell::new(None),
             held: Cell::new(Area::default()),
             before: Before::default(),
-            next_focus: Cell::new(None),
+            waits_for_the_keyboard: Cell::new(false),
         });
         WINDOW.with(|slot| slot.replace(Some(window.clone())));
         // As a dialog of Windows: the marks of the keyboard are hidden from people who have started the program with the mouse
@@ -197,6 +197,7 @@ impl Window {
             WM_CLOSE => self.on_close(),
             WM_QUERYENDSESSION => return Some(1), // everything that is needed to go on lies in the folder already
             WM_ACTIVATE => return Some(self.on_activate(wparam, lparam)),
+            WM_SETFOCUS => self.has_the_keyboard(),
             WM_MOUSEACTIVATE => {
                 self.before.remember(self.handle);
                 return None;
