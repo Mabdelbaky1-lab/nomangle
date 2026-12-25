@@ -120,7 +120,7 @@ def way(exe, csv, folder, language, pictures, running):
     assert file.read_bytes() == before, 'the CSV changed without a change'
 
     steps = office(['open', csv.stem], ['type', 'G2', '14'], ['type', 'C3', 'Example Shop LLC'], ['type', 'E4', '1-3'],
-                   ['type', 'A16', '900001'], ['type', 'D16', '0501234567'])
+                   ['type', 'A16', '900001'], ['type', 'C16', 'Example Shop New'], ['type', 'D16', '0501234567'])
     print('typed:', steps)
     front = win.user.GetForegroundWindow()
     office(['open', csv.stem], ['save'])
@@ -135,7 +135,7 @@ def way(exe, csv, folder, language, pictures, running):
     nm.next('written', 0)
     see('written')
     wanted = before.replace(b',13.50,910', b',14.00,910').replace(b',Example Shop Ltd,', b',Example Shop LLC,').replace(b',MARCH1,', b',1-3,') \
-        + b'900001,,,"0501234567",,,,,,,,\r\n'
+        + b'900001,,Example Shop New,"0501234567",,,,,,,,\r\n'
     assert file.read_bytes() == wanted, 'the CSV is not what it must be:\n%s' % file.read_text('utf-8-sig')
 
     office(['open', csv.stem], ['type', 'G3', '2026-12-24'], ['save'])              # a date in a column of prices

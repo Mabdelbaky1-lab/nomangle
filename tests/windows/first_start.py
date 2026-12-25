@@ -8,6 +8,7 @@ files belong to another program here, as on a PC with Excel, so a real double cl
 """
 import argparse
 import contextlib
+import json
 import pathlib
 import subprocess
 import sys
@@ -57,6 +58,32 @@ def double_click(file):
     assert new.pop().read_text('utf-8') == str(file)
 
 
+def is_shown(folder, wanted):
+    """Waits until Windows shows our program under "Open with" for a .csv file, or no program of ours any more. wanted: its path, or None. A new
+    program with normal rights asks each time, as the Explorer is one: who has asked before gets his old answer again"""
+    ask = 'import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import win; pathlib.Path(sys.argv[2]).write_text(json.dumps(win.handlers(".csv")))'
+    answer, python, told = folder / 'open with.json', pathlib.Path(sys.executable).with_name('pythonw.exe'), {}
+
+    def is_so():
+        told.clear()
+        assert win.start([python, '-c', ask, pathlib.Path(__file__).resolve().parent, answer]).end(30) == 0, 'Windows gives no list'
+        told.update(json.loads(answer.read_text()))
+        answer.unlink()
+        ours = [path.lower() for name, path in told.items() if name == 'NoMangle']
+        return ours == ([str(wanted).lower()] if wanted else [])
+
+    try:
+        win.wait('"Open with" shows %s' % (wanted or 'nothing of ours'), 20, is_so, 1)
+    except AssertionError as reason:
+        raise AssertionError('%s. It shows: %s' % (reason, told)) from None
+
+
+def clean():
+    """after a mistake in the middle: the next script must not find what this one has left behind"""
+    for words in [[key] for key in KEYS] + [[key, '/v', value] for key, value in VALUES]:
+        subprocess.run(['reg', 'delete', 'HKCU\\' + words[0], *words[1:], '/f'], capture_output=True)
+
+
 def no_excel(exe, csv, folder, running):
     file, before = folder / csv.name, csv.read_bytes()
     file.write_bytes(before)
@@ -75,7 +102,9 @@ def no_excel(exe, csv, folder, running):
 def first_start(exe, home, wants_entry, running):
     """Somebody starts the program for the first time and takes the sample. Without the entry he only looks at it, else he changes a price and writes
     it. -> the sample, and what must stand in it now"""
-    assert not entries() and 'NoMangle' not in win.handlers('.csv'), 'not a clean PC: %s' % entries()
+    assert not entries(), 'not a clean PC: %s' % entries()
+    is_shown(home.parent, None)
+    running.append(clean)
     nm = NoMangle(exe, None, home)
     running.append(nm.program.stop)
     window = nm.window()
@@ -90,8 +119,7 @@ def first_start(exe, home, wants_entry, running):
     excel.open()
     running.append(excel.let_go)
     assert len(entries()) == (len(KEYS + VALUES) if wants_entry else 0), 'in the registry: %s' % entries()
-    shown = win.handlers('.csv').get('NoMangle')
-    assert (shown and shown.lower()) == (str(exe).lower() if wants_entry else None), '"Open with" shows %s' % shown
+    is_shown(home.parent, exe if wants_entry else None)
 
     sample, = home.glob('*.csv')
     wanted = sample.read_bytes()
@@ -115,7 +143,8 @@ def remove(exe, home):
     code, told = terminal(exe, home, 'remove', '--lang', 'en')
     print(told)
     assert code == 0, '"remove" ended with %d' % code
-    assert not entries() and 'NoMangle' not in win.handlers('.csv'), 'still there after "remove": %s' % entries()
+    assert not entries(), 'still there after "remove": %s' % entries()
+    is_shown(home.parent, None)
     return sorted(path.relative_to(home).as_posix() for path in home.rglob('*') if path.is_file())
 
 

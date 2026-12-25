@@ -2,7 +2,8 @@
 
     python tests/windows/three_people.py target/release/nomangle.exe --pictures pictures
 
-    ten prices       somebody gets a price list from a shop system and changes ten prices. The next day the old ones are wanted again
+    ten prices       somebody gets a price list from a shop system and changes ten prices. The next day the old ones are wanted again, and the
+                     program is not wanted any more
     sorting          somebody sorts the list, writes three prices, takes one of them back and writes again
     others           another program writes the CSV while somebody works on it, twice. The second time she closes everything and comes back later
 
@@ -80,7 +81,7 @@ class Person:
         """in the table, as soon as it is on the screen. A second Excel file for the same CSV has a number in its name"""
         office(['open', self.file.stem], *steps)
 
-    def sees(self, step, number=None):
+    def sees(self, step, number=None, behind_the_table=False):
         """number: something that our window has as soon as it is so far. -> what a screen reader finds in it"""
         win.wait('our window has %s' % number, 40, lambda: number is None or self.nm.shows(number))
         told, place = look(self.nm, self.picture(step)), win.wintypes.RECT()
@@ -88,6 +89,7 @@ class Person:
         win.user.GetWindowRect(self.nm.window(), ctypes.byref(place))
         print('  %-9s our window: from %d, %d to %d, %d. The keyboard belongs to "%s"' % (
             step, place.left, place.top, place.right, place.bottom, win.text(win.user.GetForegroundWindow())))
+        assert win.is_in_view(self.nm.window()) != behind_the_table, 'our window lies %s the table' % ('over' if behind_the_table else 'behind')
         return told
 
     def picture(self, step):
@@ -151,7 +153,7 @@ def ten_prices(person):
     person.presses(OPEN)
     person.chooses_the_file()
     person.works()
-    person.sees('open')
+    person.sees('open', behind_the_table=True)
     prices = {product: '%.2f' % (20 + product / 10) for product in (4, 16, 29, 41, 57, 70, 98, 119, 179, 232)}
     person.works(*[['type', 'E%d' % (product + 1), text] for product, text in prices.items()], ['save'])
     assert person.hears('changes')['changed'] == '10'
@@ -176,7 +178,18 @@ def ten_prices(person):
         win.close(person.nm.window())
         time.sleep(1)
     person.ends()
-    code, told = terminal(person.exe, person.home, 'remove', '--lang', person.language)
+
+    def removes():
+        return terminal(person.exe, person.home, 'remove', '--lang', person.language)
+
+    code, told = removes()                                                          # the new prices stand in the Excel file still
+    assert code == 2 and said('again.new', person.language) in told, '"remove" does not say how to go on: %s' % told
+    person.starts(person.file)
+    person.sees('again', ANSWER)
+    person.presses(ANSWER + 1)                                                      # "Start again from the CSV"
+    person.works(['close'])
+    person.ends()
+    code, told = removes()
     assert code == 0 and not entries(), '"remove" has left something: %s' % told
     person.must_hold(person.before)
 
