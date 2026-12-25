@@ -245,7 +245,7 @@ impl Window {
         }
     }
 
-    fn headline(&self) -> HWND {
+    pub(super) fn headline(&self) -> HWND {
         let controls = self.controls.borrow();
         let found = controls
             .iter()

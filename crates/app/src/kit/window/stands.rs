@@ -166,7 +166,7 @@ impl Window {
         let _ = appear::raise(self.handle); // when it fails the button in the taskbar still says that there is something
         appear::flash(self.handle);
         speech::sound();
-        speech::say(self.handle, self.handle, &self.page().said());
+        speech::say(self.handle, self.headline(), &self.page().said());
     }
 
     pub(super) fn back_to_the_other_program(&self) {

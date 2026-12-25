@@ -15,11 +15,20 @@ use crate::kit::win32::{outer_style_of, send_text, send_to, style_of, text_of, w
 use crate::testing::Screen;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
+mod reader;
+
 /// How Windows sends a key: pressed now, or held down since the last time.
 const ONCE: LPARAM = LPARAM(1);
 const HELD_DOWN: LPARAM = LPARAM(1 | 1 << 30);
 
 const NOTHING: [u16; 0] = [];
+
+fn page_of(name: &str, lang: Lang) -> Page {
+    match name {
+        "hard" => samples::hard(lang),
+        name => samples::page(name, lang).unwrap(),
+    }
+}
 
 /// One window, and what the person does in it.
 struct Stage {
@@ -50,8 +59,7 @@ impl Stage {
     }
 
     fn shows(&self, name: &str) -> Rc<Page> {
-        let lang = self.window.lang.get();
-        self.shows_page(samples::page(name, lang).unwrap_or_else(|| samples::hard(lang)))
+        self.shows_page(page_of(name, self.window.lang.get()))
     }
 
     fn shows_page(&self, page: Page) -> Rc<Page> {
