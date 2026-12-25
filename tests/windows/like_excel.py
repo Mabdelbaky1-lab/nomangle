@@ -318,8 +318,6 @@ def register(on):
         python = pathlib.Path(sys.executable).with_name('pythonw.exe')
         winreg.SetValue(winreg.HKEY_CURRENT_USER, keys[0], winreg.REG_SZ, 'NoMangleTest.xlsx')
         winreg.SetValue(winreg.HKEY_CURRENT_USER, keys[1], winreg.REG_SZ, '"%s" "%s" --opened "%%1"' % (python, os.path.abspath(__file__)))
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, keys[-1]) as kind:         # FTA_OpenIsSafe, as Excel has it. Without it Windows asks the person
-            winreg.SetValueEx(kind, 'EditFlags', 0, winreg.REG_DWORD, 0x10000)      # first when a workbook has the mark "from the internet"
     else:
         for key in keys:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
