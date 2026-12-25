@@ -1,0 +1,20 @@
+# Changes
+
+What people notice, version by version. The page of a release shows the text of its version, so all links here are whole addresses.
+
+## 1.0.0 (not released yet)
+
+The first version, for Windows 10 and 11. It needs Excel or LibreOffice on the PC.
+
+- **A CSV opens in Excel with every value as it is.** Zeros in front, long numbers, codes that look like dates, quotation marks, line ends and the alphabet all stay.
+- **Only your changes are written.** A list shows each one with its old and its new value, before anything goes into the file. What looks wrong stands on top.
+- **It asks when something is not clear**, for example when Excel made a date of a number. Until you answer, the file keeps its old value.
+- **Sort as you like.** The file keeps its order, or takes the new one when you want that.
+- **There is always a way back.** The file as you opened it the first time and the newest 20 versions stay on your PC.
+- **The list looks as you left it**: the width of the columns, hidden columns, the fixed first row.
+- **You see what Excel alone would have changed** in your file, also in a terminal: `nomangle check FILE.csv`.
+- **Everything in English and in Arabic**, each in its own direction.
+
+[What it never does, and what it cannot do](https://github.com/OWNER/nomangle/blob/main/README.md#what-it-never-does) · [What was tested, and on which day](https://github.com/OWNER/nomangle/blob/main/docs/TESTED.md) · [بالعربية](https://github.com/OWNER/nomangle/blob/main/README.ar.md)
+
+The file is not signed yet, so Windows may warn you at the first start. [What to do then, and how to check the download](https://github.com/OWNER/nomangle/blob/main/README.md#check-the-download)
