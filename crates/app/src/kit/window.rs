@@ -28,7 +28,7 @@ use super::look::{Look, theme_of_windows};
 use super::place::Chosen;
 use super::signs::Shape;
 use super::theme::Theme;
-use super::win32::{OUR_SIGN, client_area, instance};
+use super::win32::{OUR_SIGN, client_area, instance, send};
 use super::{draw, excerpt};
 use crate::claim::COME_TO_THE_FRONT;
 
@@ -126,6 +126,14 @@ impl Window {
             next_focus: Cell::new(None),
         });
         WINDOW.with(|slot| slot.replace(Some(window.clone())));
+        // As a dialog of Windows: the marks of the keyboard are hidden from people who have started the program with the mouse
+        let marks = UISF_HIDEFOCUS | UISF_HIDEACCEL;
+        send(
+            handle,
+            WM_CHANGEUISTATE,
+            (UIS_INITIALIZE | marks << 16) as usize,
+            0,
+        );
         window.wears_our_sign();
         window.title_bar_in_our_colours();
         Ok(window)
@@ -337,7 +345,7 @@ impl Window {
             // SAFETY: asks for a number
             let size = unsafe { GetSystemMetricsForDpi(size, GetDpiForWindow(self.handle)) };
             if let Some(sign) = our_sign(size) {
-                super::win32::send(self.handle, WM_SETICON, which as usize, sign.0.0 as isize);
+                send(self.handle, WM_SETICON, which as usize, sign.0.0 as isize);
                 std::mem::forget(sign); // the window needs it until its end, and that is the end of the program
             }
         }
