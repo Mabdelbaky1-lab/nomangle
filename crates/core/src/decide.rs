@@ -1,10 +1,13 @@
 //! `CORE.md`, chapter 9. What a changed cell becomes
 
+use serde::{Deserialize, Serialize};
+
 use crate::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+/// What is not clear about a cell, a row or a column. In the order in which the window shows them.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Kind {
-    // in the order in which the window shows them
     Head,
     Alone,
     Column,
@@ -38,15 +41,77 @@ pub enum Kind {
     TotalRow,
     LooseRow,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// The answers that a question can offer.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Choice {
+    /// The old text.
     Keep,
+    /// The value of the workbook, plainly written.
     New,
+    /// The same value in the form of its column.
     Form,
     Empty,
+    /// This row or column does not go into the CSV.
     Out,
     In,
+    /// The titles go back to the top.
     Top,
+}
+
+impl Kind {
+    /// Its name in `texts.csv` (behind `q.`) and in `vectors/`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Kind::Head => "head",
+            Kind::Alone => "alone",
+            Kind::Column => "column",
+            Kind::Error => "error",
+            Kind::NoResult => "no-result",
+            Kind::Stale => "stale",
+            Kind::Long => "long",
+            Kind::Twin => "twin",
+            Kind::Zeros => "zeros",
+            Kind::Plus => "plus",
+            Kind::Apostrophe => "apostrophe",
+            Kind::Date => "date",
+            Kind::MaybeDate => "maybe-date",
+            Kind::Percent => "percent",
+            Kind::Truth => "truth",
+            Kind::Form => "form",
+            Kind::Decimals => "decimals",
+            Kind::Comma => "comma",
+            Kind::Spelling => "spelling",
+            Kind::Digits => "digits",
+            Kind::Far => "far",
+            Kind::Word => "word",
+            Kind::Hidden => "hidden",
+            Kind::Equals => "equals",
+            Kind::Letters => "letters",
+            Kind::Merged => "merged",
+            Kind::Titles => "titles",
+            Kind::ShiftedRow => "shifted-row",
+            Kind::EmptiedRow => "emptied-row",
+            Kind::BlankRow => "blank-row",
+            Kind::TotalRow => "total-row",
+            Kind::LooseRow => "loose-row",
+        }
+    }
+}
+
+impl Choice {
+    /// Its name in `texts.csv` (behind the kind of the question) and in `vectors/`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Choice::Keep => "keep",
+            Choice::New => "new",
+            Choice::Form => "form",
+            Choice::Empty => "empty",
+            Choice::Out => "out",
+            Choice::In => "in",
+            Choice::Top => "top",
+        }
+    }
 }
 #[derive(Clone, PartialEq, Debug)]
 pub enum Decision {
