@@ -2,10 +2,16 @@
 #![forbid(unsafe_code)]
 #![allow(unused)] // START: goes away with the last todo!()
 
+pub mod excerpt;
 pub mod folder;
+pub mod harm;
+pub mod numbers;
 pub mod page;
+pub mod pages;
+pub mod reasons;
 pub mod samples;
 pub mod session;
+pub mod shape;
 pub mod terminal;
 pub mod texts;
 pub mod world;

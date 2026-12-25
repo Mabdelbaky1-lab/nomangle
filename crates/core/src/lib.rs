@@ -5,6 +5,7 @@
 #![allow(unused)] // START: goes away with the last todo!()
 
 pub mod again;
+mod amounts;
 pub mod answers;
 pub mod changes;
 pub mod columns;
@@ -12,13 +13,16 @@ pub mod damage;
 pub mod days;
 pub mod decide;
 pub mod desk;
+pub mod facts;
 pub mod fields;
+pub mod forms;
 pub mod layout;
 pub mod letters;
 pub mod number;
 pub mod refused;
 pub mod review;
 pub mod rows;
+mod signs;
 pub mod table;
 pub mod xlsx;
 
@@ -30,7 +34,9 @@ pub use damage::*;
 pub use days::*;
 pub use decide::*;
 pub use desk::*;
+pub use facts::*;
 pub use fields::*;
+pub use forms::*;
 pub use layout::*;
 pub use letters::*;
 pub use number::*;

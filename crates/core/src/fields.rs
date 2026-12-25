@@ -1,9 +1,10 @@
-//! `CORE.md`, chapter 3. Rows and fields
+//! Rows and fields. Chapter 3 of `docs/core.md`.
 
 use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
+use crate::letters::line_ends;
 use crate::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -19,7 +20,7 @@ pub struct RawRow {
     pub end: LineEnd,
 } // places in the text: no copies
 
-const SEPARATORS: [char; 4] = ['\t', ';', ',', '|']; // in this order when everything else is equal
+pub(crate) const SEPARATORS: [char; 4] = ['\t', ';', ',', '|']; // in this order when everything else is equal
 const MOST_ROWS: usize = 1_048_576;
 const MOST_CELLS: usize = 30_000_000;
 
@@ -189,13 +190,6 @@ fn behind_quotes(bytes: &[u8], mut at: usize) -> Option<usize> {
             return Some(at);
         }
     }
-}
-
-fn line_ends(bytes: &[u8]) -> usize {
-    let ends = |(at, sign): (usize, &u8)| {
-        *sign == b'\n' || *sign == b'\r' && bytes.get(at + 1) != Some(&b'\n')
-    };
-    bytes.iter().enumerate().filter(|one| ends(*one)).count()
 }
 
 /// What a field says. Something behind the closing quote is no legal CSV: such a field says what stands there.

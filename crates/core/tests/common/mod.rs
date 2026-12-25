@@ -4,7 +4,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
-use nomangle_core::{Look, OtherFile, Refused};
+use nomangle_core::{Value as CellValue, *};
 use serde_json::{Value, json};
 
 pub fn place(name: &str) -> PathBuf {
@@ -139,5 +139,92 @@ pub fn look_name(look: Look) -> &'static str {
         Look::Pad => "pad",
         Look::Other => "other",
         Look::Mark => "mark",
+    }
+}
+
+/// A CSV that is opened for the first time, on a Windows that says nothing.
+pub fn table(data: &[u8]) -> Result<Table, Refused> {
+    let how = Open::First {
+        system: None,
+        letters: None,
+        separator: None,
+    };
+    Table::open(data.to_vec(), how, &Limits::default())
+}
+
+pub fn line_end(end: LineEnd) -> &'static str {
+    match end {
+        LineEnd::None => "",
+        LineEnd::Lf => "\n",
+        LineEnd::Cr => "\r",
+        LineEnd::CrLf => "\r\n",
+    }
+}
+
+/// Every field with the sign behind it: together they are the file again.
+pub fn raw_rows(table: &Table) -> Vec<Vec<String>> {
+    let separator = table.separator.to_string();
+    let row = |(number, row): (usize, &RawRow)| {
+        let last = row.fields.len() - 1;
+        let behind = |column| {
+            if column == last {
+                line_end(row.end)
+            } else {
+                &separator
+            }
+        };
+        (0..=last)
+            .map(|column| table.raw(number, column).to_owned() + behind(column))
+            .collect()
+    };
+    table.rows.iter().enumerate().map(row).collect()
+}
+
+/// What file 2 and the first lines of file 10 say about a CSV.
+pub fn fields(table: &Table) -> Value {
+    let rows = 0..table.rows.len();
+    let raw: Vec<Vec<&str>> = rows
+        .clone()
+        .map(|row| {
+            (0..table.rows[row].fields.len())
+                .map(|column| table.raw(row, column))
+                .collect()
+        })
+        .collect();
+    let texts: Vec<Vec<_>> = rows.map(|row| table.texts(row).collect()).collect();
+    let mut fields = json!({
+        "separator": table.separator,
+        "prefix": table.prefix,
+        "head": table.head.map_or(-1, |head| head as i64),
+        "raw": raw,
+        "ends": table.rows.iter().map(|row| line_end(row.end)).collect::<Vec<_>>(),
+    });
+    if json!(texts) != json!(raw) {
+        fields["texts"] = json!(texts);
+    }
+    fields
+}
+
+/// `[kind, value, look, places, formula]`, and what is empty at the end is left out.
+pub fn cell(short: &Value) -> Cell {
+    let text = |at: usize| short[at].as_str();
+    Cell {
+        value: match text(0).unwrap() {
+            "n" => CellValue::Number(text(1).unwrap().parse().unwrap()),
+            "s" => CellValue::Text(text(1).unwrap().into()),
+            "b" => CellValue::Bool(short[1].as_bool().unwrap()),
+            "e" => CellValue::Error(text(1).map(Into::into)),
+            _ => CellValue::Date(text(1).unwrap().into()),
+        },
+        look: match text(2).unwrap_or_default() {
+            "" => Look::Plain,
+            "date" => Look::Date,
+            "percent" => Look::Percent,
+            "pad" => Look::Pad,
+            "mark" => Look::Mark,
+            _ => Look::Other,
+        },
+        places: short[3].as_u64().map(|places| places as u8),
+        formula: text(4).map(Into::into),
     }
 }

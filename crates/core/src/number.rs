@@ -1,7 +1,7 @@
 //! The 15 digits that Excel keeps of a number, and what it shows of them. Chapter 4 of `docs/core.md`.
 
 /// The value is `digits` with the point `decimals` places from the right: 13.5 is 135 and 1. No zeros at the end.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Fifteen {
     minus: bool,
     digits: u64,

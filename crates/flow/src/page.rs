@@ -33,7 +33,12 @@ pub mod id {
     pub const LICENCES: u16 = 26;
     pub const FORGET: u16 = 27; // "Delete the copies of this file"
     pub const ANSWER: u16 = 30; // 30 to 39: the answers of a question, from the top
-    pub const LINK: u16 = 40; // 40 to 49: the links in the sentences, from the top
+    pub const LINK: u16 = 40; // 40 to 49: the links in the sentences. Each one means the same in every window
+    pub const DECIDE: u16 = LINK; // the first question that is still open
+    pub const ORDER: u16 = LINK + 1; // the rows in the new order, or in the old one again
+    pub const DAMAGE: u16 = LINK + 2; // what Excel alone would change
+    pub const PLAIN_LOOK: u16 = LINK + 3; // forget how the columns looked last time
+    pub const ALPHABETS: u16 = LINK + 4; // all of them, not only the likely ones
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -63,7 +68,8 @@ pub enum Tone {
     Plain,
     Quiet, // grey: nobody misses anything who does not read it
     Strong,
-    Value, // the old and the new value of a question, one directly below the other
+    Value,   // the old and the new value of a question, one directly below the other
+    Warning, // with the small warning sign in front of it
 }
 
 /// One sentence. `link`: these bytes of `text` are a link with this number.
@@ -72,6 +78,25 @@ pub struct Text {
     pub text: String,
     pub link: Option<(u16, Range<usize>)>,
     pub tone: Tone,
+}
+
+impl Text {
+    pub fn plain(text: impl Into<String>) -> Text {
+        Text {
+            text: text.into(),
+            ..Text::default()
+        }
+    }
+    /// The whole sentence is a link.
+    pub fn all_link(text: String, id: u16) -> Text {
+        Text {
+            link: Some((id, 0..text.len())),
+            ..Text::plain(text)
+        }
+    }
+    pub fn toned(self, tone: Tone) -> Text {
+        Text { tone, ..self }
+    }
 }
 
 /// A line of the person's file, exact, in letters of equal width. `mark`: these bytes are the mistake.
@@ -104,6 +129,20 @@ pub struct Button {
     pub enabled: bool,
 }
 
+impl Button {
+    pub fn new(id: u16, text: String) -> Button {
+        Button {
+            id,
+            text,
+            enabled: true,
+        }
+    }
+    /// Grey when this is not possible at the moment.
+    pub fn when(self, enabled: bool) -> Button {
+        Button { enabled, ..self }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Tick {
     pub id: u16,
@@ -126,6 +165,12 @@ pub struct Column {
     pub kind: ColumnKind,
 }
 
+impl Column {
+    pub fn new(title: String, share: u16, kind: ColumnKind) -> Column {
+        Column { title, share, kind }
+    }
+}
+
 /// A value from the file, or a word of ours in its place: "(empty)", "new row", "–". Ours are grey, so nobody takes "(empty)" for a value.
 ///
 /// The text has no signs for the direction in it, because it is searched and copied too. The window puts [`isolated`](crate::texts::isolated) around it
@@ -134,7 +179,42 @@ pub struct Column {
 pub struct Cell {
     pub text: String,
     pub ours: bool,
-    pub whole: Option<String>, // when `text` is cut: shown while the mouse rests on it, and copied
+    pub whole: Option<String>, // when `text` does not say everything: shown while the mouse rests on it, and copied in its place
+}
+
+impl Cell {
+    pub fn value(text: impl Into<String>) -> Cell {
+        Cell {
+            text: text.into(),
+            ours: false,
+            whole: None,
+        }
+    }
+    pub fn ours(text: impl Into<String>) -> Cell {
+        Cell {
+            ours: true,
+            ..Cell::value(text)
+        }
+    }
+    /// A value from the file as a list shows it: what nobody would see is visible, and a long one is cut.
+    pub fn shown(value: &str) -> Cell {
+        let whole = nomangle_core::visible(value);
+        Cell::cut(nomangle_core::short(&whole), whole)
+    }
+    /// The old and the new value, cut so that the difference between them can be seen.
+    pub fn pair(old: &str, new: &str) -> [Cell; 2] {
+        let [short_old, short_new] = nomangle_core::short_pair(old, new);
+        [
+            Cell::cut(short_old, nomangle_core::visible(old)),
+            Cell::cut(short_new, nomangle_core::visible(new)),
+        ]
+    }
+    fn cut(text: String, whole: String) -> Cell {
+        Cell {
+            whole: Some(whole).filter(|whole| *whole != text),
+            ..Cell::value(text)
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -152,6 +232,12 @@ pub struct Row {
     pub cells: Vec<Cell>, // as many as there are columns, one for a group
 }
 
+impl Row {
+    pub fn new(kind: RowKind, cells: Vec<Cell>) -> Row {
+        Row { kind, cells }
+    }
+}
+
 /// `rows` may hold 300,000 of them: the window asks only for the ones that can be seen. It shows 5 to 12 lines before it scrolls.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct List {
@@ -165,7 +251,8 @@ pub struct List {
 pub struct Page {
     /// Which page of this window it is: one more for each `Act::Show` with other contents. Events carry it back, see `Event`. In `samples` it is 0, so `tests/drawn.rs` sets it to 0 before it compares.
     pub turn: u32,
-    pub name: &'static str, // one of the names in `NAMES`: also the name of its picture
+    /// One of `NAMES` or `NOT_DRAWN`. The window keeps the scroll place while the name stays the same.
+    pub name: &'static str,
     pub form: Form,
     pub width: u16, // in points at 100 percent. The height comes from what is in it
     pub title: String,
@@ -197,6 +284,16 @@ impl Page {
         out
     }
 }
+
+/// Pages that no drawing shows. Each of them has the form of one that is drawn.
+pub const NOT_DRAWN: [&str; 6] = [
+    "opening",   // as `waiting`: a large file is read, or Excel does not answer yet
+    "comparing", // as `waiting`: Excel has saved, and there are many rows
+    "undone",    // as `written`
+    "forget",    // as `remove`
+    "removed",   // as `remove`: the last step is left
+    "stopped",   // as `cannot-rows`: a question that nobody can say yes to at the moment
+];
 
 /// The windows and their states that have a picture, in the order of the drawings (`look/01-first-en.png` …).
 pub const NAMES: [&str; 27] = [

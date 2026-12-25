@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use crate::page::Text;
-use crate::world::Lang;
+use crate::world::{Lang, Moment};
 
 static ALL: LazyLock<HashMap<String, [String; 2]>> = LazyLock::new(|| {
     let text = include_str!("../../../texts.csv").trim_start_matches('\u{feff}');
@@ -47,6 +47,12 @@ pub fn isolated(value: &str) -> String {
     format!("{open}{shown}\u{202c}")
 }
 
+/// A sentence without the signs of [`isolated`]: for a cell of a list, for what is copied, and for an English line in a terminal. In a value nothing is lost,
+/// because a sign that came with it was made visible.
+pub fn unframed(sentence: &str) -> String {
+    sentence.replace(['\u{202a}', '\u{202b}', '\u{202c}'], "")
+}
+
 /// The first letter decides. A value without any runs like a number. The letters in `<U+200F>` are ours and say nothing about the value.
 fn runs_from_the_right(shown: &str) -> bool {
     let without_ours = shown.split("<U+").enumerate().map(|(at, part)| {
@@ -73,6 +79,18 @@ pub fn number(n: usize) -> String {
         out.push(digit);
     }
     out
+}
+
+/// `412 KB`, `38 MB`, `1.2 GB`, as Explorer counts: 1 KB are 1,024 bytes, and one byte more is one KB more.
+pub fn size(bytes: u64) -> String {
+    const KB: u64 = 1 << 10;
+    const MB: u64 = 1 << 20;
+    const GB: u64 = 1 << 30;
+    match bytes {
+        0..MB => format!("{} KB", bytes.div_ceil(KB)),
+        MB..GB => format!("{} MB", bytes / MB),
+        _ => format!("{}.{} GB", bytes / GB, bytes % GB * 10 / GB),
+    }
 }
 
 /// The sentence as it stands in the file. An unknown key is a mistake in the program: a test looks for all of them.
@@ -152,6 +170,78 @@ pub fn line(key: &str, lang: Lang, values: &[(&str, &str)], link: u16) -> Text {
         text,
         link: Some((link, start..end)),
         ..Text::default()
+    }
+}
+
+/// The sentences of one language, by short names: every window needs many of them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Words(pub Lang);
+
+impl Words {
+    pub fn t(self, key: &str, values: &[(&str, &str)]) -> String {
+        text(key, self.0, values)
+    }
+    /// With a number, and nothing else in it.
+    pub fn n(self, key: &str, n: usize) -> String {
+        counted(key, n, self.0, &[])
+    }
+    /// A sentence without a link.
+    pub fn s(self, key: &str, values: &[(&str, &str)]) -> Text {
+        Text::plain(self.t(key, values))
+    }
+    /// A sentence with a link.
+    pub fn link(self, key: &str, values: &[(&str, &str)], id: u16) -> Text {
+        line(key, self.0, values, id)
+    }
+    pub fn app(self) -> String {
+        self.t("app.name", &[])
+    }
+    /// `products.csv - NoMangle`, for the title bar.
+    pub fn titled(self, file: &str) -> String {
+        format!("{} - {}", isolated(file), self.app())
+    }
+    /// `products.csv: 3 cells changed, 1 row added`
+    pub fn head(self, file: &str, parts: &[String]) -> String {
+        let parts = self.joined(parts);
+        self.t("part.head", &[("file", &isolated(file)), ("parts", &parts)])
+    }
+    /// The parts of a headline in one line.
+    pub fn joined(self, parts: &[String]) -> String {
+        parts.join(&self.t("part.join", &[]))
+    }
+    /// The time of a writing at the start of a line, or alone: `Yesterday at 16:48`, `21 Dec 2026, 09:10`.
+    pub fn time(self, at: Moment, now: Moment) -> String {
+        self.time_as(
+            at,
+            now,
+            [
+                "time.today.start",
+                "time.yesterday.start",
+                "time.date.start",
+            ],
+        )
+    }
+    /// The same inside a sentence: `yesterday at 16:48`, `on 21 Dec 2026 at 09:10`.
+    pub fn time_inside(self, at: Moment, now: Moment) -> String {
+        self.time_as(at, now, ["time.today", "time.yesterday", "time.date"])
+    }
+    fn time_as(self, at: Moment, now: Moment, [today, yesterday, date]: [&str; 3]) -> String {
+        let clock = isolated(&at.clock());
+        match now.day_number() - at.day_number() {
+            0 => self.t(today, &[("clock", &clock)]),
+            1 => self.t(yesterday, &[("clock", &clock)]),
+            _ => {
+                let month = self.t(&format!("month.{}", at.month), &[]);
+                let (day, year) = (at.day.to_string(), at.year.to_string());
+                let values = [
+                    ("day", &*day),
+                    ("month", &month),
+                    ("year", &year),
+                    ("clock", &clock),
+                ];
+                self.t(date, &values)
+            }
+        }
     }
 }
 
@@ -237,6 +327,12 @@ mod tests {
     }
 
     #[test]
+    fn a_sentence_without_frames_still_says_every_sign_of_the_value() {
+        let sentence = text("ask.old", Lang::En, &[("old", &isolated("a\u{202c}b"))]);
+        assert_eq!(unframed(&sentence), "In the file: a<U+202C>b");
+    }
+
+    #[test]
     fn a_value_that_was_made_visible_before_stays_the_same() {
         for value in [" 13.50 ", "\u{200f}قهوة", "a\u{202e}b", "\u{a0}12"] {
             let once = isolated(value);
@@ -249,6 +345,68 @@ mod tests {
         assert_eq!(
             [0, 12, 999, 1579, 1_048_576].map(number),
             ["0", "12", "999", "1,579", "1,048,576"]
+        );
+    }
+
+    #[test]
+    fn a_size_is_said_as_explorer_says_it() {
+        let sizes = [
+            0,
+            1,
+            1024,
+            1025,
+            1_048_575,
+            1_048_576,
+            40_000_000,
+            1_300_000_000,
+        ];
+        assert_eq!(
+            sizes.map(size),
+            [
+                "0 KB", "1 KB", "1 KB", "2 KB", "1024 KB", "1 MB", "38 MB", "1.2 GB"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_time_is_said_as_a_person_says_it() {
+        let at = |year, month, day, hour, minute| Moment {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second: 59,
+        };
+        let now = at(2027, 1, 1, 0, 5);
+        let plain = |text: String| unframed(&text);
+        for (then, alone, inside) in [
+            (at(2027, 1, 1, 0, 1), "Today at 00:01", "today at 00:01"),
+            // the calendar decides, not 24 hours: it was yesterday, ten minutes ago
+            (
+                at(2026, 12, 31, 23, 55),
+                "Yesterday at 23:55",
+                "yesterday at 23:55",
+            ),
+            (
+                at(2026, 12, 30, 9, 10),
+                "30 Dec 2026, 09:10",
+                "on 30 Dec 2026 at 09:10",
+            ),
+            // somebody has set the clock back since
+            (
+                at(2027, 1, 2, 9, 10),
+                "2 Jan 2027, 09:10",
+                "on 2 Jan 2027 at 09:10",
+            ),
+        ] {
+            assert_eq!(plain(Words(Lang::En).time(then, now)), alone);
+            assert_eq!(plain(Words(Lang::En).time_inside(then, now)), inside);
+        }
+        let then = at(2026, 12, 21, 9, 10);
+        assert_eq!(
+            plain(Words(Lang::Ar).time(then, now)),
+            "21 ديسمبر 2026، 09:10"
         );
     }
 
