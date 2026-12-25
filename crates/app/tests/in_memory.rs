@@ -270,6 +270,11 @@ impl Person {
             .unwrap();
     }
 
+    fn ticks_the_box(&self) {
+        let ticked = Event::Tick(self.page.turn, true);
+        self.mail.send(Mail::Event(ticked)).unwrap();
+    }
+
     /// Something happens on this PC. Afterwards it has happened.
     fn does<T: Send + 'static>(&self, deed: impl FnOnce(&Pc) -> T + Send + 'static) -> T {
         let (done, answer) = channel();
@@ -341,6 +346,29 @@ fn what_she_saves_goes_into_the_csv_and_the_program_ends_with_excel() {
         log(&pc)[1..],
         ["nothing", changes, "written", changes, "written"]
     );
+}
+
+/// She ticks "Always write this file" and presses the button before the window has answered.
+#[test]
+fn with_the_box_ticked_a_save_is_written_without_a_question() {
+    let pc = pc_with_a_shop();
+    start(&pc, |sara| {
+        sara.must_see(&["waiting"]);
+        sara.saves(&dearer());
+        sara.must_see(&["changed-3"]);
+        sara.ticks_the_box();
+        sara.presses(id::MAIN);
+        sara.must_see(&["changed-3", "written"]);
+        assert_eq!(sara.reads(CSV), dearer());
+        for rows in [dearest(), SHOP.into(), dearer()] {
+            sara.saves(&rows);
+            sara.must_see(&["written"]);
+            assert_eq!(sara.reads(CSV), rows);
+        }
+        sara.closes_excel();
+        sara.must_see(&["the end 0"]);
+    });
+    assert_eq!(pc.list(DOCUMENTS), ["products.csv"]);
 }
 
 /// The click was meant for the list that stood there. What stands in the workbook now, she has not seen.

@@ -244,6 +244,23 @@ fn what_the_person_ticks_types_and_chooses_is_said() {
     assert_eq!(stage.said(), [typed]);
 }
 
+#[test]
+fn the_button_can_be_pressed_right_after_the_box_was_ticked() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-3");
+    thread::sleep(HALF_A_SECOND);
+    stage.press(id::TICK);
+    stage.press(id::MAIN);
+    let main = Event::Press(page.turn, id::MAIN);
+    let tick = Event::Tick(page.turn, true);
+    assert_eq!(stage.said(), [tick, main.clone()]);
+    let mut ticked = Page::clone(&page);
+    ticked.tick.as_mut().unwrap().on = true;
+    stage.shows_page(ticked);
+    stage.press(id::MAIN);
+    assert_eq!(stage.said(), [main], "this page is no news");
+}
+
 fn waits_for_drawing(control: HWND) -> bool {
     // SAFETY: asks for a number
     unsafe { GetUpdateRect(control, None, false) }.as_bool()
