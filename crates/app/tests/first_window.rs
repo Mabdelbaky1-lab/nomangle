@@ -6,7 +6,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
-use nomangle_app::kit::win32::{first_window, text_of};
+use nomangle_app::kit::win32::first_window;
 use nomangle_flow::page::id;
 use nomangle_flow::samples;
 use nomangle_flow::world::Lang;
@@ -80,10 +80,20 @@ impl Drop for Program {
     }
 }
 
+/// The control itself has to say it: of another program `GetWindowText` knows only the titles.
 fn headline_of(window: HWND) -> String {
-    // SAFETY: asks for a handle
-    let label = unsafe { GetDlgItem(Some(window), id::HEADLINE.into()) };
-    label.map(text_of).unwrap_or_default()
+    let mut letters = [0u16; 500];
+    let mut count = 0;
+    let room = WPARAM(letters.len());
+    // SAFETY: Windows writes at most as many letters as there is room for
+    unsafe {
+        if let Ok(label) = GetDlgItem(Some(window), id::HEADLINE.into()) {
+            let place = LPARAM(letters.as_mut_ptr() as isize);
+            let how = SMTO_ABORTIFHUNG;
+            SendMessageTimeoutW(label, WM_GETTEXT, room, place, how, 2000, Some(&mut count));
+        }
+    }
+    String::from_utf16_lossy(letters.get(..count).unwrap_or_default())
 }
 
 fn send(window: HWND, message: u32, number: u16) {
