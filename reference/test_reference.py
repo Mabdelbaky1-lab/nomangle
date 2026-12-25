@@ -21,7 +21,9 @@ import commit  # noqa: E402
 import excel_form as xl  # noqa: E402
 import nomangle_core as core  # noqa: E402
 import odd_books  # noqa: E402
+import second_save  # noqa: E402
 import trips  # noqa: E402
+import two_doubts  # noqa: E402
 
 REAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vectors', 'real-excel')
 SAMPLES = {'1': '1-utf8-bom-comma-crlf.csv', '2': '2-utf8-all-quoted-lf.csv', '3': '3-windows1256-semicolon-crlf.csv', '4': '4-utf8-tab-lf.csv', '5': '5-utf8-20000-rows.csv.gz'}
@@ -135,6 +137,9 @@ class Reference(unittest.TestCase):
         for c in cases.CASES:
             self.assertEqual(cases.verdict(cases.run(c)[1]), c.verdict, c.name)
 
+    def test_two_things_wrong_at_once(self):
+        self.assertEqual(two_doubts.checked()[1], 0)
+
     def test_whole_files_written_by_hand(self):
         for e in cases.EXACT:
             self.assertEqual(cases.exact(e), e.new, e.name)
@@ -144,6 +149,13 @@ class Reference(unittest.TestCase):
             result = cases.saved_twice(s)[3]
             self.assertEqual(sorted({q['kind'] for q in result.questions() for i in q['items'] if i['answer'] is None}), s.asked, s.name)
             self.assertEqual(result.csv, s.new, s.name)
+
+    def test_the_save_after_a_writing(self):
+        """What is written already never goes back by itself, and the list says what is new against the file on the disk"""
+        found = second_save.play(400, 'test')
+        self.assertEqual([what for what in found if what.startswith('WRONG')], [])
+        for what in ('written', 'nothing changed', 'the clear changes are written, a question is open', 'the questions come first'):
+            self.assertGreater(found[what], 100, what)
 
     def test_remembered_answers_give_the_same_file(self):
         """Unless two new rows are equal and got different answers: then it is asked again"""

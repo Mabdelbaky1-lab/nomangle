@@ -1437,8 +1437,9 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 | `trips.py --columns 20000 7` | the same, with columns that come, go and move | 20,000 trips, 0 different |
 | `accidents.py 8000 1` | random tables, and values that move without their row or column (9.5, `shifted-row`) | see below |
 | `books.py 5000 7 books.gz` | random work and random answers in whole workbooks, for the third program (18.3). With `--damaged`: small damage inside the XML | 5,000 and 5,000: the third program says the same about each one |
-| `test_reference.py` | everything together, in a minute | 24 tests, all right |
-| `make_vectors.py` | writes the test files 0 to 16 | the same bytes each time |
+| `second_save.py 6000 1` | random days of work, each with up to five saves: does anything that is written go back by itself (10.8)? | 43,582 results, 0 wrong |
+| `test_reference.py` | everything together, in a minute | 27 tests, all right |
+| `make_vectors.py` | writes the test files 0 to 18 | the same bytes each time |
 
 `nomangle.py` does the rules from the command line: `open`, `back` and `check`. It is there for tests and makes no backup.
 

@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""second_save.py: the save after a writing. Chapter 10.8 of docs/core.md.
+
+The engine always compares the workbook with the CSV that was *opened*. Once something is written, another CSV stands on the disk.
+What the list shows, and whether anything may be written at all, is measured against that one: since() does it.
+
+    python3 second_save.py 6000 1       6,000 random days of work with the seed 1, up to five saves each. A line with WRONG means stop
+
+make_vectors.py makes file 17 with the cases of this program."""
+import collections
+import io
+import json
+import os
+import random
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import excel_form as xl  # noqa: E402
+import nomangle_core as core  # noqa: E402
+
+THINGS = ['Coffee', 'Dates', 'Honey', 'Tea', 'Soap', 'Salt', 'Mint', 'Rose water', 'Clay cup', 'Wool', 'Figs', 'Oil', 'Nuts', 'Wax']
+
+
+# ---------------------------------------------------------------- what stands in a CSV, and what is new in another one
+
+def names_of_new_columns(review):
+    """A new column is known by its title, the second one with the same title by title, U+0000 and number"""
+    seen, names = collections.Counter(), {}
+    for place in sorted(review.extra):
+        title = review.extra[place][0]
+        seen[title] += 1
+        names[-1 - place] = 'new ' + title + ('\0%d' % seen[title] if seen[title] > 1 else '')
+    return names
+
+
+def rows_of(result):
+    """-> [[old row or None, {column: text}, does it stand there as it was opened, because a question is open]] for the new CSV.
+    Rows and columns count from 1. An empty text and none are the same for a person, so empty ones are left out"""
+    review, rows = result.review, []
+    names = names_of_new_columns(review)
+    asked = {item['old row'] for q in result.questions() for item in q['items'] if item['answer'] is None and item['old row'] is not None}
+    for line, _ in result.lines:
+        fields = zip(line.origins, line.texts) if line.origins else enumerate(line.texts)
+        cells = sorted(((c, text) for c, text in fields if c is not None and text), key=lambda cell: (cell[0] < 0, abs(cell[0])))
+        old = None if line.source is None else line.source + 1
+        waits = bool(result.open) and old is not None and old <= review.old_count and (line.y is None or old in asked)
+        rows.append([old, {names[c] if c < 0 else str(c + 1): text for c, text in cells}, waits])
+    return rows
+
+
+def since(disk, new, is_open):
+    """What the new CSV would change in the one on the disk. disk, new: as rows_of() gives them. is_open: is a question open?"""
+    was, now = ({row[0]: row[1] for row in rows if row[0] is not None} for rows in (disk, new))
+    waits = {row[0] for row in new if row[2]}
+    cells = sorted([row, c, was[row].get(c, ''), now[row].get(c, '')] for row in was if row in now
+                   for c in set(was[row]) | set(now[row]) if was[row].get(c, '') != now[row].get(c, ''))
+    # a row from Excel has no number: equal contents, equal row
+    text = lambda cells: json.dumps(cells, sort_keys=True, ensure_ascii=False)
+    before, after = (collections.Counter(text(row[1]) for row in rows if row[0] is None) for rows in (disk, new))
+    came, went = (list(map(json.loads, some.elements())) for some in (after - before, before - after))
+    columns_was, columns_now = ({c for row in rows for c in row[1] if c.startswith('new ')} for rows in (disk, new))
+    takes_back = any(row in waits for row, *_ in cells) or any(row in waits for row in now if row not in was) or went or columns_was - columns_now
+    return {
+        # a column that comes or goes is one line for the person, not one for each cell
+        'changed': [cell for cell in cells if cell[1] not in columns_was ^ columns_now],
+        'added': sorted([now[row] for row in now if row not in was] + came, key=text),
+        'removed': sorted([was[row] for row in was if row not in now] + went, key=text),
+        'columns in': sorted(columns_now - columns_was),
+        'columns out': sorted(columns_was - columns_now),
+        'takes back': bool(is_open and takes_back),
+    }
+
+
+# ---------------------------------------------------------------- a day of work
+
+class Day:
+    """A person works on a list, saves and writes, again and again"""
+
+    def __init__(self, data):
+        self.table = core.Table(data)
+        self.book, self.note = xl.Book(core.workbook_bytes(self.table, 'list')), self.table.note()
+        self.disk = self.table.data
+        self.rows = [[y + 1, {str(c + 1): text for c, text in enumerate(row) if text}] for y, row in enumerate(self.table.text)]
+
+    def save(self):
+        """-> what comes out without any answer, and with every suggested one"""
+        review = core.Review(self.book.bytes(), self.table.data, self.note)
+        return review.result(None, rest='stay'), review.result('suggested')
+
+    def write(self, result):
+        self.disk, self.rows = result.csv, [row[:2] for row in rows_of(result)]
+
+
+def with_new_columns(result):
+    """As the remembered answers do it: the new columns go in, all other questions stay open. None: there is no new column"""
+    answers = [['column', q['column'], None, 'in'] for q in result.questions() if q['kind'] == 'column']
+    return result.review.result(answers, rest='stay') if answers else None
+
+
+def small_list(r):
+    return [['%04d' % (101 + i), name, '%.2f' % (r.randrange(200, 900) / 100), str(r.randrange(1, 60))]
+            for i, name in enumerate(r.sample(THINGS, r.randrange(4, 9)))]
+
+
+def type_row(book, y, texts):
+    for x, text in enumerate(texts, 1):
+        book.type(book.sheets[0], y, x, text)
+
+
+def type_below(r, book, rows, texts):
+    """A new row below the list. Not a careful person: every value may land one row too low"""
+    for x, text in enumerate(texts, 1):
+        book.type(book.sheets[0], len(rows) + 2 + r.randrange(2), x, text)
+
+
+def edit(r, book, rows):
+    """One thing that a person does. Now and then something that must be asked about"""
+    sheet, y = book.sheets[0], r.randrange(2, len(rows) + 2)
+    if r.random() < .75:
+        return edit_a_cell(r, book, rows)
+    what = r.choice(['column', 'new-date', 'gone', 'over', 'same-cell'])
+    if what == 'column' and r.random() < .5:
+        for y, text in enumerate(['colour', 'red', 'blue', 'green'], 1):
+            book.type(sheet, y, 5, text)
+    elif what == 'new-date':
+        type_below(r, book, rows, ('%04d' % r.randrange(1000, 1999), r.choice(THINGS), '5-5', '7'))
+    elif what == 'gone' and y <= len(sheet.rows):
+        book.delete_row(sheet, y)
+    elif what == 'over':                                            # another product is typed over a row
+        type_row(book, y, ('%04d' % r.randrange(1000, 1999), r.choice(THINGS) + ' new', '%.2f' % (r.randrange(200, 900) / 100), '7'))
+    elif what == 'same-cell':
+        book.type(sheet, y, 3, r.choice(['5-5', '7.77']))
+
+
+def edit_a_cell(r, book, rows):
+    sheet, y = book.sheets[0], r.randrange(2, len(rows) + 2)
+    what = r.choice(['price', 'price', 'name', 'back', 'back', 'date', 'stock', 'new', 'gone', 'sort'])
+    if what == 'price':
+        book.type(sheet, y, 3, '%.2f' % (r.randrange(200, 900) / 100))
+    elif what == 'name':
+        book.type(sheet, y, 2, '%s %d' % (r.choice(THINGS), r.randrange(9)))
+    elif what == 'back':                                            # the old value is typed again
+        c = r.randrange(1, 4)
+        book.type(sheet, y, c + 1, rows[y - 2][c])
+    elif what == 'date':
+        book.type(sheet, y, 3, r.choice(['5-5', '12-3']))
+    elif what == 'stock':
+        book.type(sheet, y, 4, str(r.randrange(100)))
+    elif what == 'new':
+        type_below(r, book, rows, ('%04d' % r.randrange(1000, 1999), r.choice(THINGS), '4.50', '7'))
+    elif what == 'gone' and r.random() < .3 and y <= len(sheet.rows):
+        book.delete_row(sheet, y)
+    elif what == 'sort' and r.random() < .3:
+        book.sort(sheet, 3)
+
+
+# ---------------------------------------------------------------- the cases of file 17
+
+PROVES = ('The save after a writing. csv: the file as it was opened. parts: the workbook after the later save. disk: the CSV that stands there now, disk rows: its rows, [old row or null, {column: text}], empty texts left out; '
+          '"new colour" is a new column with this title, the second one with the same title is "new colour", U+0000, "2". '
+          'clear: without any answer and with rest = stay; suggested: every question has its suggested answer (missing: a question has none); answered (only with new columns): these columns go in, all other questions are open. '
+          'In all three: new (the CSV), open (open questions), rows ([old row or null, cells, does it only stand there because a question is open]), and against the disk: changed [old row, column, on the disk, new], '
+          'added, removed (cells of whole rows), columns in, columns out (their cells are not in changed), takes back (true: nothing may be written before the questions are answered), nothing changed (the same bytes as on the disk).')
+
+LIST = b'code,name,price,stock\r\n0101,Dates,6.73,56\r\n0102,Nuts,8.25,25\r\n0103,Salt,2.56,51\r\n0104,Clay cup,4.31,59\r\n'
+LONG = LIST.replace(b'8.25,25\r', b'8.25,25,old note\r')            # this row has a field without a title
+
+
+def types(y, x, text):
+    return lambda book: book.type(book.sheets[0], y, x, text)
+
+
+def deletes(y):
+    return lambda book: book.delete_row(book.sheets[0], y)
+
+
+PRICE = [types(2, 3, '7.10')]
+SOAP = [types(6, 1, '0105'), types(6, 2, 'Soap'), types(6, 3, '3.00'), types(6, 4, '9')]
+NOTES = [types(1, 5, 'note'), types(2, 5, 'red'), types(1, 6, 'note'), types(2, 6, 'small')]
+BY_HAND = [                                                         # name, what is done before the first writing, what is done after it
+    ('a change that is written is taken back in Excel: it is a change of the file', PRICE, [types(2, 3, '6.73')]),
+    ('one more cell: only this one is new', PRICE, [types(3, 4, '26')]),
+    ('nothing more: the same bytes as on the disk', PRICE, []),
+    ('a date in the row that was written: the written name must not go back', [types(2, 2, 'Honey')], [types(2, 3, '5-5')]),
+    ('a date in the cell that was written', PRICE, [types(2, 3, '5-5')]),
+    ('a date in another row: the clear change may be written', PRICE, [types(3, 3, '5-5'), types(4, 4, '50')]),
+    ('a new row is written, and a date is typed into it', SOAP, [types(6, 3, '5-5')]),
+    ('a new row is written, and deleted again in Excel', SOAP, [deletes(6)]),
+    ('a row is removed and that is written, then a date in another row', [deletes(3)], [types(2, 3, '5-5')]),
+    ('a new column is written and gets one more value', [types(1, 5, 'colour'), types(2, 5, 'red'), types(3, 5, 'blue')], [types(4, 5, 'green')]),
+    ('a new column is written, and then its cells are emptied', [types(1, 5, 'colour'), types(2, 5, 'red')], [types(1, 5, ''), types(2, 5, '')]),
+    ('a new column is written and gets another title', [types(1, 5, 'colour'), types(2, 5, 'red')], [types(1, 5, 'shade')]),
+    ('two new columns with one title are written, then a value in the first one is changed', NOTES, [types(2, 5, 'green')]),
+    ('two new columns with one title are written, then a value in the second one is changed', NOTES, [types(2, 6, 'large')]),
+    ('two new columns with one title are written, then a new row with a value in both', NOTES, SOAP + [types(6, 5, 'blue'), types(6, 6, 'flat')]),
+    ('a row has a field without a title: it is changed after a writing', PRICE, [types(3, 5, 'new note')], LONG),
+    ('a field without a title is written and taken back', [types(3, 5, 'new note')], [types(3, 5, 'old note')], LONG),
+]
+
+
+def case(name, day, clear, suggested):
+    with zipfile.ZipFile(io.BytesIO(day.book.bytes())) as z:
+        parts = {part: z.read(part).decode('utf-8') for part in z.namelist()}
+    made = {'name': name, 'csv': day.table.data.decode('utf-8'), 'parts': parts, 'disk': day.disk.decode('utf-8'), 'disk rows': day.rows}
+    for title, result in (('clear', clear), ('suggested', suggested), ('answered', with_new_columns(clear))):
+        if result is not None and result.csv is not None:
+            rows = rows_of(result)
+            made[title] = dict({'new': result.csv.decode('utf-8'), 'open': result.open, 'rows': rows}, **since(day.rows, rows, result.open))
+            made[title]['nothing changed'] = result.csv == day.disk
+    return made
+
+
+def by_hand(name, first, then, data=LIST):
+    day = Day(data)
+    for work in first:
+        work(day.book)
+    clear, suggested = day.save()
+    day.write(with_new_columns(clear) or suggested)
+    for work in then:
+        work(day.book)
+    return case(name, day, *day.save())
+
+
+def random_day(seed):
+    """Every save after a writing. Four times on this day"""
+    r = random.Random(seed)
+    rows = small_list(r)
+    day = Day(''.join(','.join(row) + '\r\n' for row in [['code', 'name', 'price', 'stock']] + rows).encode())
+    for turn in range(4):
+        for _ in range(r.randrange(1, 3)):
+            edit(r, day.book, rows)
+        try:
+            clear, suggested = day.save()
+        except core.Refused:
+            return
+        if day.disk != day.table.data:
+            yield case('seed %d, save %d' % (seed, turn + 1), day, clear, suggested)
+        chosen = suggested if clear.open else clear
+        if chosen.csv is not None and r.random() < .8:
+            day.write(chosen)
+
+
+def cases():
+    return [by_hand(*work) for work in BY_HAND] + [made for seed in range(260) for made in random_day(seed)]
+
+
+# ---------------------------------------------------------------- more days, asked in another way
+
+def file_like(r, rows):
+    """The list as one of six kinds of files. -> its bytes, its line end"""
+    kind = r.randrange(6)
+    quoted, sep, end = kind in (1, 2), ';' if kind in (2, 3) else ',', '\n' if kind in (2, 3) else '\r\n'
+    lines = [sep.join('"%s"' % text if quoted else text for text in row) for row in [['code', 'name', 'price', 'stock']] + rows]
+    return (end.join(lines) + (end if kind in (0, 1, 3) else '')).encode(), end.encode()
+
+
+def went_back(opened, disk, new, sheet):
+    """Something that was written still stands in the sheet, and it would not be in the CSV any more. This looks at the sheet (all
+    questions answered) and at the opened file, and knows nothing of since()"""
+    first, was, now, there = ({row[0]: row[1] for row in rows if row[0] is not None} for rows in (opened, disk, new, sheet))
+    for row, cells in was.items():
+        for c in set(cells) | set(first[row]):
+            text = cells.get(c, '')
+            if text != first[row].get(c, '') and there.get(row, {}).get(c, '') == text != now.get(row, {}).get(c, ''):
+                return 'a cell'
+    if any(row not in was and row not in there and row in now for row in first):
+        return 'a removed row'
+    kept, stays, stands = (collections.Counter(json.dumps(row[1], sort_keys=True) for row in rows if row[0] is None) for rows in (disk, new, sheet))
+    return 'a new row' if (kept & stands) - stays else None
+
+
+def judge(day, end, opened, result, suggested):
+    """-> what is to be said about this result"""
+    rows = rows_of(result)
+    news = since(day.rows, rows, result.open)
+    is_empty = not any(value for name, value in news.items() if name != 'takes back')
+    if result.csv == day.disk:
+        return 'nothing changed' if is_empty else 'WRONG: the same bytes, and a list'
+    if is_empty:
+        same = sorted(day.disk.rstrip(end).split(end)) == sorted(result.csv.rstrip(end).split(end))
+        return 'only the order of the rows is new' if same else 'WRONG: other bytes, and an empty list'
+    if not result.open:
+        return 'written'
+    back = went_back(opened, day.rows, rows, rows_of(suggested)) if suggested.csv is not None else None
+    if news['takes back']:
+        return 'WRONG: nothing is written yet, and something goes back' if day.disk == day.table.data else 'the questions come first'
+    return 'WRONG: %s goes back' % back if back else 'the clear changes are written, a question is open'
+
+
+def play(count, seed):
+    """Random days, up to five saves each. -> Counter of what was said about their results"""
+    found = collections.Counter()
+    for n in range(count):
+        r = random.Random('%s-%d' % (seed, n))
+        rows = small_list(r)
+        data, end = file_like(r, rows)
+        day = Day(data)
+        opened = day.rows
+        for _ in range(5):
+            for _ in range(r.randrange(1, 3)):
+                edit(r, day.book, rows)
+            try:
+                clear, suggested = day.save()
+            except core.Refused:
+                break
+            words = judge(day, end, opened, clear, suggested)
+            found[words] += 1
+            if suggested.csv is not None and clear.open:
+                found[judge(day, end, opened, suggested, suggested)] += 1
+            chosen = suggested if words == 'the questions come first' or clear.open and r.random() < .5 else clear
+            if chosen.csv is not None and r.random() < .8:
+                day.write(chosen)
+    return found
+
+
+def main():
+    count, seed = int(sys.argv[1]) if sys.argv[1:] else 1000, sys.argv[2] if sys.argv[2:] else '1'
+    found = play(count, seed)
+    for what, times in found.most_common():
+        print('%7d  %s' % (times, what))
+    sys.exit(any(what.startswith('WRONG') for what in found))
+
+
+if __name__ == '__main__':
+    main()

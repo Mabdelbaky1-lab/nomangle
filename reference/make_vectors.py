@@ -24,7 +24,9 @@ import damage  # noqa: E402
 import excel_form as xl  # noqa: E402
 import nomangle_core as core  # noqa: E402
 import odd_books  # noqa: E402
+import second_save  # noqa: E402
 import trips  # noqa: E402
+import two_doubts  # noqa: E402
 
 OUT = os.environ.get('VECTORS') or os.path.join(HERE, '..', 'vectors')
 REAL = os.path.join(OUT, 'real-excel')
@@ -713,6 +715,16 @@ def whole_books():
     write_lines('16-books.jsonl.gz', [random_books.HEAD] + list(random_books.make(150, 2026)))
 
 
+def second_saves():
+    write_lines('17-second-save.jsonl.gz', [{'proves': second_save.PROVES, 'rules': core.RULES}] + second_save.cases())
+
+
+def more_attacks():
+    again, wrong = two_doubts.checked()
+    assert not wrong, 'the rules and two_doubts.py say two different things'
+    attacks(again, [], '18-two-doubts.jsonl.gz', two_doubts.PROVES)
+
+
 def texts():
     write('0-messages.json', 'Every refusal with its code and its English message. {names} are filled in.', [[k, v] for k, v in core.REFUSALS.items()], kinds=list(core.KINDS))
 
@@ -734,7 +746,7 @@ def main():
             with open(os.path.join(folder, '%03d %s.xlsx' % (n, re.sub('[^A-Za-z0-9 ,-]', '_', name)[:60])), 'wb') as f:
                 f.write(data)
         return
-    for work in (texts, letters, fields, cells, numbers, decisions, rows, books, attacks, real_excel, lists, harm, breaking, layouts, saves, whole_books):
+    for work in (texts, letters, fields, cells, numbers, decisions, rows, books, attacks, real_excel, lists, harm, breaking, layouts, saves, whole_books, second_saves, more_attacks):
         work()
     write_lines('10-generated.jsonl.gz', [HEAD] + generated(6800, 5200, 2026))
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""two_doubts.py: a second round of attacks, by somebody who did not write the rules. Two things are wrong with one value, or two accidents
-happened to one column. Writes vectors/18-two-doubts.jsonl.gz, in the form of 8-attacks.
+"""two_doubts.py: a second round of attacks. Two things are wrong with one value, two accidents happened to one column, or a barcode was
+read into the wrong cell.
 
-    python3 two_doubts.py            says what comes out for each one, and whether it is what stands here
-    python3 two_doubts.py --write    writes the file, always the same bytes"""
+    python3 two_doubts.py       says what comes out differently from what stands here
+    python3 two_doubts.py -v    says what comes out for each one
+
+make_vectors.py makes file 18 with them, in the form of file 8."""
 import os
 import sys
 
@@ -151,27 +153,30 @@ go(E, 'another barcode among barcodes', EANS, put(3, 2, '6281000012383', '@'), '
 go(E, 'a barcode among short numbers of articles', EANS.replace('62810000', ''), put(3, 2, 6281000012345), 'written (length)')
 
 
-def main():
+PROVES = ('A second round of attacks, in the form of 8-attacks. In the first three groups two things are wrong at once: an answer must never jump over the second one. '
+          'suggested in the report counts as much as the new CSV.')
+
+
+def checked(talk=False):
+    """-> the cases, each one with its verdict, and how many came out differently from what stands above"""
     wrong, again = 0, []
     for c, suggested in OUT:
         result = K.run(c)[1]
         got = K.verdict(result)
         first = next((i for q in result.questions() for i in q['items']), None) if hasattr(result, 'questions') else None
         lead = '' if first is None else first['suggested'] or '-'
-        if c.verdict is None:
-            again.append(c._replace(verdict=got))
-        else:
-            again.append(c)
-            if got != c.verdict or suggested and lead != suggested:
-                wrong += 1
-                print('%s, %s: %s, suggested %s. Expected: %s, %s' % (c.group, c.name, got, lead, c.verdict, suggested))
-        if '-v' in sys.argv:
+        again.append(c._replace(verdict=got) if c.verdict is None else c)
+        if c.verdict is not None and (got != c.verdict or suggested and lead != suggested):
+            wrong += 1
+            print('%s, %s: %s, suggested %s. Expected: %s, %s' % (c.group, c.name, got, lead, c.verdict, suggested))
+        if talk:
             print('%-32s %-60s %s [%s]' % (c.group, c.name, got, lead))
+    return again, wrong
+
+
+def main():
+    wrong = checked('-v' in sys.argv)[1]
     print('%d cases, %d came out differently' % (len(OUT), wrong))
-    if '--write' in sys.argv and not wrong:
-        import make_vectors
-        make_vectors.attacks(again, [], '18-two-doubts.jsonl.gz', 'A second round of attacks, by somebody who did not write the rules, in the form of 8-attacks. In the first three groups two things are wrong at once: '
-                             'an answer must never jump over the second one. suggested in the report counts as much as the new CSV.')
     return wrong
 
 
