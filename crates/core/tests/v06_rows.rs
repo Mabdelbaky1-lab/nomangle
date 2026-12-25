@@ -41,7 +41,7 @@ fn file_6_which_row_is_which() {
         assert_eq!(got, want, "{}", case["name"]);
     }
     println!("file 6: {} cases", cases.len());
-    assert!(cases.len() >= 435);
+    assert!(cases.len() >= 492);
 }
 
 fn table<'a>(rows: &[&[&'a str]]) -> Vec<Vec<Key<'a>>> {
@@ -53,6 +53,28 @@ fn table<'a>(rows: &[&[&'a str]]) -> Vec<Vec<Key<'a>>> {
     rows.iter()
         .map(|row| row.iter().map(cell).collect())
         .collect()
+}
+
+/// When nearly all of a very long list is gone, there are too many ways in which nothing was moved.
+/// Then the rows stay as they were found, and nobody waits.
+#[test]
+fn too_many_ways_are_not_searched() {
+    let kept: [&[&str]; 5] = [
+        &["Pen", "x", "2"],
+        &["Pen", "y", "3"],
+        &["Bag", "x", "4"],
+        &["Pen", "y", "5"],
+        &["Cup", "x", "7"],
+    ];
+    let typed_over = table(&[kept[0], kept[3], kept[2], kept[1], kept[4]]);
+    let partners = |gone: usize| -> Vec<usize> {
+        let mut old = kept.to_vec();
+        old.resize(kept.len() + gone, &["Mug", "x", "1"]);
+        let pairs = match_rows(&table(&old), &typed_over, None);
+        pairs.into_iter().flatten().map(|pair| pair.old).collect()
+    };
+    assert_eq!(partners(1934), [0, 1, 2, 3, 4]);
+    assert_eq!(partners(1935), [0, 3, 2, 1, 4]);
 }
 
 #[test]
