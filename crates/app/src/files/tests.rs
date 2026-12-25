@@ -265,6 +265,7 @@ fn in_a_network_folder_a_csv_with_the_rights_of_its_folder_is_swapped() {
     assert!(is_on_a_server(&files.csv));
     assert!(!is_on_a_server(&folder.0.join("list.csv")));
     fs::write(mark_of(&files.csv), FROM_THE_INTERNET).unwrap();
+    run("attrib", &["+h"], &files.csv);
     let first_try = replace(&files.new, &files.csv, &files.old, REPLACE_FILE_FLAGS(0));
     assert_eq!(
         number(first_try),
@@ -282,6 +283,8 @@ fn in_a_network_folder_a_csv_with_the_rights_of_its_folder_is_swapped() {
         fs::read(mark_of(&files.csv)).unwrap(),
         FROM_THE_INTERNET.as_bytes()
     );
+    let after = fs::metadata(&files.csv).unwrap();
+    assert_ne!(after.file_attributes() & FILE_ATTRIBUTE_HIDDEN.0, 0);
 }
 
 #[test]

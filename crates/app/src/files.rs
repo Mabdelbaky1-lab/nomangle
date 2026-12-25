@@ -109,8 +109,7 @@ fn may_be_replaced(csv: &Path) -> io::Result<()> {
 fn replace_with_equal_rights(new: &Path, csv: &Path, old: &Path) -> io::Result<()> {
     match (rights_of(csv), rights_of(new)) {
         (Ok(before), Ok(after)) if rights::are_the_same(&before, &after) => {
-            let how = REPLACEFILE_IGNORE_ACL_ERRORS | REPLACEFILE_IGNORE_MERGE_ERRORS;
-            replace(new, csv, old, how)
+            replace(new, csv, old, REPLACEFILE_IGNORE_ACL_ERRORS) // and any other loss is an error still
         }
         _ => Err(Loss::OwnRights.into()),
     }
@@ -318,7 +317,8 @@ pub struct Holder {
     pub name: String,
 }
 
-/// The programs on this PC that have the file open. An empty list means: nobody. A server does not tell who has a file there.
+/// The programs on this PC that have the file open. An empty list means: nobody that Windows knows of. A server does not tell who has a file there, and with
+/// a path of more than 260 letters Windows finds nobody.
 pub fn holders(file: &Path) -> io::Result<Vec<Holder>> {
     let (mut session, mut key) = (0, [0_u16; CCH_RM_SESSION_KEY as usize + 1]);
     // SAFETY: `key` is as long as Windows asks. The session is ended whatever comes in between: one person can have only 64 of them
