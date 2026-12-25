@@ -127,8 +127,13 @@ fn where_the_program_stands_decides_about_the_entry() {
     assert_eq!(window.acts, [Act::PickFile]);
     window.press(id::WHAT_CHANGES);
     assert_eq!(window.is_ticked(), None);
+    window.on(Event::Tick(window.page.turn, true)); // a click on a box that is not there any more
+    // the entry of the copy that she has unpacked stays where it is
+    pc.set(|settings| settings.open_with = true);
+    Window::start(&pc).press(id::OPEN);
     assert_eq!(entries(&pc), [""; 0]);
 
+    pc.set(|settings| settings.open_with = false);
     pc.set(|settings| settings.stands = Stands::Downloads);
     let window = Window::start(&pc);
     assert_eq!(window.is_ticked(), Some(true));
@@ -190,6 +195,26 @@ fn a_file_that_is_dropped_on_the_window_is_opened_and_changes_nothing_else() {
     }
 }
 
+/// The window can stand at a question about just this file.
+#[test]
+fn a_dropped_file_closes_the_question_and_can_be_opened() {
+    let pc = pc_with_versions();
+    let world = pc.start();
+    let mut start = Start::new(&world, EN);
+    start.on(&world, EN, &Event::Press(0, id::UNDO));
+    assert_eq!(start.page(&world, EN).name, "undo");
+    assert!(!is_free(&pc, CSV));
+    let next = start.on(&world, EN, &Event::Open(CSV.into()));
+    assert_eq!(next, Next::Open(CSV.into()));
+    assert_eq!(start.page(&world, EN).name, "home");
+    assert!(is_free(&pc, CSV));
+
+    let window = Window::start(&pc);
+    let opening = window.session.busy(&Event::Open(CSV.into())).unwrap();
+    assert_eq!(opening.name, "opening");
+    assert!(unframed(&opening.headline).contains("products.csv"));
+}
+
 // ---- later starts
 
 #[test]
@@ -204,9 +229,11 @@ fn later_the_files_stand_there_and_the_one_that_was_used_last_is_the_first() {
             ["products.csv", "Today at 09:20", "1 cell changed", "asks"],
         ]
     );
+    // meanwhile somebody has made the entry in another window
+    pc.set(|settings| settings.open_with = true);
     window.press(id::OPEN);
     assert_eq!(window.acts, [Act::PickFile]);
-    assert_eq!(entries(&pc), [""; 0], "nobody has said yes in this window");
+    assert_eq!(entries(&pc), [""; 0], "nobody is asked in this window");
     window.close();
     assert_eq!(window.end, Some(0));
 }
@@ -337,6 +364,26 @@ fn a_window_that_comes_to_the_front_shows_the_files_as_they_are_now() {
     }
     window.on(Event::Look);
     assert_eq!(window.page.name, "first");
+    assert_eq!(window.is_ticked(), Some(false), "there is no entry");
+}
+
+/// She has read why it was not possible, has closed Excel and comes back. The reason is still what this question is about.
+#[test]
+fn a_question_that_comes_to_the_front_stays_as_it_was() {
+    let pc = pc_with_two_files();
+    let mut window = Window::start(&pc);
+    window.select(line_of_products(&window));
+    window.press(id::UNDO);
+    pc.open(CSV, EXCEL, Hold::Firm);
+    window.press(id::MAIN);
+    let page = window.page.clone();
+    assert_eq!(page.lines.len(), 2);
+    pc.run(|world| {
+        let north = take(&world, NORTH).unwrap();
+        Home(&world).forget(&north).unwrap();
+    });
+    window.on(Event::Look);
+    assert_eq!(window.page, page);
 }
 
 // ---- undo from the list of files
@@ -474,6 +521,55 @@ fn undo_says_in_the_same_window_why_it_was_not_possible() {
     );
 }
 
+/// Our note about the versions is damaged, so nobody knows any more what is what.
+#[test]
+fn without_a_version_undo_says_so() {
+    let pc = pc_with_versions();
+    pc.write(folder_of(CSV).join("state.json"), "damaged");
+    let mut window = Window::start(&pc);
+    let before = everything(&pc);
+    window.press(id::UNDO);
+    assert_eq!(window.page.name, "home");
+    assert_eq!(
+        window.lines()[1..],
+        ["There is no earlier version of products.csv."]
+    );
+    assert_eq!(everything(&pc), before);
+    assert!(is_free(&pc, CSV));
+}
+
+/// The very first version stands on the last line, and it is still the one that she means after a try that did not work.
+#[test]
+fn the_same_version_is_meant_when_she_tries_again() {
+    let pc = pc_with_versions();
+    pc.run(|world| {
+        let mut folder = take(&world, CSV).unwrap();
+        folder.load(&world).unwrap();
+        for price in 100..130 {
+            let data = format!("no,price\r\n1,{price}.00\r\n");
+            write(&world, &mut folder, data.as_bytes()).unwrap();
+        }
+    });
+    let mut window = Window::start(&pc);
+    window.press(id::UNDO);
+    let versions = window.page.choices.clone();
+    assert_eq!(
+        versions.len(),
+        21,
+        "the newest ones, and the very first one"
+    );
+    window.choose(20);
+    for _ in 0..2 {
+        pc.open(CSV, EXCEL, Hold::Firm);
+        window.press(id::MAIN);
+        assert_eq!((window.page.name, window.page.chosen), ("undo", 20));
+        assert_eq!(window.page.choices, versions);
+        pc.close(CSV);
+    }
+    window.press(id::MAIN);
+    assert_eq!(pc.read(CSV).unwrap(), ONE);
+}
+
 /// Somebody has damaged one of the versions. The others can still be chosen.
 #[test]
 fn another_version_can_be_chosen_when_one_is_damaged() {
@@ -578,6 +674,25 @@ fn the_question_says_what_would_be_lost() {
     assert_eq!(window.lines()[1..2], [pending]);
     assert!(window.lines()[2].starts_with(gone), "{:?}", window.lines());
     assert_eq!(window.page.main, Some(id::HARMLESS));
+}
+
+/// She says yes only to what she has read.
+#[test]
+fn work_that_is_saved_while_the_question_stands_there_is_said_first() {
+    let pc = pc_with_two_files();
+    let mut window = Window::start(&pc);
+    window.select(line_of_products(&window));
+    window.press(id::FORGET);
+    pc.write(WORKBOOK, "one more change");
+    let before = everything(&pc);
+    window.press(id::ANSWER);
+    assert_eq!(window.page.name, "forget");
+    let pending = "products.csv has changes that are not written yet.";
+    assert_eq!(window.lines()[1..], [pending]);
+    assert_eq!(everything(&pc), before);
+    window.press(id::ANSWER);
+    assert_eq!(window.page.name, "home");
+    assert_eq!(pc.read(WORKBOOK), None);
 }
 
 #[test]
@@ -755,6 +870,11 @@ fn remove_stops_while_something_is_open_or_not_written() {
     window.press(id::MAIN);
     let still_open = "products.csv is still open in Excel. Save and close it first.";
     assert_eq!(window.lines()[1..], [still_open]);
+    // the box stays as she has set it
+    window.tick();
+    window.press(id::MAIN);
+    assert_eq!(window.is_ticked(), Some(false));
+    assert_eq!(window.lines()[1..], [still_open]);
     assert_eq!(everything(&pc), before);
 }
 
@@ -867,6 +987,21 @@ fn our_folder_can_be_out_of_reach() {
 
 // ---- what is too late, and what nobody can mean here
 
+/// A box that is ticked and a version that is chosen say nothing new, so the next click counts at once.
+#[test]
+fn a_mark_does_not_make_another_page() {
+    let mut window = Window::start(&Pc::new());
+    let turn = window.page.turn;
+    window.tick();
+    assert_eq!((window.is_ticked(), window.page.turn), (Some(false), turn));
+
+    let mut window = Window::start(&pc_with_versions());
+    window.press(id::UNDO);
+    let turn = window.page.turn;
+    window.choose(1);
+    assert_eq!((window.page.chosen, window.page.turn), (1, turn));
+}
+
 #[test]
 fn an_event_of_an_older_page_does_nothing() {
     let pc = pc_with_two_files();
@@ -897,7 +1032,9 @@ fn before_a_csv_is_open_excel_can_say_nothing() {
     let pc = pc_with_two_files();
     let mut window = Window::start(&pc);
     let page = window.page.clone();
+    assert!(!window.has(id::UNDO), "the marked file was never written");
     for event in [
+        Event::Press(page.turn, id::UNDO),
         Event::Saved(SAVED.into()),
         Event::Closed,
         Event::NotOpened(1155),
@@ -911,6 +1048,19 @@ fn before_a_csv_is_open_excel_can_say_nothing() {
         window.on(event);
         assert_eq!((&window.page, &*window.acts), (&page, &[][..]));
     }
+}
+
+#[test]
+fn the_language_changes_only_where_it_can_be_chosen() {
+    let pc = pc_with_two_files();
+    let mut window = Window::start(&pc);
+    window.press(id::FORGET);
+    let page = window.page.clone();
+    window.on(Event::Language(Lang::Ar));
+    assert_eq!((window.lang, &window.page), (Some(Lang::En), &page));
+    window.close();
+    window.on(Event::Language(Lang::Ar));
+    assert_eq!(window.lang, Some(Lang::Ar));
 }
 
 // ---- a writing that broke off

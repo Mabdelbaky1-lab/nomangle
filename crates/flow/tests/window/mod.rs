@@ -58,7 +58,10 @@ impl Window {
             assert_eq!(self.end, None, "{act:?} comes behind the end");
             match act {
                 Act::Show(page) => self.show(*page),
-                Act::Language(lang) => self.lang = Some(lang),
+                Act::Language(lang) => {
+                    let before = self.lang.replace(lang);
+                    assert_ne!(before, self.lang, "the window turns round for nothing");
+                }
                 Act::End(code) => self.end = Some(code),
                 act => self.acts.push(act),
             }

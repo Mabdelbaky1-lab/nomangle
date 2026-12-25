@@ -25,6 +25,7 @@ pub struct Copies {
 enum Asks {
     /// Which version shall come back?
     Which {
+        /// With their numbers. An old version goes only when a writing has worked, so they are right as long as this question stands there.
         versions: Vec<(usize, Version)>,
         chosen: usize,
     },
@@ -164,10 +165,6 @@ impl Copies {
         if let Some(rescue) = rescue_after(why) {
             self.asks = Asks::Rescue(rescue);
             return Ok(After::Stay);
-        }
-        if let Asks::Which { versions, .. } = &mut self.asks {
-            // the numbers are other ones when an old version has gone
-            *versions = self.folder.versions(world);
         }
         Err(not_undone(world, w, &self.folder, why, &kept))
     }
