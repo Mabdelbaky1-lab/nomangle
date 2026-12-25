@@ -69,7 +69,8 @@ const NEVER_QUIET: Duration = Duration::from_secs(5);
 const FIRST_PAUSE: Duration = Duration::from_millis(20);
 const LONGEST_PAUSE: Duration = Duration::from_millis(500);
 const PATIENCE: Duration = Duration::from_secs(10);
-/// Windows is asked so often while the owner file is there.
+/// Windows is asked so often while the owner file is there. As long as nobody was seen with the workbook, it is asked at every look: a person can close
+/// Excel after a few seconds, and then nothing would tell us that it was open.
 const ASK: Duration = Duration::from_secs(10);
 /// Nobody has had the file for so long: it is closed. After a crash the owner file stays, and then we wait longer.
 const CLOSED: Duration = Duration::from_secs(3);
@@ -107,7 +108,10 @@ struct Open {
     /// An owner file that was there from the beginning may come from a crash of yesterday.
     was_without_owner_file: bool,
     held_since: Option<Duration>,
+    /// Somebody was seen, and now nobody has it.
     alone_since: Option<Duration>,
+    /// At the last look at which nobody had it.
+    had_owner_file: bool,
     asked_at: Option<Duration>,
 }
 
@@ -211,14 +215,15 @@ impl Watch {
 
     fn closed(&mut self, now: Duration, eyes: &impl Eyes) -> Option<News> {
         let owner_file = eyes.owner_file();
-        if self.open.is_held(now, eyes, owner_file) {
-            self.open.alone_since = None;
+        if self.open.is_held(now, eyes, owner_file) || !self.open.was_seen {
+            self.open.alone_since = None; // the time before anybody came does not count
             return None;
         }
+        if self.open.had_owner_file && !owner_file {
+            self.open.alone_since = None; // whoever has taken it away was here until a moment ago
+        }
+        self.open.had_owner_file = owner_file;
         let alone_since = *self.open.alone_since.get_or_insert(now);
-        if !self.open.was_seen {
-            return None;
-        }
         let enough = match owner_file {
             true => CLOSED_AFTER_A_CRASH,
             false => CLOSED,
@@ -244,7 +249,8 @@ impl Open {
     /// When Windows cannot say it, somebody has it: ending too late is a small nuisance, ending too early loses the list.
     fn is_held(&mut self, now: Duration, eyes: &impl Eyes, owner_file: bool) -> bool {
         let is_fresh = |at: Duration| now.saturating_sub(at) < ASK;
-        if owner_file && self.alone_since.is_none() && self.asked_at.is_some_and(is_fresh) {
+        let was_there = self.was_seen && self.alone_since.is_none();
+        if owner_file && was_there && self.asked_at.is_some_and(is_fresh) {
             return true;
         }
         self.asked_at = Some(now);

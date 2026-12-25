@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use super::*;
 
+mod any_day;
+
 const FIRST: &str = "the workbook that we have made";
 /// A file that somebody is still writing begins like this.
 const HALF: &str = "half";
@@ -354,6 +356,35 @@ fn a_program_without_an_owner_file_counts_too() {
     let told = other.told(90_000);
     assert_eq!(told.len(), 1);
     assert!((33_000..=35_500).contains(&told[0].0), "{told:?}");
+}
+
+/// Excel has the workbook for a moment before its owner file is there, and in just that moment we look.
+#[test]
+fn a_workbook_that_was_open_only_for_a_short_time_is_closed_too() {
+    let short = |held| {
+        Story::default()
+            .at(3_900, |folder| folder.held = Held::Yes)
+            .at(4_100, move |folder| {
+                (folder.owner_file, folder.held) = (true, held);
+                folder.stir();
+            })
+            .at(6_000, Folder::open)
+            .at(9_000, Folder::close)
+    };
+    is_told(short(Held::Yes), 90_000, &[(12_400, "closed")]);
+    is_told(short(Held::Unknown), 90_000, &[(12_400, "closed")]);
+}
+
+/// The owner file can be from yesterday, so only Windows can say that somebody has the workbook. It has no answer the first time.
+#[test]
+fn windows_is_asked_again_as_long_as_nobody_was_seen() {
+    let unsure = Story::default()
+        .at(0, |folder| {
+            (folder.owner_file, folder.held) = (true, Held::Unknown);
+        })
+        .at(1_000, |folder| folder.held = Held::Yes)
+        .at(9_000, Folder::close);
+    is_told(unsure, 90_000, &[(12_400, "closed")]);
 }
 
 #[test]
