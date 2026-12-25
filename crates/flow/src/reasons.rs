@@ -41,7 +41,7 @@ pub fn refused(w: Words, reason: &Refused) -> String {
         Refused::TooManyColumns(n) => say(&[("n", &number(*n)), ("max", &number(MOST_COLUMNS))]),
         Refused::TooManyCells(n) => say(&[("n", &number(*n)), ("max", &number(MOST_CELLS))]),
         Refused::TextTooLong { row, column } => say(&[
-            ("row", &number(*row)),
+            ("row", &isolated(&row.to_string())), // as Excel shows it at the side
             ("col", &isolated(&column_letters(column.saturating_sub(1)))),
         ]),
         Refused::Broken(detail) | Refused::TooLarge(detail) | Refused::MarksBroken(detail) => {
@@ -201,7 +201,7 @@ mod tests {
                     row: 1042,
                     column: 28,
                 },
-                "The text in row 1,042, column AB is too long",
+                "The text in row 1042, column AB is too long",
             ),
             (Refused::NewerRules, "a newer version of NoMangle"),
             (Refused::CsvChanged, "The CSV was changed in the meantime."),
