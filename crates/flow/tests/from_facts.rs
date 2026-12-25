@@ -8,13 +8,16 @@ mod checks;
 #[allow(dead_code)]
 mod made;
 
+use std::path::Path;
+
 use made::{Made, keep_or};
 use nomangle_core::{
     Alphabet, Choice, Col, ColumnSummary, Damage, FileHarm, Harm, HarmAt, Item, Kind, LookAt,
-    Refused, Step,
+    Refused, Step, Stop,
 };
 use nomangle_flow::asking::{self, asks};
 use nomangle_flow::excerpt::{self, Reading};
+use nomangle_flow::folder::Stopped;
 use nomangle_flow::listing::Listing;
 use nomangle_flow::numbers::{Did, Numbers};
 use nomangle_flow::page::{Button, NAMES, NOT_DRAWN, Page, id};
@@ -110,8 +113,8 @@ fn made(name: &str, w: Words) -> Page {
             pages::cannot_open(w, "sensors-2026.csv", why, vec![], false)
         }
         "cannot-locked" => {
-            let kept = std::path::Path::new("kept.csv");
-            let why = reasons::not_written(w, Trouble::InUse, Some("Microsoft Excel"), kept);
+            let kept = Path::new("kept.csv");
+            let why = not_written(w, Trouble::InUse, Some("Microsoft Excel"), kept);
             pages::cannot_write(w, FILE, why, true, None)
         }
         "lost" => pages::rescue(w, FILE, Rescue::Lost),
@@ -135,6 +138,15 @@ fn made(name: &str, w: Words) -> Page {
 }
 
 // ---- the list and the questions ----
+
+/// The CSV has this trouble, and the finished one lies at `kept`.
+fn not_written(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -> Vec<String> {
+    let why = Stopped {
+        stop: Stop::CannotWrite,
+        why: Some(trouble),
+    };
+    reasons::not_written(w, FILE, why, holder, kept)
+}
 
 fn list(w: Words, made: &Made) -> Page {
     let asks = asks(&made.outcome);
@@ -490,7 +502,7 @@ fn the_list_of_the_files_ends_at_some_point() {
 /// The states that no drawing shows: each window with other facts, and the six pages of `NOT_DRAWN`.
 fn others(w: Words) -> Vec<(&'static str, Page)> {
     let then = at("2026-12-21T09:10:00");
-    let kept = std::path::Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
+    let kept = Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
     let second = |ours| Second {
         name: "products (my changes) 2.csv",
         ours,
@@ -522,8 +534,8 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         file: vec![],
     };
     let waits = pages::waiting(w, FILE, &waiting);
-    let locked = reasons::not_written(w, Trouble::Gone, None, kept);
-    let own_rights = reasons::not_written(w, Trouble::OwnRights, None, kept);
+    let locked = not_written(w, Trouble::Gone, None, kept);
+    let own_rights = not_written(w, Trouble::OwnRights, None, kept);
     let own_folder = reasons::own_folder(w, Trouble::Full, kept);
     vec![
         (
