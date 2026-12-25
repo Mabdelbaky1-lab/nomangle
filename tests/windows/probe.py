@@ -21,7 +21,7 @@ import win                                                                      
 from like_excel import born, network, rights                                        # noqa: E402
 
 MARK = '[ZoneTransfer]\r\nZoneId=3\r\n'
-IGNORE = 2 | 4                                                                      # REPLACEFILE_IGNORE_MERGE_ERRORS, _ACL_ERRORS
+FLAGS = {0: 'without flags', 4: 'with IGNORE_ACL_ERRORS', 2: 'with IGNORE_MERGE_ERRORS', 6: 'with both IGNORE flags'}
 rows = []
 
 
@@ -110,11 +110,16 @@ def facts(file):
     return found
 
 
-def swapping(top):
-    csv, new, old = files = three(top / 'swap')
+def mark(csv):
+    """what a new file does not have by itself"""
     for stream, words in (('Zone.Identifier', MARK), ('other', 'x')):
         with open('%s:%s' % (csv, stream), 'w') as opened:
             opened.write(words)
+
+
+def swapping(top):
+    csv, new, old = files = three(top / 'swap')
+    mark(csv)
     rights(csv, '/grant', '*S-1-5-32-545:(RX)')
     os.link(str(csv), str(csv.with_name('second name.csv')))
     os.utime(str(csv), (1600000000, 1600000000))
@@ -147,13 +152,14 @@ def in_the_network(top):
     (top / 'share').mkdir()
     here = top / 'share' / 'list.csv'                                               # the same file, not seen through the network
     with network(top / 'share') as share:
-        for how, words in ((0, 'without flags'), (IGNORE, 'with both IGNORE flags')):
+        for how, words in FLAGS.items():
             files = three(share)
+            mark(here)
             rights(here, '/grant', '*S-1-5-32-545:(RX)')
             before = facts(here)
             say('ReplaceFile in a network folder with the right "Change", ' + words, swap(files, how))
             after = facts(here)
-            say('... rights, date of birth', '%s, %s' % tuple('kept' if before[n] == after[n] else 'LOST' for n in ('rights', 'date of birth')))
+            say('... what is lost', ', '.join(name for name in before if before[name] != after[name]) or 'nothing')
         say('Restart Manager, a file in a network folder', holders(files[0]))
         in_the_way(share, 'in a network folder')
 
@@ -162,8 +168,9 @@ def diskpart(*lines):
     page = pathlib.Path(tempfile.gettempdir()) / 'nomangle-diskpart.txt'
     page.write_text('\n'.join(lines) + '\n', 'ascii')
     done = subprocess.run(['diskpart', '/s', str(page)], capture_output=True, timeout=180)
-    if done.returncode:
-        raise OSError('diskpart: ' + done.stdout.decode('ascii', 'replace').strip()[-200:])
+    told = done.stdout.decode('ascii', 'replace').strip()
+    if done.returncode and 'already detached' not in told:                          # then there is nothing left to take away
+        raise OSError('diskpart: ' + told[-200:])
 
 
 @contextlib.contextmanager
@@ -224,7 +231,11 @@ def holders(file):
 
 def reading(top):
     in_the_way(top / 'read', 'on this PC')
-    say('Restart Manager, a file on this PC', holders(three(top / 'read')[0]))
+    file = three(top / 'read')[0]
+    say('Restart Manager, a file on this PC', holders(file))
+    say('... with \\\\?\\ in front of its name', holders('\\\\?\\%s' % file))
+    deep = pathlib.Path('\\\\?\\' + str(top)) / ('long ' * 20).strip() / ('path ' * 20).strip() / ('name ' * 20).strip()
+    say('... with %d characters' % len(str(deep)), holders(three(deep)[0]))
 
 
 # ---------------------------------------------------------------- text in two directions
