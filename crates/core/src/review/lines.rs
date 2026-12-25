@@ -379,17 +379,17 @@ impl<'a> Writer<'a> {
         if !made.waits && !(together && !self.is_known(row)) {
             self.changed.extend(made.changed);
             self.added.extend(made.added);
-            drafts.extend(std::iter::repeat_n(draft, made.count));
+            let below = |rows| Draft {
+                row: draft.row.map(|row| row + rows),
+                ..draft.clone()
+            };
+            drafts.extend((0..made.count).map(below));
             return Ok(());
         }
         self.unlike.rows.insert(row.row);
         self.waiting
             .extend(made.changed.into_iter().map(Waiting::Cell));
-        let added = made.added.map(|added| Waiting::Added {
-            row: added.row,
-            cells: added.cells,
-        });
-        self.waiting.extend(added);
+        self.waiting.extend(made.added.map(Waiting::Added));
         if let Some(old) = row.source {
             // as it was, as a whole: what stands in a new column waits too
             let new = self.new_cells(&draft, row.row, old);

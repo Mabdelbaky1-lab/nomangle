@@ -25,13 +25,8 @@ struct Case {
 
 impl Case {
     fn new(csv: &str, work: impl FnOnce(&mut Sheet)) -> Case {
-        let first = Open::First {
-            system: None,
-            letters: None,
-            separator: None,
-        };
         let limits = Limits::default();
-        let table = Table::open(csv.into(), first, &limits).unwrap();
+        let table = Table::open(csv.into(), ANEW, &limits).unwrap();
         let mut book = std::io::Cursor::new(vec![]);
         write_workbook(&table, "orders", &Layout::default(), &mut book).unwrap();
         let book = Workbook::open(book.get_ref(), &limits).unwrap();

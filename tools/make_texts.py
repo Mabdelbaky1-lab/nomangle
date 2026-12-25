@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Checks texts.csv and writes windows/texts.js from it (the drawings read their words from there).
+"""Checks texts.csv, the only place for the words of the program. It writes nothing.
 
-    python3 -I tools/make_texts.py            check, then write windows/texts.js
-    python3 -I tools/make_texts.py --check    check only
-    python3 -I tools/make_texts.py --engine FOLDER  also: every name in the reference engine has its words
+    python3 -I tools/make_texts.py --check
 
-texts.csv is the only place for words. Columns: key, english, arabic, where.
-Forms for numbers: a key that ends with .one .two .few .many .other. An empty cell means: use .other.
+Columns: key, english, arabic, where. Forms for numbers: a key that ends with .one .two .few .many .other. An empty cell means: use .other.
+Every name that the rules in reference/ can hand to a window must have its words, too.
 """
-import csv, json, re, sys
+import csv
+import re
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -38,7 +38,8 @@ def check(rows):
     bad, table = [], {}
     for r in rows:
         if len(r) != 4:
-            bad.append('not 4 columns: %r' % r); continue
+            bad.append('not 4 columns: %r' % r)
+            continue
         key, en, ar, _ = r
         if key in table:
             bad.append('twice: ' + key)
@@ -104,9 +105,10 @@ def check(rows):
     return bad, table
 
 
-def engine_words(folder, table):
-    """Every name that the reference engine can hand to a window must have its words. The programs are read as text, not run"""
-    source = {f: (Path(folder) / (f + '.py')).read_text(encoding='utf-8') for f in ('nomangle_core', 'changes', 'damage', 'commit')}
+def names_of_the_rules(table):
+    """The programs in reference/ are read as text and not run"""
+    files = ('nomangle_core', 'changes', 'damage', 'commit')
+    source = {f: (HERE / 'reference' / (f + '.py')).read_text(encoding='utf-8') for f in files}
 
     def names(file, block, each=r"'([a-z-]+)'"):
         return list(dict.fromkeys(re.findall(each, re.search(block, source[file], re.S | re.M).group(1), re.M)))
@@ -124,20 +126,14 @@ def engine_words(folder, table):
     known = {k for keys in wanted.values() for k in keys}
     bad += ['words for an unknown question: ' + key for key in table if key.startswith('q.') and key.split('.')[1] not in kinds]
     bad += ['words for an unknown reason: ' + key for key in table if key.startswith('why.') and '.'.join(key.split('.')[:2]) not in known]
-    print('names in the engine: ' + ', '.join('%d %s' % (len(keys) if what != 'questions' else len(kinds), what) for what, keys in wanted.items()))
+    print('names in the rules: ' + ', '.join('%d %s' % (len(keys) if what != 'questions' else len(kinds), what) for what, keys in wanted.items()))
     return bad
 
 
 if __name__ == '__main__':
-    rows = read()
-    bad, table = check(rows)
-    if '--engine' in sys.argv:
-        bad += engine_words(sys.argv[sys.argv.index('--engine') + 1], table)
+    bad, table = check(read())
+    bad += names_of_the_rules(table)
     for line in bad:
         print(line)
     print('%d texts, %d problems' % (len(table), len(bad)))
-    if bad:
-        sys.exit(1)
-    if '--check' not in sys.argv:
-        out = 'window.TEXTS = ' + json.dumps({k: list(v) for k, v in table.items()}, ensure_ascii=False, indent=0) + ';\n'
-        (HERE / 'windows' / 'texts.js').write_text(out, encoding='utf-8')
+    sys.exit(1 if bad else 0)

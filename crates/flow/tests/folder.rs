@@ -1,5 +1,5 @@
 //! The folder `NoMangle` with all its endings: every step of opening, writing, undoing, ending and deleting is broken off in every way that a PC knows, and
-//! after each of them the next start finds everything in order. `SPEC.md` 2, 6 and 7.
+//! after each of them the next start finds everything in order.
 //!
 //! The engine has no part in it, so a workbook is any text here.
 

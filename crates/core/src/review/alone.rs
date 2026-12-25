@@ -16,11 +16,11 @@ const FARTHEST: usize = 20;
 const MOST_STEPS: usize = 10;
 
 /// A cell that is not only made to a number or to a text: it holds another value now.
-struct Moved {
+struct Moved<'a> {
     /// Its place in the list of rows.
     row: usize,
     source: usize,
-    value: Key,
+    value: Key<'a>,
 }
 
 struct Columns<'a> {
@@ -36,13 +36,13 @@ impl Review {
         partners: &Partners,
         before: &Before,
     ) {
-        let mut below = self.table.first()..self.old_count;
-        let is_filled = |at: &usize| {
+        let below = self.table.first()..self.old_count;
+        let is_filled = |column: &&usize| {
             below
                 .clone()
-                .any(|old| *partners.put(old, *at) != Key::Empty)
+                .any(|old| self.put(old, **column) != Key::Empty)
         };
-        if (0..partners.alive.len()).filter(is_filled).take(2).count() < 2 {
+        if partners.alive.iter().filter(is_filled).take(2).count() < 2 {
             return; // a list with one column: a value is the whole row
         }
         let columns = Columns {
@@ -71,18 +71,18 @@ impl Review {
     }
 }
 
-impl Columns<'_> {
-    fn put(&self, row: usize, column: usize) -> Key {
-        self.review.table.put(row, column).into()
+impl<'a> Columns<'a> {
+    fn put(&self, row: usize, column: usize) -> Key<'a> {
+        self.review.put(row, column)
     }
 
     /// The value that the cell had before a whole column was made to numbers or to texts.
-    fn value(&self, row: usize, column: usize) -> Key {
+    fn value(&self, row: usize, column: usize) -> Key<'a> {
         let cell = self.review.cell(row, column);
         self.before.key(self.review, column, cell)
     }
 
-    fn moved_cells(&self, rows: &[Row]) -> BTreeMap<usize, Vec<Moved>> {
+    fn moved_cells(&self, rows: &[Row]) -> BTreeMap<usize, Vec<Moved<'a>>> {
         let mut moved = BTreeMap::new();
         for (at, row) in rows.iter().enumerate() {
             let Some(source) = self.known(row) else {
@@ -122,19 +122,21 @@ impl Columns<'_> {
             .flatten()
             .map(|p| p.old)
             .collect();
-        self.partners.alive.iter().enumerate().all(|(at, column)| {
+        self.partners.alive.iter().all(|column| {
             let mut count: HashMap<Key, i64> = HashMap::new();
-            let put = |old: usize| self.partners.put(old, at);
+            let put = |old: usize| self.put(old, *column);
             for old in (0..old).filter(|old| !paired.contains(old)) {
-                *count.entry(put(old).clone()).or_insert(0) += 1;
+                *count.entry(put(old)).or_insert(0) += 1;
             }
             for new in 0..new {
                 let old = self.partners.pair(new).map(|pair| put(pair.old));
-                if old.is_some_and(|put| holds(self.review.cell(new, *column), put)) {
+                if let Some(old) = &old
+                    && holds(self.review.cell(new, *column), old)
+                {
                     continue;
                 }
                 if let Some(old) = old {
-                    *count.entry(old.clone()).or_insert(0) += 1;
+                    *count.entry(old).or_insert(0) += 1;
                 }
                 *count.entry(self.value(new, *column)).or_insert(0) -= 1;
             }

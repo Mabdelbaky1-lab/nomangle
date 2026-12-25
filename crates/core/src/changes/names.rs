@@ -42,7 +42,7 @@ impl<'a> Names<'a> {
         let written = outcome.lines.iter();
         let written = written.filter_map(|line| Some((line.row?, line.texts.as_slice())));
         let waiting = outcome.waiting.iter().filter_map(|waiting| match waiting {
-            Waiting::Added { row, cells } => Some((*row, cells.as_slice())),
+            Waiting::Added(added) => Some((added.row, added.cells.as_slice())),
             _ => None,
         });
         let table = &review.table;
@@ -77,7 +77,7 @@ impl<'a> Names<'a> {
             Waiting::Cell(change) => {
                 self.of(Some(change.row), Some(change.old_row), Some(change.column))
             }
-            Waiting::Added { row, .. } => self.of(Some(*row), None, None),
+            Waiting::Added(added) => self.of(Some(added.row), None, None),
             Waiting::Removed { old_row, .. } => self.of(None, Some(*old_row), None),
         }
     }

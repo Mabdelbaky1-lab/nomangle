@@ -2,7 +2,6 @@
 //!
 //! Nothing in here knows Windows, a window or a word that a person reads.
 #![forbid(unsafe_code)]
-#![allow(unused)] // START: goes away with the last todo!()
 
 pub mod again;
 mod amounts;

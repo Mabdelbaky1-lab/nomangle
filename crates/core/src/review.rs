@@ -21,7 +21,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 pub(crate) use self::new_columns::NewColumn;
-use self::partners::{Before, Partners};
+use self::partners::{Before, Old, Partners};
 pub(crate) use self::reasons::Reasons;
 use self::rows::Row;
 use self::style::Style;
@@ -190,7 +190,7 @@ impl LookAt {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Waiting {
     Cell(Change),
-    Added { row: usize, cells: Vec<String> },
+    Added(AddedRow),
     Removed { old_row: usize, cells: Vec<String> },
 }
 
@@ -334,12 +334,7 @@ impl Review {
         allowed: Allowed,
         limits: &Limits,
     ) -> Result<Review, Refused> {
-        let first = Open::First {
-            system: None,
-            letters: None,
-            separator: None,
-        };
-        let table = Table::open(csv, note.map_or(first, Open::Again), limits)?;
+        let table = Table::open(csv, note.map_or(ANEW, Open::Again), limits)?;
         let book = Workbook::open(workbook, limits)?;
         let places = find_places(&book, &table, allowed)?;
         let sheet = book.sheet(places.sheet)?;
@@ -412,19 +407,13 @@ impl Review {
     /// The column that names every old row below the titles, among those that are still there and among all.
     fn names(&self, partners: &Partners) -> (Option<usize>, Option<usize>) {
         let first = self.table.first();
-        let below = partners.old.get(first..).unwrap_or_default();
-        let name = key_column(below).and_then(|at| partners.alive.get(at).copied());
+        let name = key_column(&Old::of(self, &partners.alive), first);
+        let name = name.and_then(|at| partners.alive.get(at).copied());
         if partners.alive.len() == self.table.width {
             return (name, name);
         }
-        let put = |row: usize| {
-            let fields = self.table.rows.get(row).map_or(0, |row| row.fields.len());
-            (0..fields)
-                .map(|column| self.table.put(row, column).into())
-                .collect()
-        };
-        let all: Vec<Vec<Key>> = (first..self.old_count).map(put).collect();
-        (name, key_column(&all))
+        let all: Vec<usize> = (0..self.table.width).collect();
+        (name, key_column(&Old::of(self, &all), first))
     }
 
     fn take_notes(&mut self, book: &Workbook<'_>) -> Result<(), Refused> {

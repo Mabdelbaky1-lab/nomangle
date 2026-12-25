@@ -2,7 +2,9 @@
 """test_reference.py: what proves the reference itself.     python3 test_reference.py"""
 import collections
 import gzip
+import html
 import io
+import itertools
 import json
 import os
 import random
@@ -21,7 +23,9 @@ import commit  # noqa: E402
 import excel_form as xl  # noqa: E402
 import nomangle_core as core  # noqa: E402
 import odd_books  # noqa: E402
+import second_save  # noqa: E402
 import trips  # noqa: E402
+import two_doubts  # noqa: E402
 
 REAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vectors', 'real-excel')
 SAMPLES = {'1': '1-utf8-bom-comma-crlf.csv', '2': '2-utf8-all-quoted-lf.csv', '3': '3-windows1256-semicolon-crlf.csv', '4': '4-utf8-tab-lf.csv', '5': '5-utf8-20000-rows.csv.gz'}
@@ -135,6 +139,9 @@ class Reference(unittest.TestCase):
         for c in cases.CASES:
             self.assertEqual(cases.verdict(cases.run(c)[1]), c.verdict, c.name)
 
+    def test_two_things_wrong_at_once(self):
+        self.assertEqual(two_doubts.checked()[1], 0)
+
     def test_whole_files_written_by_hand(self):
         for e in cases.EXACT:
             self.assertEqual(cases.exact(e), e.new, e.name)
@@ -144,6 +151,13 @@ class Reference(unittest.TestCase):
             result = cases.saved_twice(s)[3]
             self.assertEqual(sorted({q['kind'] for q in result.questions() for i in q['items'] if i['answer'] is None}), s.asked, s.name)
             self.assertEqual(result.csv, s.new, s.name)
+
+    def test_the_save_after_a_writing(self):
+        """What is written already never goes back by itself, and the list says what is new against the file on the disk"""
+        found = second_save.play(400, 'test')
+        self.assertEqual([what for what in found if what.startswith('WRONG')], [])
+        for what in ('written', 'nothing changed', 'the clear changes are written, a question is open', 'the questions come first'):
+            self.assertGreater(found[what], 100, what)
 
     def test_remembered_answers_give_the_same_file(self):
         """Unless two new rows are equal and got different answers: then it is asked again"""
@@ -387,13 +401,28 @@ class Reference(unittest.TestCase):
             a, b = (core.Review(read(number + '-after.xlsx'), data, n).result().report() for n in (note, None))
             self.assertEqual(a, b)
 
+    def test_what_nobody_sees_is_visible(self):
+        for text, shown in ((' 13.50  ', '·13.50··'), ('two\r\nlines\nand a\ttab', 'two⏎lines⏎and a→tab'), ('\u200fقهوة', '<U+200F>قهوة'),
+                            ('12\u00a0', '12<U+00A0>'), ('one\u2028two\u0085', 'one<U+2028>two<U+0085>'), ('', '(empty)')):
+            self.assertEqual(changes.show(text), shown)
+        old = 'Soft cotton towel, 500 g for each square metre, washable at 60 degrees, white with blue stripes'
+        self.assertEqual(changes.show_pair(old, old.replace('blue', 'green')), ['...degrees, white with blue stripes', '...degrees, white with green stripes'])
+        self.assertEqual(changes.show_pair(old, 'a towel'), ['Soft cotton towel, 500 g for each square metre, washable ...', 'a towel'])
+        self.assertEqual(changes.show_pair(old, old + ' '), ['...te with blue stripes', '...te with blue stripes·'])
+
+    def test_every_text_comes_back_from_the_xml(self):
+        """Also a text that only looks like the number of a sign together with the sign behind it"""
+        pieces = ['_', 'x', '_x', '0041', '_x0041', '_x005F_', '\r', '\x01', '\uffff', '&', '<', 'a']
+        texts = [''.join(three) for three in itertools.product(pieces, repeat=3)]
+        for text in texts:
+            written = core.xml_text(text)
+            self.assertNotRegex(written, '[\r\x01\uffff]')
+            self.assertEqual(core.plain_text(html.unescape(written)), text)
+
     def test_the_text_and_the_vectors_belong_together(self):
-        """Every message, question and attack stands in CORE.md, and the numbers in the README of the vectors are right"""
+        """Every message, question and attack stands in docs/core.md, and the numbers in the README of the vectors are right"""
         here = os.path.dirname(os.path.abspath(__file__))
-        text = next((p for p in (os.path.join(here, '..', 'docs', 'core.md'), os.path.join(here, '..', '..', '..', 'core', 'CORE.md')) if os.path.exists(p)), None)
-        if text is None:
-            self.skipTest('docs/core.md is not there yet')
-        with open(text, encoding='utf-8') as f:
+        with open(os.path.join(here, '..', 'docs', 'core.md'), encoding='utf-8') as f:
             text = f.read()
         for code, message in list(core.REFUSALS.items()) + list(commit.STOPS.items()) + list(changes.KIND.items()):
             self.assertIn('| `%s` | %s |' % (code, message), text)

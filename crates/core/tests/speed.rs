@@ -177,8 +177,8 @@ fn rows_that_are_equal() {
     }
 }
 
-fn equal_rows(count: usize, values: usize, dice: &mut Dice) -> Vec<Vec<Key>> {
-    let mut cell = |letter: char| Key::Text(format!("{letter}{}", dice.below(values)));
+fn equal_rows(count: usize, values: usize, dice: &mut Dice) -> Vec<Vec<Key<'static>>> {
+    let mut cell = |letter: char| Key::Text(format!("{letter}{}", dice.below(values)).into());
     (0..count)
         .map(|_| "abcd".chars().map(&mut cell).collect())
         .collect()

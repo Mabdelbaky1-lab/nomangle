@@ -6,7 +6,9 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use nomangle_core::{Change, Col, ColName, ColumnSummary, Line, Named, Outcome, Since, Table};
+use nomangle_core::{
+    Change, Col, ColName, ColumnSummary, Line, Named, Outcome, Since, Standing, Table,
+};
 
 use crate::numbers::Numbers;
 use crate::order::RowOrder;
@@ -160,6 +162,19 @@ impl<'a> OnDisk<'a> {
             columns,
             rows: rows.collect(),
         }
+    }
+
+    /// The same for the engine.
+    pub fn standing(&self) -> Standing<'a> {
+        Standing::File {
+            table: self.table,
+            sources: self.sources.to_vec(),
+            columns: self.columns.to_vec(),
+        }
+    }
+
+    pub fn shape(&self) -> Shape {
+        Shape::of(self.table)
     }
 
     pub fn sources(&self) -> &'a [Option<usize>] {

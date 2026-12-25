@@ -3,6 +3,7 @@
 #![allow(unused)] // START: goes away with the last todo!()
 
 pub mod asking;
+pub mod compared;
 pub mod csv;
 pub mod excerpt;
 pub mod facts;

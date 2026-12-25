@@ -1,4 +1,4 @@
-//! The few files that belong to no CSV: settings, widths of columns, the log, the sample, the licences. `SPEC.md` 7.
+//! The few files that belong to no CSV: settings, widths of columns, the log, the sample, the licences.
 //!
 //! One that cannot be read counts as empty. Nobody loses anything with it.
 

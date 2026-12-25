@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::iter::once;
 
-use nomangle_core::{Change, Col, ColName, Line, LookAt, Named, Waiting};
+use nomangle_core::{AddedRow, Change, Col, ColName, Line, LookAt, Named, Waiting};
 
 use crate::asking::{self, About, Ask};
 use crate::facts::{Facts, Hers};
@@ -59,17 +59,18 @@ struct Lines<'b> {
     changed_rows: HashSet<usize>,
     /// The reasons for a second look at a new row, by its number in the sheet.
     looks: HashMap<usize, &'b [LookAt]>,
-    /// What stands in the rows that were added in Excel and written before.
-    written: HashSet<Vec<Cow<'b, str>>>,
 }
+
+/// The rows that were added in Excel and written before: what stands in them, and how many are the same.
+type Written<'b> = HashMap<Vec<Cow<'b, str>>, usize>;
+
+/// Something that waits, with its row in the sheet.
+type Waits = (Option<usize>, [Cell; 6]);
 
 impl<'b> Lines<'b> {
     fn new(w: Words, facts: &'b Facts<'b>) -> Lines<'b> {
         let changed = &facts.outcome.changed;
         let added = facts.outcome.added.iter();
-        let disk = facts.disk;
-        let rows = disk.sources().iter().enumerate();
-        let written = rows.filter(|(_, source)| source.is_none());
         Lines {
             w,
             facts,
@@ -79,7 +80,6 @@ impl<'b> Lines<'b> {
                 .collect(),
             changed_rows: changed.iter().map(|change| change.old_row).collect(),
             looks: added.map(|row| (row.row, &*row.look)).collect(),
-            written: written.map(|(row, _)| filled(disk.texts(row))).collect(),
         }
     }
 
@@ -202,14 +202,12 @@ impl<'b> Lines<'b> {
                 by_row.entry(row).or_insert(at);
             }
         }
+        let mut written = self.written();
         let waiting = self.facts.outcome.waiting.iter();
-        let waiting = waiting.filter_map(|waiting| {
-            let (row, cells) = self.waiting(waiting)?;
-            let ask = row.and_then(|row| by_row.get(&row)).copied();
-            Some(Entry {
-                ask,
-                ..entry(Group::Asks, RowKind::Plain, cells)
-            })
+        let waiting = waiting.flat_map(|waiting| self.waiting(waiting, &mut written));
+        let waiting = waiting.map(|(row, cells)| Entry {
+            ask: row.and_then(|row| by_row.get(&row)).copied(),
+            ..entry(Group::Asks, RowKind::Plain, cells)
         });
         let (mut below, last): (Vec<Entry>, Vec<Entry>) =
             waiting.partition(|entry| entry.ask.is_some());
@@ -296,55 +294,85 @@ impl<'b> Lines<'b> {
         [self.several(old), self.several(new)]
     }
 
-    /// A clear change that has to wait, with its row in the sheet. `None`: it is in the file already.
-    fn waiting(&self, waiting: &Waiting) -> Option<(Option<usize>, [Cell; 6])> {
-        let waits = self.ours("changed.waits");
+    fn written(&self) -> Written<'b> {
+        let disk = self.facts.disk;
+        let rows = disk.sources().iter().enumerate();
+        let mut written = Written::new();
+        for (row, _) in rows.filter(|(_, source)| source.is_none()) {
+            *written.entry(filled(disk.texts(row))).or_default() += 1;
+        }
+        written
+    }
+
+    /// What is clear and has to wait all the same. Nothing for what the file has already.
+    fn waiting(&self, waiting: &'b Waiting, written: &mut Written<'b>) -> Vec<Waits> {
         match waiting {
-            Waiting::Cell(change) => {
-                let (row, column) = (Some(change.row), Some(change.column));
-                let old = self.facts.in_the_file(Some(change.old_row), change.column);
-                if old.as_deref().unwrap_or_default() == change.new {
-                    return None;
-                }
-                let named = self.facts.known.row(row, Some(change.old_row), column);
-                let title = Cell::shown(&self.facts.known.title(change.column));
-                let [old, new] = self.pair(old.as_deref(), &change.new);
-                let cells = [
-                    number(change.row),
-                    self.name(&named),
-                    title,
-                    old,
-                    new,
-                    waits,
-                ];
-                Some((row, cells))
-            }
-            Waiting::Added { row, cells } => {
-                if self.written.contains(&filled(cells.iter().map(Cow::from))) {
-                    return None;
-                }
-                let named = self.facts.known.row(Some(*row), None, None);
-                let new = self.values(&named, cells.iter().map(Cow::from));
-                let what = self.ours("changed.newrow");
-                let cells = [number(*row), self.name(&named), what, none(), new, waits];
-                Some((Some(*row), cells))
-            }
+            Waiting::Cell(change) => self.waiting_cell(change).into_iter().collect(),
+            Waiting::Added(row) => self.waiting_rows(row, written),
             Waiting::Removed { old_row, .. } => {
-                let row = self.facts.disk.row(*old_row)?;
-                let named = self.facts.known.row(None, Some(*old_row), None);
-                let old = self.values(&named, self.facts.disk.texts(row));
-                let what = self.ours("changed.gonerow");
-                let cells = [
-                    number(*old_row),
-                    self.name(&named),
-                    what,
-                    old,
-                    none(),
-                    waits,
-                ];
-                Some((None, cells))
+                self.waiting_removal(*old_row).into_iter().collect()
             }
         }
+    }
+
+    fn waiting_cell(&self, change: &Change) -> Option<Waits> {
+        let old = self.facts.in_the_file(Some(change.old_row), change.column);
+        if old.as_deref().unwrap_or_default() == change.new {
+            return None;
+        }
+        let (row, column) = (Some(change.row), Some(change.column));
+        let named = self.facts.known.row(row, Some(change.old_row), column);
+        let [old, new] = self.pair(old.as_deref(), &change.new);
+        let cells = [
+            number(change.row),
+            self.name(&named),
+            Cell::shown(&self.facts.known.title(change.column)),
+            old,
+            new,
+            self.ours("changed.waits"),
+        ];
+        Some((row, cells))
+    }
+
+    /// One line for each row, also when several empty ones stand together. A row of the file stands for one of them only.
+    fn waiting_rows(&self, added: &'b AddedRow, written: &mut Written<'b>) -> Vec<Waits> {
+        let texts = || added.cells.iter().map(Cow::from);
+        let mut is_written = || match written.get_mut(&filled(texts())) {
+            Some(count) if *count > 0 => {
+                *count -= 1;
+                true
+            }
+            _ => false,
+        };
+        let rows = (0..added.count).map(|below| added.row + below);
+        let rows = rows.filter(|_| !is_written());
+        let line = |row| {
+            let named = self.facts.known.row(Some(row), None, None);
+            let cells = [
+                number(row),
+                self.name(&named),
+                self.ours("changed.newrow"),
+                none(),
+                self.values(&named, texts()),
+                self.ours("changed.waits"),
+            ];
+            (Some(row), cells)
+        };
+        rows.map(line).collect()
+    }
+
+    fn waiting_removal(&self, old_row: usize) -> Option<Waits> {
+        let row = self.facts.disk.row(old_row)?;
+        let named = self.facts.known.row(None, Some(old_row), None);
+        let cells = [
+            number(old_row),
+            self.name(&named),
+            self.ours("changed.gonerow"),
+            self.values(&named, self.facts.disk.texts(row)),
+            none(),
+            self.ours("changed.waits"),
+        ];
+        Some((None, cells))
     }
 
     // ---- cells ----

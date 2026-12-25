@@ -138,7 +138,7 @@ fn waiting(waiting: &Waiting) -> Value {
             }
             entry
         }
-        Waiting::Added { row, cells } => json!({"row": row + 1, "cells": cells, "look": []}),
+        Waiting::Added(row) => added(row),
         Waiting::Removed { old_row, cells } => json!({"old row": old_row + 1, "cells": cells}),
     }
 }
