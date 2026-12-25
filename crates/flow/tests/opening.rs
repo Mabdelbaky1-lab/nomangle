@@ -154,6 +154,23 @@ fn a_csv_that_the_engine_refuses_is_not_opened() {
     }
 }
 
+/// She repairs the file, or somebody installs Excel, and she clicks on the CSV once more. The window that has said no does not stand in the way.
+#[test]
+fn a_window_that_has_opened_nothing_holds_no_csv() {
+    let pc = pc_with("");
+    let refused = open(&pc);
+    assert_eq!(refused.page.name, "cannot-rows");
+    pc.write(CSV, SHOP);
+    assert_eq!(open(&pc).page.name, "waiting");
+
+    let pc = pc_with(SHOP);
+    pc.set(|settings| settings.program = None);
+    let without_excel = open(&pc);
+    assert_eq!(without_excel.page.name, "cannot-rows");
+    pc.set(|settings| settings.program = Some(EXCEL.into()));
+    assert_eq!(open(&pc).page.name, "waiting");
+}
+
 #[test]
 fn a_quotation_mark_that_is_never_closed_is_shown_in_its_line() {
     let pc = pc_with("no,name\n1,Tea\n2,\"Olive oil\n3,Salt\n4,Rice\n");
@@ -231,6 +248,19 @@ fn which_alphabet_a_csv_has_is_asked_once() {
     // an answer is for the file as it is. With a byte that this alphabet does not have, she is asked again… and with its own mark nobody asks
     pc.write(CSV, [b"\xef\xbb\xbf", SHOP.as_bytes()].concat());
     assert_eq!(open(&pc).page.name, "waiting");
+}
+
+/// "Other alphabets" shows more lines, and the mark stays with the one that she has chosen.
+#[test]
+fn the_chosen_alphabet_stays_marked_among_all_of_them() {
+    let pc = Pc::new();
+    pc.write(CSV, KISS);
+    let mut window = open(&pc);
+    window.choose(1);
+    let marked = |window: &Window| window.page.choices[window.page.chosen].clone();
+    let chosen = marked(&window);
+    window.press(id::ALPHABETS);
+    assert_eq!(marked(&window), chosen);
 }
 
 #[test]
@@ -344,6 +374,49 @@ fn when_excel_still_has_the_workbook_we_go_on_with_it() {
     assert_eq!(window.acts, [Act::Watch(WORKBOOK.into())]);
 }
 
+/// She opens it by hand, just when a new one is to take its place. Then it is the one we go on with.
+#[test]
+fn excel_can_take_the_old_workbook_in_the_last_moment() {
+    let pc = pc_with(SHOP);
+    drop(open(&pc)); // our program was cut off
+    pc.before("remove products.csv.xlsx", |pc| {
+        pc.open(WORKBOOK, EXCEL, Hold::Firm);
+    });
+    let window = open(&pc);
+    assert_eq!(window.page.name, "waiting");
+    assert_eq!(window.acts, [Act::Watch(WORKBOOK.into())]);
+}
+
+/// Her work stands in Excel, and the CSV is not even one any more. The window stays beside Excel and says that it was changed.
+#[test]
+fn a_csv_that_is_none_any_more_does_not_send_her_away_from_excel() {
+    let pc = pc_with_an_unwritten_price();
+    pc.open(WORKBOOK, EXCEL, Hold::Firm);
+    pc.write(CSV, "%PDF-1.7\n");
+    let window = open(&pc);
+    assert_eq!(window.page.name, "waiting");
+    let changed = "products.csv was changed in the meantime";
+    assert!(window.lines().iter().any(|line| line == changed));
+}
+
+/// "Saved, and nothing is new" answers a save. Nobody has saved just now, so the window only waits. Rows in another order are something to offer.
+#[test]
+fn going_on_does_not_answer_a_save_that_nobody_made() {
+    for (rows, name) in [([1, 2, 3, 4], "waiting"), ([1, 3, 2, 4], "same")] {
+        let pc = pc_with(SHOP);
+        pc.run(|world| {
+            let office = Office::of(&pc, CSV, Window::open(world, CSV, None));
+            let table = office.table();
+            let sheet = rows.map(|row| json!(row));
+            let saved = real::excel::after_work(&table, &sheet, &real::excel::unmoved(&table));
+            office.saves_unheard(&saved);
+        });
+        let window = open(&pc);
+        assert_eq!(window.page.name, name);
+        assert_eq!(window.has(id::ORDER), name == "same");
+    }
+}
+
 /// Another program has written the CSV in the meantime, and the old workbook holds changes of hers: nothing of both may be lost.
 #[test]
 fn a_foreign_csv_beside_unwritten_work_is_asked_about_too() {
@@ -415,6 +488,26 @@ fn damaged_notes_cost_nobody_a_workbook() {
         let said = "The old Excel file is kept.";
         assert!(window.lines().iter().any(|line| line == said), "{name}");
         assert!(work::is_somewhere(&pc, &old), "{name}");
+    }
+}
+
+/// Our note about the CSV is damaged, and another program has written it. Nobody can say that this one is ours, so the window says that it was changed.
+#[test]
+fn damaged_notes_do_not_make_a_foreign_csv_ours() {
+    for (csv, is_ours) in [(SHOP.as_bytes(), true), (FOREIGN, false)] {
+        let pc = pc_with_an_unwritten_price();
+        pc.open(WORKBOOK, EXCEL, Hold::Firm);
+        pc.write(folder_of(CSV).join("state.json"), "{");
+        pc.write(CSV, csv);
+        let window = open(&pc);
+        assert_eq!(window.page.name == "changed-3", is_ours);
+        let changed = "products.csv was changed in the meantime";
+        assert_eq!(window.lines().iter().any(|line| line == changed), !is_ours);
+        let mut office = Office::of(&pc, CSV, window);
+        office.types(&[(2, 3, price("3.5"))]);
+        let name = if is_ours { "changed-3" } else { "conflict" };
+        assert_eq!(office.name(), name);
+        assert_eq!(pc.read(CSV).unwrap(), csv);
     }
 }
 
@@ -495,6 +588,25 @@ fn when_excel_cannot_be_started_windows_says_why() {
     window.close();
     assert_eq!(window.end, Some(2));
     assert_eq!(pc.read(WORKBOOK), None, "nobody has saved in it");
+}
+
+/// Excel has it by now, or she reads the list that stands there before Excel does. Then nobody wants to hear that it was slow.
+#[test]
+fn what_excel_did_not_do_is_no_news_any_more() {
+    let pc = pc_with(SHOP);
+    let mut has_it = open(&pc);
+    pc.open(WORKBOOK, EXCEL, Hold::Firm);
+    has_it.on(Event::Look);
+    for late in [Event::NoAnswer, Event::NotOpened(1155)] {
+        let page = has_it.page.clone();
+        has_it.on(late);
+        assert_eq!((&has_it.page, &*has_it.acts), (&page, &[][..]));
+    }
+
+    let mut goes_on = open(&pc_with_an_unwritten_price());
+    goes_on.press(id::ANSWER);
+    goes_on.on(Event::NoAnswer);
+    assert_eq!(goes_on.page.name, "changed-3");
 }
 
 /// She goes on with old work, and Windows cannot start Excel.
@@ -593,6 +705,21 @@ fn a_click_on_try_again_never_writes() {
     assert_eq!(pc.read(CSV).unwrap(), SHOP.as_bytes());
 }
 
+/// One window has one CSV. Whoever drops another file on it opens nothing, and a click that is on its way still counts.
+#[test]
+fn a_window_that_has_a_csv_opens_no_other_one() {
+    let asks_for_letters = Pc::new();
+    asks_for_letters.write(CSV, KISS);
+    for pc in [pc_with(SHOP), asks_for_letters] {
+        let mut window = open(&pc);
+        let page = window.page.clone();
+        let other = Event::Open("C:/Users/Sara/Documents/staff.csv".into());
+        assert_eq!(window.session.busy(&other), None);
+        window.on(other);
+        assert_eq!((&window.page, &*window.acts), (&page, &[][..]));
+    }
+}
+
 // ---- from the first window
 
 #[test]
@@ -675,4 +802,24 @@ fn a_csv_that_is_lost_comes_home_before_anything_else() {
     assert_eq!(window.page.name, "waiting");
     assert_eq!(pc.read(CSV).unwrap(), ONE);
     assert_eq!(asked_for(&window.acts), Some(WORKBOOK.into()));
+}
+
+/// It was lost by a writing. What she had wanted to write is still in the workbook, so that is asked next.
+#[test]
+fn when_the_csv_is_home_she_is_asked_about_her_work() {
+    let pc = pc_with(SHOP);
+    pc.run(|world| {
+        let mut office = Office::of(&pc, CSV, Window::open(world, CSV, None));
+        office.types(&[(2, 3, price("3.5"))]);
+        pc.at("swap products.csv", Break::Gone);
+        office.writes();
+    });
+    pc.switch_on();
+    pc.guard("C:/Users/Sara/Documents", Trouble::NoRight);
+    let mut window = open(&pc);
+    assert_eq!((window.page.name, pc.read(CSV)), ("lost", None));
+    pc.unguard();
+    window.press(id::MAIN);
+    assert_eq!(window.page.name, "again");
+    assert_eq!(pc.read(CSV).unwrap(), SHOP.as_bytes());
 }

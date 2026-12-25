@@ -253,6 +253,28 @@ fn only_equal_questions_are_answered_together() {
     assert_eq!(office.list(), list);
 }
 
+/// She leaves the first question open and answers the second one for all that are like it. The third one is another question, and it still comes.
+#[test]
+fn an_answer_for_all_counts_for_those_before_it_too() {
+    let mut office = Office::open(&pc_with(PRICES), CSV);
+    let hidden = |number: &str| json!(["s", format!("\u{200e}{number}")]);
+    office.types(&[
+        (2, 3, hidden("14")),
+        (3, 3, hidden("47")),
+        (4, 3, hidden("46380")),
+    ]);
+    office.window.press(id::DECIDE);
+    office
+        .window
+        .press(answer(&office, "Type it again in Excel"));
+    assert!(title(&office).contains("Question 2 of 3"));
+    office.window.tick();
+    let pressed = office.window.page.main.expect("one is suggested");
+    office.window.press(pressed);
+    assert_eq!(office.name(), "ask");
+    assert_eq!(answers(&office)[0], "Keep 5.00");
+}
+
 /// The box is for this question. The next one begins without it.
 #[test]
 fn the_box_for_the_others_does_not_stay_ticked() {

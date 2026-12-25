@@ -559,6 +559,7 @@ fn the_list_can_be_copied_and_searched() {
     office.types(&cells);
     assert_eq!(office.name(), "changed-300");
     let all = office.window.rows().len();
+    office.window.select(5);
     office.window.press(id::COPY);
     let [Act::Copy(copied)] = &office.window.acts[..] else {
         panic!("{:?}", office.window.acts);
@@ -567,8 +568,11 @@ fn the_list_can_be_copied_and_searched() {
     assert!(copied.lines().count() > 40, "{copied}");
 
     // two letters, typed faster than the list is made: both carry the number of the page that stood there
+    let marked = |office: &Office| office.window.page.list.clone().unwrap().selected;
+    assert_eq!(marked(&office), Some(5));
     let seen = office.window.page.turn;
     office.window.on(Event::Search(seen, "Item 4".into()));
+    assert_eq!(marked(&office), None, "another line stands there now");
     office.window.on(Event::Search(seen, "Item 40".into()));
     let found = office.window.rows().len();
     assert!(found < all, "{found} of {all}");
@@ -673,6 +677,23 @@ fn a_change_from_outside_is_seen_within_two_seconds() {
     assert!(office.says("The CSV is write-protected"));
 }
 
+/// Another program is just writing the CSV, and nobody can read it. Whether it is ours is said when it can be read again.
+#[test]
+fn a_csv_that_is_being_written_is_looked_at_again() {
+    let changed = "products.csv was changed in the meantime";
+    for (csv, is_ours) in [(SHOP.as_bytes(), true), (work::FOREIGN, false)] {
+        let mut office = shop();
+        office.pc.clock("2026-12-25T16:00:00");
+        office.pc.write(CSV, csv);
+        office.pc.open(CSV, "Access", Hold::Shut);
+        office.window.on(Event::Look);
+        assert!(!office.says(changed));
+        office.pc.close(CSV);
+        office.window.on(Event::Look);
+        assert_eq!(office.says(changed), !is_ours);
+    }
+}
+
 /// Each of these pages stands there until something happens. When nothing has happened, nothing is drawn.
 #[test]
 fn looking_changes_nothing_when_nothing_has_changed() {
@@ -689,4 +710,51 @@ fn looking_changes_nothing_when_nothing_has_changed() {
         let after = (office.window.page.clone(), work::everything(&office.pc));
         assert!(before == after, "{}", before.0.name);
     }
+}
+
+/// Every press, mark and tick carries the number of the page that she has seen. With the number of another page it does nothing, also when this page has the
+/// same button, box or line.
+#[test]
+fn an_event_of_another_page_does_nothing() {
+    let mut list = shop_with_a_new_price();
+    list.window.tick();
+    let mut asks = Office::open(&pc_with(SHOP), CSV);
+    let day = |number: &str| json!(["s", format!("\u{200e}{number}")]);
+    asks.types(&[(2, 3, day("14")), (3, 3, day("47"))]);
+    asks.window.press(id::DECIDE);
+    let mut undo = shop_with_a_new_price();
+    undo.writes();
+    undo.types(&[(2, 3, price("3.75"))]);
+    undo.writes();
+    undo.window.press(id::UNDO);
+
+    let mut kinds = [0; 4];
+    for mut office in [list, asks, undo] {
+        let (page, all) = (office.window.page.clone(), work::everything(&office.pc));
+        let numbers = (0..page.turn).chain([page.turn + 1, page.turn + 7]);
+        for number in numbers {
+            let presses = (0..100).filter(|id| page.offers(*id));
+            let mut events: Vec<Event> = presses.map(|id| Event::Press(number, id)).collect();
+            events.extend(page.tick.iter().map(|tick| Event::Tick(number, !tick.on)));
+            events.extend(page.list.iter().map(|_| Event::Select(number, 0)));
+            let choices = (0..page.choices.len()).filter(|line| *line != page.chosen);
+            events.extend(choices.map(|line| Event::Choose(number, line)));
+            for event in events {
+                kinds[match event {
+                    Event::Press(..) => 0,
+                    Event::Tick(..) => 1,
+                    Event::Select(..) => 2,
+                    _ => 3,
+                }] += 1;
+                assert_eq!(office.window.session.busy(&event), None, "{event:?}");
+                office.window.on(event);
+                assert_eq!(
+                    (&office.window.page, &*office.window.acts),
+                    (&page, &[][..])
+                );
+            }
+        }
+        assert!(work::everything(&office.pc) == all, "{}", page.name);
+    }
+    assert!(kinds.iter().all(|count| *count > 0), "{kinds:?}");
 }

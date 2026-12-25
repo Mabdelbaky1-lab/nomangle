@@ -200,6 +200,25 @@ fn a_second_file_waits_for_no_answer() {
     assert_eq!((office.name(), office.window.rows().len()), ("unclear", 1));
 }
 
+/// Nothing but questions: then the second file begins as the first one was, and her answers go into it.
+#[test]
+fn a_second_file_can_begin_with_questions_only() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.pc.write(CSV, FOREIGN);
+    let cells = [(2, 3, json!(["n", "46145", "date"]))];
+    office.types(&cells);
+    assert_eq!(office.name(), "conflict");
+    office.window.press(id::ANSWER);
+    assert_eq!(
+        (office.name(), office.text(SECOND)),
+        ("written", SHOP.into())
+    );
+    assert!(office.says("Questions still open: 1."));
+    assert_eq!(office.pc.read(CSV).unwrap(), FOREIGN);
+    office.types(&cells);
+    assert_eq!(office.name(), "unclear");
+}
+
 /// The other one has written, and nothing of hers is missing in the first file: there is nothing to save anywhere.
 #[test]
 fn a_foreign_csv_is_no_trouble_as_long_as_nothing_is_new() {
@@ -574,6 +593,17 @@ fn a_csv_that_is_lost_is_put_back_with_one_click() {
     assert_eq!(office.name(), "changed-3");
     assert_eq!(office.window.rows().len(), 2);
     office.writes();
+    assert_eq!(office.text(CSV), dearer().replace("5.00", "6.00"));
+
+    // the save from then was compared, so behind the next trouble nothing waits
+    office.types(&[(2, 3, price("3.75"))]);
+    office
+        .pc
+        .after("swap products.csv", |pc| pc.write(CSV, FOREIGN));
+    office.writes();
+    assert_eq!(office.name(), "check-after");
+    office.window.press(id::MAIN);
+    assert_eq!(office.name(), "undone");
     assert_eq!(office.text(CSV), dearer().replace("5.00", "6.00"));
 }
 

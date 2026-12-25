@@ -407,6 +407,21 @@ fn with_the_old_order_only_the_price_is_new() {
     assert_eq!(office.text(CSV), SHOP.replace("5.00", "6.00"));
 }
 
+/// She asks for the new order and then answers a question. The second click does not take back the first one.
+#[test]
+fn an_answer_leaves_the_order_as_she_wants_it() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let bread = json!([4, {"3": a_date()}]);
+    office.makes(&[json!(1), json!(3), json!(2), bread]);
+    office.window.press(id::ORDER);
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "sorted");
+    assert!(office.says("The rows are written in the new order."));
+    office.writes();
+    assert_eq!(office.text(CSV), SORTED);
+}
+
 /// Nobody remembers for her which order she wanted. It stands in the file, and there it is read.
 #[test]
 fn the_order_is_the_one_of_the_file() {
