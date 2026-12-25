@@ -1,0 +1,441 @@
+//! The save after a writing, in words: chapter 5 of the plan. Now the CSV on the disk is not the one that the workbook was made from, and everything that the
+//! window says is about the one on the disk. The 576 saves of file 17 are in `second_save.rs`; here stands one short story for each rule.
+
+mod checks;
+mod fake;
+mod office;
+mod real;
+mod window;
+mod work;
+
+use nomangle_flow::page::id;
+use nomangle_flow::session::Act;
+use nomangle_flow::texts::unframed;
+use serde_json::{Value, json};
+
+use fake::Pc;
+use office::{Office, SHOP, pc_with, price};
+use real::common; // `real::excel` looks for it here
+use window::Window;
+use work::{CSV, WORKBOOK, files_of, folder_of};
+
+/// Olive oil costs 3.50, and that is written.
+fn shop_with_a_written_price() -> Office {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.types(&[(2, 3, price("3.5"))]);
+    office.writes();
+    assert_eq!(office.text(CSV), dearer());
+    office
+}
+
+fn dearer() -> String {
+    SHOP.replace("3.00", "3.50")
+}
+
+/// Sorted by the name: milk, oil, bread.
+fn sorted() -> Vec<Value> {
+    [1, 3, 2, 4].map(|row| json!(row)).into()
+}
+
+const SORTED: &str =
+    "no,name,price\r\n0418,Oat milk,4.00\r\n0417,Olive oil,3.00\r\n0419,Rye bread,5.00\r\n";
+
+/// The next morning. She opens the CSV again and goes on with the old workbook, when she is asked.
+fn next_morning(pc: &Pc) -> Office {
+    pc.switch_on();
+    pc.clock("2026-12-27T08:00:00");
+    let mut window = Window::open(pc.start(), CSV, None);
+    if window.page.name == "again" {
+        window.press(id::ANSWER);
+    }
+    Office::of(pc, CSV, window)
+}
+
+/// The date that Excel makes of 3.5 in some countries.
+fn a_date() -> Value {
+    json!(["n", "46145", "date"])
+}
+
+// ---- what stands in the CSV now
+
+#[test]
+fn keep_means_what_stands_in_the_csv_now() {
+    let mut office = shop_with_a_written_price();
+    office.types(&[(2, 3, a_date())]);
+    assert_eq!(
+        office.name(),
+        "back",
+        "without an answer 3.00 would stand there"
+    );
+    assert!(!office.window.has(id::MAIN));
+    let first = "Please answer the questions first. Without your answers, something that is in the CSV already would go back. Decide now";
+    assert_eq!(office.window.lines(), [first]);
+
+    office.window.press(id::DECIDE);
+    let answers = &office.window.page.answers;
+    assert_eq!(unframed(&answers[0].text), "Keep 3.50");
+    assert_eq!(office.window.page.main, Some(id::ANSWER));
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "same");
+    assert_eq!(office.text(CSV), dearer());
+}
+
+/// The other way: an open question about another row takes nothing back, so what is clear may be written.
+#[test]
+fn a_question_about_something_else_does_not_stop_the_writing() {
+    let mut office = shop_with_a_written_price();
+    office.types(&[(2, 3, price("3.5")), (3, 3, a_date()), (4, 3, price("6"))]);
+    assert_eq!(office.name(), "unclear");
+    office.writes();
+    assert_eq!(office.text(CSV), dearer().replace("5.00", "6.00"));
+    assert!(office.says("Questions still open: 1."));
+}
+
+/// A new row is written, and then one value in it is not clear any more. The row would go out of the CSV without a word.
+#[test]
+fn a_written_row_does_not_go_out_because_of_a_question() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let row = |price: Value| json!([null, {"1": ["s", "0420"], "2": ["s", "Salt"], "3": price}]);
+    let sheet = |price: Value| [json!(1), json!(2), json!(3), json!(4), row(price)];
+    office.makes(&sheet(price("1.5")));
+    office.writes();
+    let with_salt = format!("{SHOP}0420,Salt,1.50\r\n");
+    assert_eq!(office.text(CSV), with_salt);
+
+    office.makes(&sheet(a_date()));
+    assert_eq!(office.name(), "back");
+    assert!(!office.window.has(id::MAIN));
+    office.window.press(id::HARMLESS);
+    office.makes(&sheet(price("1.75")));
+    // nobody can know a row again that was added in Excel, except by what stands in it
+    let list = [
+        "5 | Salt | new row | – | 0420, 1.75",
+        " | Salt | row removed | 0420, 1.50 | –",
+    ];
+    assert_eq!(office.list(), list);
+    office.writes();
+    assert_eq!(office.text(CSV), with_salt.replace("1.50", "1.75"));
+}
+
+/// Two new columns with the same title. The second one goes out again, and not the first.
+#[test]
+fn two_new_columns_with_one_title_are_told_apart() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let with = |columns: &[(&str, &str)]| -> Vec<Value> {
+        let rows = (1..=4).map(|row| {
+            let cells = columns.iter().map(|(place, value)| {
+                let text = if row == 1 { "note" } else { value };
+                ((*place).to_owned(), json!(["s", text]))
+            });
+            json!([row, cells.collect::<serde_json::Map<_, _>>()])
+        });
+        rows.collect()
+    };
+    office.makes(&with(&[("4", "one"), ("5", "two")]));
+    assert_eq!(office.name(), "unclear");
+    let both_go_in = |office: &mut Office| {
+        office.window.press(id::DECIDE);
+        for letter in ["D", "E"] {
+            let head = format!("There is a new column: {letter}");
+            assert_eq!(office.window.headline(), head);
+            office.window.press(id::ANSWER + 1);
+        }
+    };
+    both_go_in(&mut office);
+    office.writes();
+    let both = "no,name,price,note,note\r\n0417,Olive oil,3.00,one,two\r\n\
+        0418,Oat milk,4.00,one,two\r\n0419,Rye bread,5.00,one,two\r\n";
+    assert_eq!(office.text(CSV), both);
+
+    // nobody can say which of the two an answer was for, so it does not count for the next save. And without one, both would go out of the file
+    office.makes(&with(&[("4", "one"), ("5", "three")]));
+    assert_eq!(office.name(), "back");
+    assert!(!office.window.has(id::MAIN));
+    both_go_in(&mut office);
+    let list = [
+        "2 | Olive oil | E | two | three",
+        "3 | Oat milk | E | two | three",
+        "4 | Rye bread | E | two | three",
+    ];
+    assert_eq!(office.list(), list);
+    office.writes();
+    assert_eq!(office.text(CSV), both.replace("two", "three"));
+}
+
+// ---- answers
+
+/// She has said once that this column goes into the CSV. Nobody asks her twice: not after the next save, and not tomorrow.
+#[test]
+fn an_answer_counts_for_every_later_save() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let kept = [(2, 3, a_date())];
+    office.types(&kept);
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "same");
+
+    office.types(&[kept[0].clone(), (4, 3, price("6"))]);
+    assert_eq!(office.name(), "changed-3", "{:?}", office.list());
+    assert_eq!(office.list(), ["4 | Rye bread | price | 5.00 | 6.00"]);
+    office.window.close();
+    office.closes_excel();
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.window.end, Some(4));
+
+    let office = next_morning(&office.pc);
+    assert_eq!(office.name(), "changed-3");
+    assert_eq!(office.list(), ["4 | Rye bread | price | 5.00 | 6.00"]);
+}
+
+/// The same place, another value: that is another question.
+#[test]
+fn an_answer_does_not_count_for_another_value() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.types(&[(2, 3, a_date())]);
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "same");
+    office.types(&[(2, 3, json!(["n", "46146", "date"]))]);
+    assert_eq!(office.name(), "unclear");
+}
+
+// ---- whose CSV is it?
+
+/// A row is removed and written. Then she begins anew from the CSV, and brings back the very first version. Nobody knows any more which of its rows is which
+/// one in this workbook, so nothing is written over it.
+#[test]
+fn a_csv_whose_rows_nobody_knows_is_not_written_over() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&[json!(1), json!(3), json!(4)]);
+    assert_eq!(office.list().len(), 1);
+    office.writes();
+    let without_oil = SHOP.replace("0417,Olive oil,3.00\r\n", "");
+    assert_eq!(office.text(CSV), without_oil);
+    office.closes_excel();
+    assert_eq!(office.window.end, Some(0));
+
+    let mut office = next_morning(&office.pc);
+    assert_eq!(office.opened, without_oil.as_bytes(), "a new workbook");
+    office.types(&[(2, 3, price("4.5"))]);
+    office.writes();
+    office.window.press(id::UNDO);
+    let oldest = office.window.page.choices.len() - 1;
+    office.window.choose(oldest);
+    office.writes();
+    assert_eq!((office.name(), office.text(CSV)), ("undone", SHOP.into()));
+
+    office.types(&[(2, 3, price("4.5"))]);
+    assert_eq!(office.name(), "conflict");
+    assert_eq!(office.text(CSV), SHOP);
+    // her work goes into a second file, and the first one stays
+    office.window.press(id::ANSWER);
+    let second = "C:/Users/Sara/Documents/products (my changes).csv";
+    assert_eq!(office.text(second), without_oil.replace("4.00", "4.50"));
+    assert_eq!(office.text(CSV), SHOP);
+}
+
+/// Our note about the rows is gone. The CSV is ours, but which of its rows is which?
+#[test]
+fn without_the_note_about_the_rows_nothing_is_written() {
+    let mut office = shop_with_a_written_price();
+    let notes = files_of(&office.pc, CSV).into_iter();
+    let notes: Vec<String> = notes.filter(|name| name.starts_with("rows-")).collect();
+    assert!(!notes.is_empty());
+    for note in notes {
+        office.pc.write(folder_of(CSV).join(note), "{");
+    }
+    office.types(&[(2, 3, price("3.5")), (4, 3, price("6"))]);
+    assert_eq!(office.name(), "conflict");
+    assert_eq!(office.text(CSV), dearer());
+}
+
+/// Undo changes the CSV and not the workbook. So the next save shows all of it once more, and she can write it again.
+#[test]
+fn after_undo_the_next_save_shows_everything_again() {
+    let mut office = shop_with_a_written_price();
+    office.window.press(id::UNDO);
+    office.writes();
+    assert_eq!((office.name(), office.text(CSV)), ("undone", SHOP.into()));
+    assert_eq!(
+        office.window.acts,
+        [],
+        "the next step is in our window or in Excel"
+    );
+    office.types(&[(2, 3, price("3.5"))]);
+    assert_eq!(office.list(), ["2 | Olive oil | price | 3.00 | 3.50"]);
+    office.writes();
+    assert_eq!(office.text(CSV), dearer());
+
+    // the same when she closes Excel and comes back tomorrow
+    office.window.press(id::UNDO);
+    office.writes();
+    office.closes_excel();
+    assert_eq!(office.name(), "close-unwritten");
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.window.end, Some(4));
+    let office = next_morning(&office.pc);
+    assert_eq!(office.list(), ["2 | Olive oil | price | 3.00 | 3.50"]);
+}
+
+/// Undo of Undo, and so on. A version that stands in the CSV already is not offered.
+#[test]
+fn every_undo_can_be_undone() {
+    let mut office = shop_with_a_written_price();
+    let rounds = [(1, SHOP.to_owned()), (1, dearer()), (2, SHOP.to_owned())];
+    for (versions, csv) in rounds {
+        office.window.press(id::UNDO);
+        assert_eq!(office.window.page.choices.len(), versions);
+        office.writes();
+        assert_eq!((office.name(), office.text(CSV)), ("undone", csv));
+    }
+}
+
+// ---- the order of the rows
+
+/// Sorting changes nothing in the file, and the window says so also when nothing else is new.
+#[test]
+fn sorting_is_no_change_until_she_wants_it() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&sorted());
+    assert_eq!(office.name(), "same");
+    let keeps =
+        "You sorted the list by name. The file keeps its old order. Write the new order too";
+    assert!(office.says(keeps), "{:?}", office.window.lines());
+
+    office.window.press(id::ORDER);
+    assert_eq!(office.name(), "sorted");
+    assert_eq!(office.window.rows().len(), 0, "no value is another one");
+    assert!(office.says("The rows are written in the new order. Keep the old order"));
+    office.window.press(id::ORDER);
+    assert_eq!(office.name(), "same", "she has thought again");
+    assert!(office.says(keeps));
+
+    office.window.press(id::ORDER);
+    office.writes();
+    assert_eq!(office.text(CSV), SORTED);
+    assert_eq!(office.name(), "written");
+}
+
+#[test]
+fn with_the_old_order_only_the_price_is_new() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let dearer_bread = json!([4, {"3": price("6")}]);
+    office.makes(&[json!(1), json!(3), json!(2), dearer_bread]);
+    assert_eq!(office.name(), "sorted");
+    office.writes();
+    assert_eq!(office.text(CSV), SHOP.replace("5.00", "6.00"));
+}
+
+/// Nobody remembers for her which order she wanted. It stands in the file, and there it is read.
+#[test]
+fn the_order_is_the_one_of_the_file() {
+    let with_bread_for = |number: &str| {
+        let bread = json!([4, {"3": price(number)}]);
+        [json!(1), json!(3), json!(2), bread]
+    };
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&sorted());
+    office.window.press(id::ORDER);
+    office.writes();
+    assert_eq!(office.text(CSV), SORTED);
+    office.makes(&with_bread_for("6"));
+    office.closes_excel();
+    office.window.press(id::HARMLESS);
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.window.end, Some(4));
+
+    // she goes on, and one line of the file becomes another one
+    let mut office = next_morning(&office.pc);
+    assert_eq!(office.list(), ["4 | Rye bread | price | 5.00 | 6.00"]);
+    let calm = "Nothing is written yet. Everything else in the file stays exactly as it is.";
+    assert_eq!(office.window.lines(), [calm], "the order is no news");
+    office.writes();
+    assert_eq!(office.text(CSV), SORTED.replace("5.00", "6.00"));
+
+    // now with Undo in between: the old order stands in the file again, and with it the link
+    office.window.press(id::UNDO);
+    let oldest = office.window.page.choices.len() - 1;
+    office.window.choose(oldest);
+    office.writes();
+    assert_eq!(office.text(CSV), SHOP);
+    office.closes_excel();
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.window.end, Some(4));
+    let mut office = next_morning(&office.pc);
+    assert!(office.window.has(id::ORDER), "{:?}", office.window.lines());
+    office.writes();
+    assert_eq!(office.text(CSV), SHOP.replace("5.00", "6.00"));
+}
+
+/// The new order was written, and the next workbook is made from that file. For it this order is the old one.
+#[test]
+fn a_new_workbook_begins_with_the_order_of_the_file() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&sorted());
+    office.window.press(id::ORDER);
+    office.writes();
+    office.closes_excel();
+    assert_eq!(office.window.end, Some(0));
+    let mut office = next_morning(&office.pc);
+    assert_eq!(office.opened, SORTED.as_bytes());
+    office.types(&[]);
+    assert_eq!(office.name(), "same");
+    assert!(!office.window.has(id::ORDER));
+    office.makes(&[json!(1), json!(3), json!(2), json!(4)]);
+    assert!(office.window.has(id::ORDER));
+}
+
+// ---- going on
+
+/// Everything that is new stands in the list as soon as the window is there, but it is never written by itself: also with the box ticked.
+#[test]
+fn going_on_shows_and_does_not_write() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.types(&[(2, 3, price("3.5"))]);
+    office.window.tick();
+    office.window.press(id::HARMLESS);
+    office.closes_excel();
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.window.end, Some(4));
+
+    let mut office = next_morning(&office.pc);
+    assert_eq!(office.name(), "changed-3");
+    assert_eq!(office.window.is_ticked(), Some(true));
+    assert_eq!(office.text(CSV), SHOP);
+    office.types(&[(2, 3, price("3.5")), (4, 3, price("6"))]);
+    let both = dearer().replace("5.00", "6.00");
+    assert_eq!((office.name(), office.text(CSV)), ("written", both));
+}
+
+/// The box is ticked, and she saves the same thing once more after "Not now".
+#[test]
+fn saving_the_same_again_is_no_yes() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let workbook = office::typed(&office.table(), &[(2, 3, price("3.5"))]);
+    office.saves(workbook.clone());
+    office.window.tick();
+    office.window.press(id::HARMLESS);
+    office.saves(workbook);
+    assert_eq!(
+        (office.name(), office.text(CSV)),
+        ("changed-3", SHOP.into())
+    );
+}
+
+/// Our program was ended behind the writing, before it could note anything else. The CSV is right, and nothing is new.
+#[test]
+fn a_writing_that_was_cut_off_is_finished_by_the_next_start() {
+    let pc = pc_with(SHOP);
+    pc.run(|world| {
+        let mut office = Office::of(&pc, CSV, Window::open(world, CSV, None));
+        office.types(&[(2, 3, price("3.5"))]);
+        pc.at("swap products.csv", fake::Break::After);
+        office.writes();
+    });
+    assert_eq!(pc.read(CSV).unwrap(), dearer().as_bytes());
+    let mut office = next_morning(&pc);
+    let workbook = pc.read(WORKBOOK).unwrap();
+    office.saves(workbook);
+    assert_eq!(office.name(), "same", "{:?}", office.list());
+    assert!(!office.window.acts.contains(&Act::Appear));
+}

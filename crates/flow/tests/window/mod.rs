@@ -83,10 +83,7 @@ impl Window {
     /// Work that lasts longer than a second has this page. It stands there until another one comes, there is nothing to press on it, and the X counts for no
     /// other one.
     fn comes_behind(&self, busy: &Page, before: u32) {
-        checks::check(busy.name, busy);
-        let mut buttons = busy.buttons.iter().chain(&busy.foot);
-        let something = buttons.find(|button| button.enabled);
-        assert_eq!(something, None, "{}", busy.name);
+        checks::check_busy(busy);
         assert!(busy.turn > before, "{} has the old turn", busy.name);
         if self.end.is_none() {
             assert!(self.page.turn > busy.turn, "{} stays for ever", busy.name);

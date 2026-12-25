@@ -218,6 +218,7 @@ pub fn writing(w: Words, file: &str, now: &Page) -> Page {
         let buttons = buttons.iter().cloned();
         buttons.map(|button| button.when(false)).collect()
     };
+    let is_there = |main: &u16| now.buttons.iter().any(|button| button.id == *main);
     Page {
         lines: vec![w.s("busy.write", &[("file", &isolated(file))])],
         small: vec![],
@@ -225,6 +226,7 @@ pub fn writing(w: Words, file: &str, now: &Page) -> Page {
         answers: vec![],
         foot: grey(&now.foot),
         buttons: grey(&now.buttons),
+        main: now.main.filter(is_there),
         ..now.clone()
     }
 }

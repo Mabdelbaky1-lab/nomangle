@@ -16,6 +16,24 @@ pub fn check(what: &str, page: &Page) {
     the_list_fits_its_columns(what, page);
 }
 
+/// The page that stands there while something lasts longer than a second. Nobody can press anything on it, and nothing on it points to a button that is gone.
+pub fn check_busy(page: &Page) {
+    let what = format!("{}, busy", page.name);
+    no_sentence_is_empty_or_has_a_hole(&what, page);
+    every_value_keeps_its_direction(&what, page);
+    every_number_stands_once(&what, page);
+    no_letter_for_alt_stands_twice(&what, page);
+    the_list_fits_its_columns(&what, page);
+
+    let mut buttons = page.buttons.iter().chain(&page.foot);
+    let something = buttons.find(|button| button.enabled);
+    assert_eq!(something, None, "{what}");
+    let ids: Vec<u16> = page.buttons.iter().map(|button| button.id).collect();
+    assert_eq!(controls(page).len(), ids.len() + page.foot.len(), "{what}");
+    assert!(page.main.is_none_or(|main| ids.contains(&main)), "{what}");
+    assert_eq!(page.close, id::HARMLESS, "{what}");
+}
+
 /// Everything on a page that a person can press, with its number.
 fn controls(page: &Page) -> Vec<u16> {
     let buttons = page

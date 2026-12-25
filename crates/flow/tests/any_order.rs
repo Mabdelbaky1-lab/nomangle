@@ -103,7 +103,7 @@ impl Play {
         let is_late = turn_of(&event).is_some_and(|turn| turn != page.turn);
         let busy = window.session.busy(&event);
         if let Some(page) = &busy {
-            checks::check("busy", page);
+            checks::check_busy(page);
         }
         window.on(event);
         self.seen.insert(window.page.name);
