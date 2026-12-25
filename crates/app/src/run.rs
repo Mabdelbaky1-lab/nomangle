@@ -8,7 +8,11 @@ use nomangle_flow::page::Page;
 use nomangle_flow::session::Event;
 use nomangle_flow::world::Lang;
 
+#[cfg(windows)]
+pub mod desk;
 pub mod front;
+#[cfg(windows)]
+pub mod this_pc;
 pub mod worker;
 
 /// What the second thread gets.

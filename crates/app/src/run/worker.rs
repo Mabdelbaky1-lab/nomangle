@@ -172,10 +172,9 @@ impl<M: Mind, H: Hands> Worker<M, H> {
                 self.do_all(acts)
             }
             Mail::Stirred => {
-                let now = self.start.elapsed();
-                self.watched
-                    .iter_mut()
-                    .for_each(|watched| watched.watch.stir(now));
+                if let Some(watched) = &mut self.watched {
+                    watched.watch.stir(self.start.elapsed());
+                }
                 Ok(())
             }
             Mail::Summoned => {
