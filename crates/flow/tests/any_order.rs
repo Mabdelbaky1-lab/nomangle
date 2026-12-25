@@ -95,7 +95,7 @@ struct Play {
     /// What stands in every workbook that she has saved.
     saved: HashMap<Vec<u8>, Sheet>,
     window: Known,
-    /// The CSVs for which she has seen a mark at "Always write this file without asking".
+    /// The CSVs that may be written without a question: she has put the mark there, or has seen it.
     always: BTreeSet<PathBuf>,
     /// She has asked for the new order once.
     has_ordered: bool,
@@ -310,6 +310,10 @@ impl Play {
         let deletes = [("forget", id::ANSWER), ("remove", id::MAIN)];
         let deletes = deletes.map(|(name, id)| (name, Event::Press(page.turn, id)));
         self.has_deleted |= deletes.contains(&(page.name, event.clone()));
+        if event == Event::Tick(page.turn, true) {
+            // this counts, also when the power goes before the window can show it
+            self.always.extend(self.box_on(&page).map(|(csv, _)| csv));
+        }
         let is_busy = window.session.busy(&event).is_some();
         self.ask(page.clone(), event);
         window.on(self.asked.clone().unwrap().1);
@@ -471,25 +475,29 @@ impl Play {
         self.sees_a_box(&window.page);
     }
 
-    /// "Always write this file without asking" belongs to one CSV: the one of the window, or the chosen one on the start page.
     fn sees_a_box(&mut self, page: &Page) {
+        match self.box_on(page) {
+            Some((csv, true)) => drop(self.always.insert(csv)),
+            Some((csv, false)) => drop(self.always.remove(&csv)),
+            None => {}
+        }
+    }
+
+    /// "Always write this file without asking" belongs to one CSV: the one of the window, or the chosen one on the start page. And is there a mark in it?
+    fn box_on(&self, page: &Page) -> Option<(PathBuf, bool)> {
         let always = Lang::ALL.map(|lang| Words(lang).t("changed.always", &[]));
-        let seen = page.tick.as_ref();
-        let Some(tick) = seen.filter(|tick| always.contains(&tick.text)) else {
-            return;
-        };
+        let tick = page.tick.as_ref()?;
+        if !always.contains(&tick.text) {
+            return None;
+        }
         let csv = match (page.name, &page.list) {
             ("home", Some(list)) => {
-                let row = list.selected.and_then(|at| list.rows.get(at));
-                row.and_then(|row| Some(row.cells[0].whole.clone()?.into()))
+                let row = list.rows.get(list.selected?)?;
+                row.cells[0].whole.clone()?.into()
             }
-            _ => self.its_csv(),
+            _ => self.its_csv()?,
         };
-        if tick.on {
-            self.always.extend(csv);
-        } else if let Some(csv) = csv {
-            self.always.remove(&csv);
-        }
+        Some((csv, tick.on))
     }
 
     fn next_event(&mut self, window: &Window) -> Option<Event> {
