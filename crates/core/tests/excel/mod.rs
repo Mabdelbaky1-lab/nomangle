@@ -1,4 +1,5 @@
 //! A workbook as Excel saves it after some work, made from the short form of a sheet that `vectors/README.md` describes.
+#![allow(dead_code)]
 
 use std::io::{Cursor, Read};
 

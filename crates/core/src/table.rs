@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::fields::MOST_CELLS;
 use crate::forms::find_forms;
 use crate::*;
 
@@ -57,6 +58,19 @@ pub struct Note {
     pub forms: Vec<Form>,
 }
 
+impl Note {
+    /// Does it belong to this CSV, and do we understand it?
+    fn fits(&self, sha256: &str) -> Result<(), Refused> {
+        if self.rules > RULES {
+            return Err(Refused::NewerRules);
+        }
+        if self.sha256 != sha256 {
+            return Err(Refused::CsvChanged);
+        }
+        Ok(())
+    }
+}
+
 pub enum Open<'a> {
     /// `system`: the old alphabet of this Windows. The other two are there when the person has chosen them.
     First {
@@ -90,6 +104,10 @@ impl Table {
         if data.len() as u64 > limits.csv_bytes {
             return Err(Refused::TooBig);
         }
+        let sha256 = fingerprint(&data);
+        if let Open::Again(note) = how {
+            note.fits(&sha256)?;
+        }
         find_kind(&data)?;
         let letters = letters_of(&data, &how)?;
         let mut text = read_text(&data, letters)?;
@@ -107,8 +125,13 @@ impl Table {
         if width > MOST_COLUMNS {
             return Err(Refused::TooManyColumns(width));
         }
+        // one very long row makes a wide sheet of all others
+        let cells = rows.len().saturating_mul(width);
+        if cells > MOST_CELLS * 4 {
+            return Err(Refused::TooManyCells(cells));
+        }
         let mut table = Table {
-            sha256: fingerprint(&data),
+            sha256,
             data,
             letters,
             prefix,
@@ -179,6 +202,22 @@ impl Table {
 
     pub fn raw(&self, row: usize, column: usize) -> &str {
         self.field(row, column).unwrap_or_default()
+    }
+
+    /// Every field of the file, as it stands there.
+    pub(crate) fn fields(&self) -> impl Iterator<Item = &str> {
+        let fields = self.rows.iter().flat_map(|row| &row.fields);
+        fields.map(|field| &self.text[field.clone()])
+    }
+
+    /// A whole row as it stands in the file, without its end.
+    pub(crate) fn row_text(&self, row: usize) -> &str {
+        let fields = self.rows.get(row).map_or(&[][..], |row| &row.fields);
+        match fields {
+            [] => "",
+            [only] => &self.text[only.clone()],
+            [first, .., last] => &self.text[first.start..last.end],
+        }
     }
 
     /// Every filled text of a column below the titles.
