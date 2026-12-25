@@ -58,17 +58,28 @@ impl Stage {
     }
 }
 
-/// The name of a control and of everything in it, in the order in which a reader comes to them.
+/// A scroll bar and what it is made of. Windows puts it into a long list, and names it in the language of the PC.
+const SCROLL_BAR: [UIA_CONTROLTYPE_ID; 3] = [
+    UIA_ScrollBarControlTypeId,
+    UIA_ButtonControlTypeId,
+    UIA_ThumbControlTypeId,
+];
+
+/// The name of a control and of everything of ours in it, in the order in which a reader comes to them.
 fn names(automation: &IUIAutomation, control: isize) -> Result<Vec<String>> {
     // SAFETY: only questions
     unsafe {
         let all = automation.CreateTrueCondition()?;
         let control = automation.ElementFromHandle(HWND(control as *mut _))?;
         let found = control.FindAll(TreeScope_Subtree, &all)?;
-        let parts = (0..found.Length()?).map(|at| found.GetElement(at)?.CurrentName());
-        parts
-            .map(|name| Ok(String::from_utf16_lossy(&name?)))
-            .collect()
+        let mut names = Vec::new();
+        for at in 0..found.Length()? {
+            let part = found.GetElement(at)?;
+            if at == 0 || !SCROLL_BAR.contains(&part.CurrentControlType()?) {
+                names.push(String::from_utf16_lossy(&part.CurrentName()?));
+            }
+        }
+        Ok(names)
     }
 }
 
