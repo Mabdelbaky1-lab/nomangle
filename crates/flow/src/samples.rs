@@ -9,7 +9,7 @@ use crate::page::{
     Answer, Button, Cell, Choice, Column, ColumnKind, Excerpt, Form, List, Page, Row, RowKind,
     Sign, Text, Tick, Tone, id,
 };
-use crate::texts::{Words, counted, counted_key, isolated, number};
+use crate::texts::{Words, counted, counted_key, isolated, number, size};
 use crate::world::Lang;
 
 /// One of `page::NAMES`. `None`: there is no drawing with this name.
@@ -53,6 +53,8 @@ pub fn hard(lang: Lang) -> Page {
 }
 
 const FILE: &str = "products.csv";
+/// All that lies in our folder.
+const SIZE: u64 = 40_000_000;
 
 fn pick(w: Words, english: &'static str, arabic: &'static str) -> &'static str {
     match w.0 {
@@ -867,7 +869,7 @@ fn damage(w: Words) -> Page {
 
 fn pc(w: Words) -> Page {
     let path = format!("C:\\Users\\Sara\\{}", w.app());
-    let size = w.t("pc.size", &[("size", &isolated("38 MB"))]);
+    let size = w.t("pc.size", &[("size", &isolated(&size(SIZE)))]);
     let folder = w.t("pc.folder", &[("path", &isolated(&path))]);
     let entry = w.t("pc.openwith", &[]);
     Page {
@@ -892,7 +894,7 @@ fn pc(w: Words) -> Page {
 }
 
 fn remove(w: Words) -> Page {
-    let size = isolated("38 MB");
+    let size = isolated(&size(SIZE));
     Page {
         headline: w.t("remove.head", &[]),
         lines: vec![w.s("remove.body", &[])],
