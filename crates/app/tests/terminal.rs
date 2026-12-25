@@ -1,9 +1,8 @@
-//! The commands, with the finished program and with a real terminal around it. A program that has windows gets no terminal from Windows, and no terminal waits
-//! for it. So neither its words nor the number at its end are a matter of course.
+//! The commands, with the finished program and with a real terminal around it. A program that has windows gets no terminal from Windows, and a terminal does not
+//! wait for it when somebody types its name. So neither its words nor the number at its end are a matter of course.
 #![cfg(windows)]
 
 use std::fs::{self, File, OpenOptions};
-use std::io::Write;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -19,12 +18,10 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// What `check` says about this file in every region: the zeros in front, and the title of the column in its own letters.
 const CSV: &str = "الرمز;Name\r\n0104;Clay cup\r\n0105;Date syrup\r\n";
-const SAID: [&str; 4] = [
-    "list (2).csv: 3 rows, 2 columns",
-    "0104 -> 104",
-    "الرمز",
-    "none of this happens",
-];
+const FIRST: &str = "list (2).csv: 3 rows, 2 columns";
+const LAST: &str = "none of this happens";
+const SAID: [&str; 3] = [FIRST, "0104 -> 104", LAST];
+const TITLE: &str = "الرمز";
 
 /// A folder with the CSV in it. The program is found by its name alone, as after an installation.
 struct Place(PathBuf);
@@ -75,8 +72,8 @@ impl Drop for Place {
     }
 }
 
-fn assert_says_everything(text: &str, place: &str) {
-    for part in SAID {
+fn assert_says(parts: &[&str], text: &str, place: &str) {
+    for part in parts {
         assert!(
             text.contains(part),
             "{place} does not say {part:?}: {text:?}"
@@ -84,19 +81,19 @@ fn assert_says_everything(text: &str, place: &str) {
     }
 }
 
-/// Stands in the log also when everything is right.
-fn learnt(what: &str) {
-    let _ = writeln!(std::io::stderr(), "learnt: {what}");
+fn assert_says_everything(text: &str, place: &str) {
+    assert_says(&SAID, text, place);
+    assert_says(&[TITLE], text, place);
 }
 
-/// The two ways of the first page, with the number for "done", for "nothing was touched" and for "no command of ours".
+/// The ways of the first page, with the number for "done", for "nothing was touched" and for "no command of ours". A script waits without `start` too.
 #[test]
 fn a_script_can_wait_for_the_end_and_gets_the_number() {
     let place = Place::new("script");
     let scripts = [
-        ("a.cmd", "start /wait nomangle"),
-        ("b.cmd", "start /b /wait nomangle"),
-        ("c.cmd", "nomangle"),
+        ("a.cmd", "nomangle"),
+        ("b.cmd", "start /wait nomangle"),
+        ("c.cmd", "start /b /wait nomangle"),
     ];
     for (name, start) in scripts {
         let lines = format!("@{start} %*\r\n@exit /b %errorlevel%\r\n");
@@ -110,10 +107,7 @@ fn a_script_can_wait_for_the_end_and_gets_the_number() {
         for (name, start) in scripts {
             let script = [&["/d", "/c", name], words].concat();
             let status = place.run("cmd", &script).status().unwrap();
-            match start.starts_with("start") {
-                true => assert_eq!(status.code(), Some(number), "{name}: {words:?}"),
-                false => learnt(&format!("without start: {status}, and {number} is right")),
-            }
+            assert_eq!(status.code(), Some(number), "{start}: {words:?}");
         }
 
         let line = words.join("' '");
@@ -122,7 +116,7 @@ fn a_script_can_wait_for_the_end_and_gets_the_number() {
         let output = place.run("powershell", &shell).output().unwrap();
         assert_eq!(output.status.code(), Some(number), "PowerShell: {words:?}");
         let said = String::from_utf8_lossy(&output.stdout);
-        assert_eq!(said.contains(SAID[0]), number == 0, "PowerShell: {said}");
+        assert_eq!(said.contains(FIRST), number == 0, "PowerShell: {said}");
     }
     assert_eq!(place.read("list (2).csv"), CSV);
     assert!(!place.0.join("home").exists(), "`check` keeps nothing");
@@ -141,13 +135,9 @@ fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
     for name in ["direct.txt", "waited.txt"] {
         assert_says_everything(&place.read(name), name);
     }
-    let (other, times) = (
-        place.read("other.txt").len(),
-        screen.matches(SAID[3]).count(),
-    );
-    learnt(&format!(
-        "start /wait, into a file: {other} letters. On the screen: {times} times"
-    ));
+    // Without /b, `start` keeps the file for itself, and the words come to the screen once more
+    assert_eq!(place.read("other.txt"), "");
+    assert_eq!(screen.matches(LAST).count(), 2);
 }
 
 /// Nobody would know that the words are lost. A full disk says no to them, and so does this file, which `<` opens only for reading.
@@ -161,20 +151,19 @@ fn words_that_the_file_does_not_take_stand_on_the_screen() {
     assert_eq!(place.read("list (2).csv"), CSV);
 }
 
-/// Both ways wait for the end. PowerShell reads what comes through a `|` with the letters of the terminal, and those are not UTF-8.
+/// Both ways wait for the end. PowerShell reads what comes through a `|` in the code page of the terminal, and that is seldom UTF-8. So only the second way
+/// shows an Arabic title for certain.
 #[test]
 fn powershell_shows_the_words_too() {
     let place = Place::new("letters");
-    for line in [
-        "nomangle check 'list (2).csv' | Out-Host",
-        "Start-Process nomangle 'check \"list (2).csv\"' -Wait -NoNewWindow",
-    ] {
+    let screen = |line| {
         let shell = ["powershell", "-NoProfile", "-NonInteractive", "-Command"];
-        let screen = place.screen_after(&[&shell[..], &[line]].concat());
-        assert!(screen.contains(SAID[0]), "{line}: {screen:?}");
-        let is_right = screen.contains(SAID[2]);
-        learnt(&format!("{line}: the Arabic title is right: {is_right}"));
-    }
+        place.screen_after(&[&shell[..], &[line]].concat())
+    };
+    let line = "nomangle check 'list (2).csv' | Out-Host";
+    assert_says(&SAID, &screen(line), line);
+    let line = "Start-Process nomangle 'check \"list (2).csv\"' -Wait -NoNewWindow";
+    assert_says_everything(&screen(line), line);
 }
 
 #[test]
@@ -199,7 +188,7 @@ fn the_other_half() {
     assert!(status.unwrap().success());
 
     let end = Instant::now() + Duration::from_secs(20);
-    while Instant::now() < end && !screen(&terminal()).contains(SAID[3]) {
+    while Instant::now() < end && !screen(&terminal()).contains(LAST) {
         thread::sleep(Duration::from_millis(100));
     }
     fs::write(place.0.join("screen.txt"), screen(&terminal())).unwrap();
