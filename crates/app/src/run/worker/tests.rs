@@ -351,6 +351,22 @@ fn a_save_comes_before_a_click_on_the_old_list() {
 }
 
 #[test]
+fn what_the_person_does_in_the_middle_of_the_work_is_heard_afterwards_in_its_order() {
+    let running = slow_comparison(false);
+    let done = [
+        Event::Tick(1, true),
+        Event::Select(1, 2),
+        press(1, id::COPY),
+    ];
+    for event in done.clone() {
+        running.tell(event);
+    }
+    assert_eq!(running.next(), "changed-3");
+    sleep(milliseconds(100));
+    assert_eq!(running.heard()[2..], done);
+}
+
+#[test]
 fn the_csv_is_looked_at_as_long_as_the_workbook_is_open() {
     let looks = Arc::new(Mutex::new(0));
     let counted = looks.clone();
