@@ -132,3 +132,24 @@ fn keep_the_entry_right(wish: Option<Lang>) {
         let _ = OpenWith::of_this_person().follow(&exe, shell::stands(&exe), lang); // no reason to refuse the work of the person
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn voice(words: &[&str]) -> (Lang, bool) {
+        let voice = Voice::of(&command::read(words.iter().map(OsString::from)));
+        (voice.lang, voice.has_a_window)
+    }
+
+    #[test]
+    fn a_terminal_speaks_arabic_only_when_it_is_told_to() {
+        assert_eq!(voice(&["check", "list.csv"]), (Lang::En, false));
+        assert_eq!(
+            voice(&["check", "list.csv", "--lang", "ar"]),
+            (Lang::Ar, false)
+        );
+        assert_eq!(voice(&["list.csv"]), (region::language(), true));
+        assert_eq!(voice(&["list.csv", "--lang", "ar"]), (Lang::Ar, true));
+    }
+}

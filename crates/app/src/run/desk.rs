@@ -69,19 +69,20 @@ pub fn run(
     others: Vec<PathBuf>,
     session: impl FnOnce(Wires) + Send + 'static,
 ) -> i32 {
-    let lang = wish.unwrap_or_else(region::language);
     let mailbox = channel();
-    let desk = Rc::new(Desk {
-        face: RefCell::default(),
-        front: Cell::default(),
-        orders: Orders::default(),
-        mail: mailbox.0.clone(),
-        lang: Cell::new(lang),
-        wish,
-        is_at_work: Cell::new(false),
-        code: Cell::new(None),
-    });
-    let ours = Window::open(lang, Fixed::default(), hears(&desk)).ok();
+    let desk = Desk::new(wish, mailbox.0.clone());
+    let ours = Window::open(desk.lang.get(), Fixed::default(), hears(&desk)).ok();
+    works(&desk, ours, others, mailbox, session)
+}
+
+/// `ours`: without it the plain window does the work.
+fn works(
+    desk: &Rc<Desk>,
+    ours: Option<Rc<Window>>,
+    others: Vec<PathBuf>,
+    mailbox: (Sender<Mail>, Receiver<Mail>),
+    session: impl FnOnce(Wires) + Send + 'static,
+) -> i32 {
     let wires = Wires {
         window: ours.as_ref().map(|window| window.handle().0 as isize),
         front: desk.front_for(ours.as_ref().map(|window| window.caller())),
@@ -99,7 +100,7 @@ pub fn run(
         window.run();
     }
     if desk.code.get().is_none() {
-        let window = Plain::new(desk.lang.get(), hears(&desk));
+        let window = Plain::new(desk.lang.get(), hears(desk));
         desk.sits_at(window.clone());
         let _ = window.run(); // an error is a window that was never seen, and then there is no number either
     }
@@ -117,6 +118,19 @@ fn hears(desk: &Rc<Desk>) -> impl Fn(Said) + 'static + use<> {
 }
 
 impl Desk {
+    fn new(wish: Option<Lang>, mail: Sender<Mail>) -> Rc<Desk> {
+        Rc::new(Desk {
+            face: RefCell::default(),
+            front: Cell::default(),
+            orders: Orders::default(),
+            mail,
+            lang: Cell::new(wish.unwrap_or_else(region::language)),
+            wish,
+            is_at_work: Cell::new(false),
+            code: Cell::new(None),
+        })
+    }
+
     fn front_for(&self, caller: Option<Caller>) -> super::worker::Front {
         let orders = self.orders.clone();
         Arc::new(move |order| {
@@ -278,3 +292,6 @@ impl Desk {
 fn number_of(error: &io::Error) -> i32 {
     error.raw_os_error().unwrap_or(INTERNAL_ERROR)
 }
+
+#[cfg(test)]
+mod tests;
