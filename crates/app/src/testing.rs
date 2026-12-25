@@ -6,6 +6,7 @@ use std::iter::successors;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -32,11 +33,19 @@ impl Drop for Folder {
     }
 }
 
-/// Ends all tests when this one still waits for a window after so many seconds. Without it the machine would wait too, until its time is over.
-pub struct Patience(#[expect(dead_code, reason = "its end is the message")] Sender<()>);
+/// One test after the other has the screen. A window that another one opens meanwhile would take the keyboard away from it.
+static SCREEN: Mutex<()> = Mutex::new(());
 
-impl Patience {
-    pub fn of(seconds: u64) -> Patience {
+pub struct Screen {
+    /// Its end is the message that the test is over.
+    _test: Sender<()>,
+    _mine: MutexGuard<'static, ()>,
+}
+
+impl Screen {
+    /// Ends all tests when this one still waits for a window after so many seconds. Without that the machine would wait too, until its time is over.
+    pub fn mine(seconds: u64) -> Screen {
+        let mine = SCREEN.lock().unwrap_or_else(PoisonError::into_inner); // a test that fails closes its window too
         let (test, end) = channel();
         let name = thread::current().name().unwrap_or_default().to_owned();
         thread::spawn(move || {
@@ -51,7 +60,10 @@ impl Patience {
                 std::process::exit(101);
             }
         });
-        Patience(test)
+        Screen {
+            _test: test,
+            _mine: mine,
+        }
     }
 }
 

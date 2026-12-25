@@ -7,7 +7,8 @@ use std::rc::Weak;
 use nomangle_flow::samples;
 
 use super::*;
-use crate::testing::Patience;
+use crate::kit::win32::text_of;
+use crate::testing::Screen;
 
 type Step = Box<dyn Fn(&Plain)>;
 
@@ -27,7 +28,7 @@ struct Story {
 
 /// One step after the other, each as soon as the page before it stands there. After the last one the box is closed.
 fn plays(steps: Vec<Step>) -> Story {
-    let _patience = Patience::of(60);
+    let _screen = Screen::mine(60);
     let itself: Rc<OnceCell<Weak<Plain>>> = Rc::default();
     let said: Rc<RefCell<Vec<Event>>> = Rc::default();
     let seen: Rc<RefCell<Vec<Seen>>> = Rc::default();

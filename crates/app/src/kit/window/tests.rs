@@ -10,7 +10,7 @@ use crate::kit::controls;
 use crate::kit::list;
 use crate::kit::parts::{Kind, wanted};
 use crate::kit::win32::{outer_style_of, send_text, send_to, style_of, text_of, window_area};
-use crate::testing::Patience;
+use crate::testing::Screen;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 /// How Windows sends a key: pressed now, or held down since the last time.
@@ -23,11 +23,12 @@ const NOTHING: [u16; 0] = [];
 struct Stage {
     window: Rc<Window>,
     said: Rc<RefCell<Vec<Event>>>,
-    _patience: Patience,
+    _screen: Screen,
 }
 
 impl Stage {
     fn new(lang: Lang) -> Stage {
+        let screen = Screen::mine(120);
         let said: Rc<RefCell<Vec<Event>>> = Rc::default();
         let known = said.clone();
         let out = move |said| match said {
@@ -42,7 +43,7 @@ impl Stage {
         Stage {
             window: Window::open(lang, fixed, out).unwrap(),
             said,
-            _patience: Patience::of(120),
+            _screen: screen,
         }
     }
 

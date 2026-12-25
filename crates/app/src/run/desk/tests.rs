@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use super::*;
 use crate::kit::draw::with_our_digits;
 use crate::kit::win32::{first_window, send, text_of};
-use crate::testing::Patience;
+use crate::testing::Screen;
 
 /// Ordered when the part of a test is over, so that the thread of the window never waits for ever. Any other end that the test has ordered comes first.
 const OVER: i32 = 99;
@@ -29,7 +29,7 @@ struct Player {
 }
 
 fn play(with_ours: bool, part: impl FnOnce(&Player) + Send + 'static) -> i32 {
-    let _patience = Patience::of(60);
+    let _screen = Screen::mine(60);
     let mailbox = channel();
     let desk = Desk::new(Some(Lang::En), mailbox.0.clone());
     let ours = with_ours.then(|| Window::open(Lang::En, Fixed::default(), hears(&desk)).unwrap());
