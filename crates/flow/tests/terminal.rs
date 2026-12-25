@@ -356,19 +356,24 @@ fn folder_said() -> String {
     folder_of(CSV).to_string_lossy().into_owned()
 }
 
+/// With the sign between folder and file that this system uses, as the program writes it.
+fn version_said(number: u32) -> String {
+    let path = folder_of(CSV).join(format!("backup-{number:04}.csv"));
+    path.to_string_lossy().into_owned()
+}
+
 #[test]
 fn undo_brings_back_the_version_from_before_and_the_next_one_takes_that_back() {
     let pc = pc_with_versions();
-    let kept = |number: u32| format!("{}/backup-000{number}.csv", folder_said());
     let line = |time: &str, number| {
-        let path = kept(number);
+        let path = version_said(number);
         format!(
             "products.csv is as it was {time}. The version from before this step is kept: {path}"
         )
     };
     assert_eq!(typed(&pc, undo()), (line("today at 09:20", 3), 0));
     assert_eq!(pc.read(CSV).unwrap(), TWO);
-    assert_eq!(pc.read(kept(3)).unwrap(), THREE);
+    assert_eq!(pc.read(version_said(3)).unwrap(), THREE);
     let log = pc.read(Path::new(HOME).join("log.txt")).unwrap();
     assert_eq!(log, b"2026-12-26T10:00:00 undone\r\n");
 
@@ -445,7 +450,7 @@ fn undo_leaves_what_somebody_else_has_written() {
 #[test]
 fn undo_says_why_it_was_not_possible() {
     let is_here = format!("The earlier versions are here: {}", folder_said());
-    let version = format!("{}/backup-0002.csv", folder_said());
+    let version = version_said(2);
     let cases: [(Act, &str, &str); 8] = [
         (
             |pc| pc.open(CSV, EXCEL, Hold::Firm),

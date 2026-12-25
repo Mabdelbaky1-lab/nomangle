@@ -196,8 +196,10 @@ fn no<T>(trouble: Trouble) -> io::Result<T> {
 /// A program of ours flies out of its work with this when the power goes, and nothing of it runs any more.
 struct Cut;
 
+/// Windows gives the root of a network folder a sign at its end, and other systems do not.
 fn letters(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/").to_lowercase()
+    let letters = path.to_string_lossy().replace('\\', "/").to_lowercase();
+    letters.trim_end_matches('/').into()
 }
 
 fn is_below(key: &str, folder: &str) -> bool {
