@@ -976,6 +976,12 @@ mod tests {
     }
 
     #[test]
+    fn half_a_pixel_is_a_whole_one() {
+        let at_125_percent = [1, 2, 15].map(|points| Scale(120).px(points));
+        assert_eq!(at_125_percent, [1, 3, 19]); // 1.25, 2.5 and 18.75
+    }
+
+    #[test]
     fn nothing_is_cut_off_and_nothing_stands_on_top_of_another() {
         for (what, page) in every_page() {
             for percent in [100, 125, 150, 200] {
@@ -1125,12 +1131,16 @@ mod tests {
     }
 
     #[test]
-    fn a_long_list_shows_twelve_lines_and_no_more() {
-        let mut page = samples::page("changed-3", Lang::En).expect("a page");
-        let list = page.list.as_mut().expect("a list");
-        list.rows = list.rows.iter().cycle().take(300_000).cloned().collect();
-        let layout = lay_out(&page, &Rough(Scale(96)), Scale(96), None);
-        assert_eq!(place(&layout, Part::List).h, 24 + 12 * 21);
+    fn a_list_has_room_for_one_line_more_and_never_for_more_than_twelve() {
+        let page = samples::page("changed-3", Lang::En).expect("a page");
+        for (lines, room) in [(1, 6), (7, 8), (11, 12), (300_000, 12)] {
+            let mut page = page.clone();
+            let list = page.list.as_mut().expect("a list");
+            list.rows = list.rows.iter().cycle().take(lines).cloned().collect();
+            let layout = lay_out(&page, &Rough(Scale(96)), Scale(96), None);
+            let list = place(&layout, Part::List);
+            assert_eq!(list.h, 24 + room * 21, "{lines} lines");
+        }
     }
 
     #[test]
