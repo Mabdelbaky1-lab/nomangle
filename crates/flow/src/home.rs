@@ -1,0 +1,498 @@
+//! The folder `NoMangle`: one folder for each CSV, the workbooks in which people work, and our own few files. `SPEC.md` 2 and 7.
+//!
+//! Only one program of ours works on a CSV at a time. So whoever wants to change something for one begins with [`Home::take`], and the CSV is his until
+//! `World::release` or the end of the program.
+//!
+//! What a break leaves is always in order, by three rules: a workbook stands in `file.json` before it gets its name; the old one is out of the way before
+//! that; and when two folders name the same workbook, it belongs to the one with the higher `turn`.
+
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use nomangle_core::Note;
+
+use crate::folder::{ANSWERS, Finished, Folder, NOTE, ORIGINAL, Old, Stopped, Workbook, Written};
+use crate::names::{self, name_of, sha256};
+use crate::own::{NotKept, Own, with_end};
+use crate::shared;
+use crate::texts::Words;
+use crate::world::{Trouble, World};
+
+const FILES: &str = "files";
+const WORKBOOKS: &str = "workbooks";
+
+/// So many old workbooks of one CSV stay, and always the very first one. The same numbers as for its versions.
+const KEEP: usize = 20;
+
+/// A CSV that is opened now, and what the engine has made of it.
+#[derive(Clone, Copy)]
+pub struct Fresh<'a> {
+    pub data: &'a [u8],
+    pub note: &'a Note,
+    pub workbook: &'a [u8],
+}
+
+/// Why there is no new workbook.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NoWorkbook {
+    /// Excel has the old one open, and nothing can take its place. Nothing was changed, so the program goes on with it.
+    InExcel,
+    NotKept(NotKept),
+    Stopped(Stopped),
+}
+
+impl From<NotKept> for NoWorkbook {
+    fn from(why: NotKept) -> NoWorkbook {
+        NoWorkbook::NotKept(why)
+    }
+}
+
+impl From<Stopped> for NoWorkbook {
+    fn from(why: Stopped) -> NoWorkbook {
+        NoWorkbook::Stopped(why)
+    }
+}
+
+/// Why nothing was deleted. The names are those of the CSV files.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NotRemoved {
+    /// Excel or another window of ours has it.
+    Open(String),
+    /// It has changes that are not in the CSV, or nobody has looked yet.
+    Pending(String),
+    NotKept(NotKept),
+}
+
+impl From<NotKept> for NotRemoved {
+    fn from(why: NotKept) -> NotRemoved {
+        NotRemoved::NotKept(why)
+    }
+}
+
+pub struct Home<'w, W>(pub &'w W);
+
+impl<W: World> Home<'_, W> {
+    // ---- which CSV has which folder
+
+    /// All folders, the one that was used last first. A folder whose `file.json` is damaged is not among them, and one that cannot be read at the moment
+    /// does not keep anybody from another CSV.
+    pub fn folders(&self) -> Result<Vec<Folder>, NotKept> {
+        let read = self.read_all()?.into_iter();
+        Ok(in_order(read.flatten().collect()))
+    }
+
+    /// For what is done with all of them. Here one that cannot be read is an error, or a file would be forgotten.
+    fn every_folder(&self) -> Result<Vec<Folder>, NotKept> {
+        let read = self.read_all()?.into_iter();
+        Ok(in_order(read.collect::<Result<_, _>>()?))
+    }
+
+    fn read_all(&self) -> Result<Vec<Result<Folder, NotKept>>, NotKept> {
+        let files = self.path(FILES);
+        let names = Own(self.0).names(&files)?.into_iter();
+        let read = names.filter_map(|name| Folder::read(self.0, &files.join(name)).transpose());
+        Ok(read.collect())
+    }
+
+    /// Only files with nearly the same name are compared on the disk: another one can lie on a server that does not answer, and that takes long.
+    pub fn find(&self, csv: &Path) -> Result<Option<Folder>, NotKept> {
+        let mut folders = self.folders()?;
+        let is_the_same = |folder: &Folder| {
+            may_be_one(&name_of(&folder.card.csv), &name_of(csv))
+                && self.0.same_file(&folder.card.csv, csv)
+        };
+        let at = folders.iter().position(|folder| folder.is_for(csv));
+        let at = at.or_else(|| folders.iter().position(is_the_same));
+        Ok(at.map(|at| folders.swap_remove(at)))
+    }
+
+    /// Takes a CSV for our program. `None`: another program of ours works on it. A CSV that we do not know yet gets a folder, but not on the disk.
+    ///
+    /// Its path is `card.csv` from now on, also when somebody has typed another one that leads to the same file: two programs with two paths would not see
+    /// each other.
+    pub fn take(&self, csv: &Path) -> Result<Option<Folder>, NotKept> {
+        let known = self.find(csv)?;
+        let csv = known.map_or_else(|| csv.to_path_buf(), |folder| folder.card.csv);
+        if !self.0.claim(&csv) {
+            return Ok(None);
+        }
+        // read again: until a moment ago another program may have worked on it
+        let folder = self.find(&csv).and_then(|known| match known {
+            Some(known) => Ok(known),
+            None => self.new_folder(&csv),
+        });
+        if folder.is_err() {
+            self.0.release(&csv);
+        }
+        folder.map(Some)
+    }
+
+    fn new_folder(&self, csv: &Path) -> Result<Folder, NotKept> {
+        let files = self.path(FILES);
+        let mut number = 1;
+        loop {
+            let path = files.join(names::folder(csv, number));
+            match Folder::read(self.0, &path)? {
+                // it could not be read a moment ago
+                Some(folder) if folder.is_for(csv) => return Ok(folder),
+                Some(_) => number += 1,
+                // without `file.json` it is a start that broke off, and that one is made again
+                None => return Ok(Folder::new(path, csv, self.0.now())),
+            }
+        }
+    }
+
+    // ---- opening
+
+    /// A new workbook for this CSV. The old one goes out of its way: into `workbooks\` when somebody has saved in it, else for good.
+    ///
+    /// -> its path. True: a workbook was found that nobody knows any more, because `file.json` cannot be read. It lies in `workbooks\` now.
+    pub fn open(
+        &self,
+        folder: &mut Folder,
+        fresh: Fresh<'_>,
+    ) -> Result<(PathBuf, bool), NoWorkbook> {
+        let own = Own(self.0);
+        let has_a_past = !own.names(&folder.path)?.is_empty();
+        let is_known = Folder::read(self.0, &folder.path)?.is_some();
+        folder.load(self.0)?;
+        own.make_folder(&folder.path)?;
+        self.clear(folder)?;
+        let is_found = has_a_past && !is_known && self.clear_unknown(folder)?;
+        own.remove(&folder.path.join(ANSWERS))?;
+        own.keep(&folder.path.join(ORIGINAL), fresh.data)?;
+        own.keep_json(&folder.path.join(NOTE), fresh.note)?;
+        folder.begin(self.0, fresh.data)?;
+        folder.card.opened = self.0.now();
+        Ok((self.place_workbook(folder, fresh.workbook)?, is_found))
+    }
+
+    fn place_workbook(&self, folder: &mut Folder, data: &[u8]) -> Result<PathBuf, NotKept> {
+        let own = Own(self.0);
+        // in the folder of this CSV, where no other program of ours writes
+        let temp = folder.path.join("workbook.tmp");
+        own.fresh(&temp, data)?;
+        self.0.pass_mark(&folder.card.csv, &temp);
+        loop {
+            let name = self.free_name(folder)?;
+            let path = self.path(&name);
+            folder.card.workbook = Some(Workbook {
+                name,
+                made: sha256(data),
+                read: None,
+                turn: 0,
+            });
+            folder.save(self.0)?;
+            if own.move_to(&temp, &path)? {
+                return Ok(path);
+            }
+        }
+    }
+
+    /// Two CSV files with one name get two workbooks with two names, because Excel cannot open two files with one name.
+    fn free_name(&self, folder: &Folder) -> Result<String, NotKept> {
+        let others = self.folders()?.into_iter();
+        let others = others.filter(|other| other.path != folder.path);
+        let theirs = others.filter_map(|other| other.card.workbook);
+        let taken: HashSet<String> = theirs.map(|book| book.name.to_lowercase()).collect();
+        let mut number = 1;
+        loop {
+            let name = names::workbook(&folder.card.csv, number, &self.0.home());
+            if !taken.contains(&name.to_lowercase()) && !self.0.there(&self.path(&name)) {
+                return Ok(name);
+            }
+            number += 1;
+        }
+    }
+
+    fn clear(&self, folder: &Folder) -> Result<(), NoWorkbook> {
+        let Some(path) = folder.workbook(self.0) else {
+            return Ok(());
+        };
+        let own = Own(self.0);
+        let data = own.or_why(self.0.read(&path), &path)?;
+        let cleared = match folder.made(&data) {
+            true => own.remove(&path),
+            false => self.put_away(folder, &path),
+        };
+        cleared.map_err(
+            |why| match why.trouble == Trouble::InUse && why.path == path {
+                true => NoWorkbook::InExcel,
+                false => why.into(),
+            },
+        )
+    }
+
+    /// `file.json` is damaged, so nobody knows which workbook belongs to this folder. One with the name that it would have is most likely the one, and
+    /// nobody can compare it any more.
+    fn clear_unknown(&self, folder: &Folder) -> Result<bool, NotKept> {
+        let path = self.path(&names::workbook(&folder.card.csv, 1, &self.0.home()));
+        let is_named = |other: &Folder| other.workbook(self.0).is_some_and(|book| book == path);
+        if !self.0.there(&path) || self.every_folder()?.iter().any(is_named) {
+            return Ok(false);
+        }
+        match self.put_away(folder, &path) {
+            // Excel has it: the new one gets another name
+            Err(why) if why.trouble == Trouble::InUse => Ok(false),
+            result => result.map(|()| true),
+        }
+    }
+
+    /// Into `workbooks\`, under the time when somebody last saved it. The first and the newest 20 stay.
+    fn put_away(&self, folder: &Folder, workbook: &Path) -> Result<(), NotKept> {
+        let own = Own(self.0);
+        let away = folder.path.join(WORKBOOKS);
+        let saved = own.or_why(self.0.stamp(workbook), workbook)?.changed;
+        own.make_folder(&away)?;
+        own.move_to_free(workbook, |number| {
+            Some(away.join(names::old_workbook(saved, number)))
+        })?;
+        let names = own.names(&away)?;
+        // what a person has put there is not ours
+        let mut ours: Vec<&String> = names
+            .iter()
+            .filter(|name| names::age(name).is_some())
+            .collect();
+        ours.sort_by_key(|name| names::age(name));
+        let too_many = ours.len().saturating_sub(KEEP);
+        for name in ours.into_iter().take(too_many).skip(1) {
+            let _ = self.0.remove(&away.join(name)); // the next time does it again
+        }
+        Ok(())
+    }
+
+    // ---- a second file
+
+    /// "Save my version as a second file". The finished CSV stands beside the first one, or in our folder when nothing can be made there. From then on the
+    /// workbook belongs to it, and the first CSV is never touched by this workbook again.
+    ///
+    /// All or nothing: when it does not work, there is no second file, and the workbook still belongs to the first one.
+    pub fn second(
+        &self,
+        first: &mut Folder,
+        w: Words,
+        finished: &Finished<'_>,
+    ) -> Result<Folder, NotKept> {
+        let csv = self.place_second(&first.card.csv, w, finished.data)?;
+        self.0.claim(&csv);
+        let second = self.new_folder(&csv).and_then(|mut second| {
+            let handed_over = self.hand_over(first, &mut second, finished);
+            if handed_over.is_err() {
+                let _ = self.0.remove_folder(&second.path);
+            }
+            handed_over.map(|()| second)
+        });
+        if second.is_err() {
+            let _ = self.0.remove(&csv); // it was made a moment ago, by us
+            self.0.release(&csv);
+            return second;
+        }
+        first.leave_workbook(self.0);
+        self.0.release(&first.card.csv);
+        second
+    }
+
+    fn place_second(&self, csv: &Path, w: Words, data: &[u8]) -> Result<PathBuf, NotKept> {
+        let known = self.folders()?;
+        let place_in = |folder: &Path| {
+            let own = Own(self.0);
+            // the name that the first CSV has for its own writing: when the power goes now, its next start tidies up
+            let temp = folder.join(name_of(&with_end(csv, ".nomangle.tmp")));
+            let placed = own.fresh(&temp, data).and_then(|()| {
+                self.0.pass_mark(csv, &temp);
+                own.move_to_free(&temp, |number| {
+                    let path = folder.join(names::second(w, csv, number));
+                    // a CSV that had this name before has its own versions, and they are not mixed with those of this one
+                    let is_new = known.iter().all(|known| !known.is_for(&path));
+                    is_new.then_some(path)
+                })
+            });
+            if placed.is_err() {
+                let _ = own.remove(&temp);
+            }
+            placed
+        };
+        if let Some(Ok(path)) = csv.parent().map(place_in) {
+            return Ok(path);
+        }
+        let home = self.0.home();
+        Own(self.0).make_folder(&home)?;
+        place_in(&home)
+    }
+
+    fn hand_over(
+        &self,
+        first: &Folder,
+        second: &mut Folder,
+        finished: &Finished<'_>,
+    ) -> Result<(), NotKept> {
+        let own = Own(self.0);
+        own.make_folder(&second.path)?;
+        for name in [ORIGINAL, NOTE, ANSWERS] {
+            let from = first.path.join(name);
+            if self.0.there(&from) {
+                let data = own.or_why(self.0.read(&from), &from)?;
+                own.keep(&second.path.join(name), &data)?;
+            }
+        }
+        second.keep_rows(self.0, finished.rows)?;
+        second.begin(self.0, finished.data)?;
+        second.card.opened = first.card.opened;
+        second.card.written = Some(Written {
+            at: self.0.now(),
+            did: finished.did,
+        });
+        second.card.workbook = first.card.workbook.clone().map(|book| Workbook {
+            turn: book.turn + 1,
+            ..book
+        });
+        second.save(self.0)
+    }
+
+    // ---- all of them
+
+    /// At every start: a writing that broke off is brought to its end, also when another CSV is opened today.
+    pub fn finish_writings(&self) {
+        for mut folder in self.folders().unwrap_or_default() {
+            // only these: the others may lie on servers that do not answer
+            if folder.is_unfinished(self.0) && self.0.claim(&folder.card.csv) {
+                // what cannot be done now is said when this CSV is opened
+                let _ = folder.load(self.0);
+                self.0.release(&folder.card.csv);
+            }
+        }
+    }
+
+    /// The earlier versions and the Excel files, in bytes.
+    pub fn size(&self) -> u64 {
+        let folders = self.folders().unwrap_or_default();
+        let books = folders.iter().map(|folder| self.size_of_workbook(folder));
+        self.0.size_of(&self.path(FILES)) + books.sum::<u64>()
+    }
+
+    /// The same for one CSV.
+    pub fn size_of(&self, folder: &Folder) -> u64 {
+        self.0.size_of(&folder.path) + self.size_of_workbook(folder)
+    }
+
+    fn size_of_workbook(&self, folder: &Folder) -> u64 {
+        let stamp = folder
+            .workbook(self.0)
+            .and_then(|path| self.0.stamp(&path).ok());
+        stamp.map_or(0, |stamp| stamp.size)
+    }
+
+    // ---- deleting
+
+    /// "Delete the copies of this file…": its folder and its workbook. The CSV itself stays. The caller has taken it and has asked.
+    pub fn forget(&self, folder: &Folder) -> Result<(), NotRemoved> {
+        if let Some(workbook) = folder.workbook(self.0) {
+            // first of all: when Excel has it open, nothing else is gone
+            let removed = Own(self.0).remove(&workbook);
+            removed.map_err(|why| match why.trouble {
+                Trouble::InUse => NotRemoved::Open(name_of(&folder.card.csv)),
+                _ => why.into(),
+            })?;
+        }
+        Ok(folder.delete(self.0)?)
+    }
+
+    /// "Remove". `keep_versions`: the earlier versions and the Excel files in which somebody has saved stay. A CSV always stays, also one that lies in our
+    /// folder. False: there was nothing.
+    pub fn remove(&self, keep_versions: bool) -> Result<bool, NotRemoved> {
+        let home = self.0.home();
+        let was_there = self.0.open_with() || !Own(self.0).names(&home)?.is_empty();
+        let folders = self.every_folder()?;
+        let removed = self.may_all_go(&folders).and_then(|()| {
+            let entry = self.0.set_open_with(false);
+            Own(self.0).or_why(entry, &self.0.exe())?;
+            for folder in &folders {
+                self.remove_one(folder.clone(), keep_versions)?;
+            }
+            Ok(self.remove_shared(keep_versions)?)
+        });
+        for folder in &folders {
+            self.0.release(&folder.card.csv);
+        }
+        removed.map(|()| was_there)
+    }
+
+    /// First a look at all of them, so either everything goes or nothing.
+    fn may_all_go(&self, folders: &[Folder]) -> Result<(), NotRemoved> {
+        for folder in folders {
+            let name = || name_of(&folder.card.csv);
+            if !self.0.claim(&folder.card.csv) {
+                return Err(NotRemoved::Open(name()));
+            }
+            match folder.old_workbook(self.0)? {
+                Old::NothingNew => {}
+                Old::InExcel => return Err(NotRemoved::Open(name())),
+                Old::Perhaps(_) => return Err(NotRemoved::Pending(name())),
+            }
+        }
+        Ok(())
+    }
+
+    fn remove_one(&self, mut folder: Folder, keep_versions: bool) -> Result<(), NotRemoved> {
+        if !keep_versions {
+            return self.forget(&folder);
+        }
+        self.clear(&folder).map_err(|why| match why {
+            NoWorkbook::NotKept(why) => why.into(),
+            _ => NotRemoved::Open(name_of(&folder.card.csv)),
+        })?;
+        folder.leave_workbook(self.0);
+        Ok(())
+    }
+
+    fn remove_shared(&self, keep_versions: bool) -> Result<(), NotKept> {
+        let (own, home) = (Own(self.0), self.0.home());
+        for name in shared::OURS {
+            own.remove(&home.join(name))?;
+            own.remove(&with_end(&home.join(name), ".tmp"))?;
+        }
+        self.remove_untouched_samples()?;
+        let files = self.path(FILES);
+        if !keep_versions {
+            // what is left there now are starts that broke off
+            own.remove_folder(&files)?;
+        }
+        match own.names(&home)?.is_empty() {
+            true => own.remove_folder(&home),
+            false => Ok(()),
+        }
+    }
+
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
+        self.0.home().join(name)
+    }
+}
+
+fn in_order(mut folders: Vec<Folder>) -> Vec<Folder> {
+    give_each_workbook_to_one(&mut folders);
+    folders.sort_by_key(|folder| Reverse(folder.last_used()));
+    folders
+}
+
+/// When a break came while a workbook went over to a second file, two folders name it.
+fn give_each_workbook_to_one(folders: &mut [Folder]) {
+    let books = folders
+        .iter()
+        .filter_map(|folder| folder.card.workbook.as_ref());
+    let mut owners: HashMap<String, u32> = HashMap::new();
+    for book in books {
+        let turn = owners.entry(book.name.to_lowercase()).or_default();
+        *turn = book.turn.max(*turn);
+    }
+    for folder in folders {
+        let is_its_own =
+            |book: &mut Workbook| owners.get(&book.name.to_lowercase()) == Some(&book.turn);
+        folder.card.workbook = folder.card.workbook.take_if(is_its_own);
+    }
+}
+
+/// Windows has a second, short name for many files: `PRODUC~1.CSV`.
+fn may_be_one(name: &str, other: &str) -> bool {
+    name.to_lowercase() == other.to_lowercase() || name.contains('~') || other.contains('~')
+}
