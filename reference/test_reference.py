@@ -409,12 +409,9 @@ class Reference(unittest.TestCase):
         self.assertEqual(changes.show_pair(old, old + ' '), ['...te with blue stripes', '...te with blue stripes·'])
 
     def test_the_text_and_the_vectors_belong_together(self):
-        """Every message, question and attack stands in CORE.md, and the numbers in the README of the vectors are right"""
+        """Every message, question and attack stands in docs/core.md, and the numbers in the README of the vectors are right"""
         here = os.path.dirname(os.path.abspath(__file__))
-        text = next((p for p in (os.path.join(here, '..', 'docs', 'core.md'), os.path.join(here, '..', '..', '..', 'core', 'CORE.md')) if os.path.exists(p)), None)
-        if text is None:
-            self.skipTest('docs/core.md is not there yet')
-        with open(text, encoding='utf-8') as f:
+        with open(os.path.join(here, '..', 'docs', 'core.md'), encoding='utf-8') as f:
             text = f.read()
         for code, message in list(core.REFUSALS.items()) + list(commit.STOPS.items()) + list(changes.KIND.items()):
             self.assertIn('| `%s` | %s |' % (code, message), text)

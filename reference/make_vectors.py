@@ -645,7 +645,7 @@ def harm():
             got = damage.alone(t, region)
             out.append([name, t, list(got) if got else None])
     write('12-damage.json', 'What Excel alone would make of a text, for the first window ("13 numbers would lose their zeros"). CALCULATED from knowledge of Excel, not compared with a real Excel yet: '
-          'chapter 12 of CORE.md says how to do that. [region, text, [kind, what Excel would save] or null].', out, regions={'en-US': damage.US._asdict(), 'de-DE': german._asdict()})
+          'chapter 12 of docs/core.md says how to do that. [region, text, [kind, what Excel would save] or null].', out, regions={'en-US': damage.US._asdict(), 'de-DE': german._asdict()})
 
 
 def layouts():

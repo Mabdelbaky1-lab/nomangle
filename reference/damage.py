@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """damage.py: what Excel alone would change when somebody opens the CSV with a double click and saves it.
 
-Calculated from known behaviour, with English month names. It was NOT compared with a real Excel yet: this must happen before
-version 1 (CORE.md, chapter 12). When in doubt a cell is not counted, so the list says "at least"."""
+Calculated from known behaviour, with English month names. It was NOT compared with a real Excel yet: chapter 12 of docs/core.md
+says how to do that. When in doubt a cell is not counted, so the list says "at least"."""
 import calendar
 import collections
 import re

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """nomangle_core.py: the rules of NoMangle as a program that runs. Python 3.9, standard library only, no Excel needed.
 
-This is the reference for the Rust version, not the product. CORE.md explains every rule. The files in vectors/ are made with
-this program. vectors/check.mjs, a second program written from CORE.md, gives the same answers for everything from the bytes of the
-CSV to the questions, the list of changes and the new CSV.
+This is the reference for the Rust version, not the product. docs/core.md explains every rule. The files in vectors/ are made with
+this program. vectors/check.mjs, a second program written from docs/core.md, gives the same answers for everything from the bytes of
+the CSV to the questions, the list of changes and the new CSV.
 Command line: nomangle.py. The list of changes: changes.py. What Excel alone would damage: damage.py. Backup and undo: commit.py.
 
 SAFETY RULE: the old text of a cell is used again only when the workbook holds exactly the value that we put there.

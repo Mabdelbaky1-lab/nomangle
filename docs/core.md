@@ -1293,7 +1293,7 @@ A second round has 98 more: two things are wrong with one value, two accidents h
 
 ### Columns
 
-Two names below end with "version 1.1": they switch the rules for deleted and moved columns on. This version refuses both (chapter 7).
+Two names below end with "when it is switched on": the rules for deleted and moved columns are ready and tested, and switched off. This version refuses both (chapter 7).
 
 | | What comes out | Why |
 |---|---|---|
@@ -1309,8 +1309,8 @@ Two names below end with "version 1.1": they switch the rules for deleted and mo
 | a day as the title of a new column, counted from 1904 | **asked** `column`, `date` | the question names the day that the sheet shows |
 | a column deleted | **refused** `column-deleted` | perhaps only to see more of the others. A lost column is not noticed for weeks |
 | a column moved | **refused** `column-moved` | the next program may count columns and not read titles |
-| a column deleted, version 1.1 | written | after a question |
-| a column moved, version 1.1 | written | after a question |
+| a column deleted, when it is switched on | written | after a question |
+| a column moved, when it is switched on | written | after a question |
 | a title changed | written (first in the list: title) | a clear change. It stands at the top of the list |
 | the marks are lost, all titles are there | same | the titles say it as clearly |
 | the marks are lost, and one title is a number | same | compared with the value that we put there: 0.50 is 0.5 in Excel |
