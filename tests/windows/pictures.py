@@ -1,5 +1,6 @@
 """Takes a picture of every window of NoMangle, in English and Arabic, light, dark and in high contrast, at 100, 125, 150 and 200 percent.
-And of every page in the plain window: the box of Windows that is there for the day on which our own window cannot be made. On a usual day nobody sees it.
+And of every page in the plain window: the box of Windows that is there for the day on which our own window cannot be made. On a usual day nobody sees it,
+so nobody would tell us that something is missing there. That is why its words are compared with the words of our own window.
 
     python tests/windows/pictures.py target/release/nomangle-pictures.exe pictures [NAME,NAME]
 
@@ -19,6 +20,7 @@ import html
 import itertools
 import os
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -139,15 +141,14 @@ def digits(exe, folder, names):
     with arabic_digits():
         if careless() == usual:
             return None
-        for name in names:
-            for language in BOTH:
-                file = file_of(name, language, 'light', 100) + '.png'
-                for _ in range(3):                                                  # the title bar may once be active and once not
-                    one(exe, again, name, language, 'light', 100)
-                    if (again / file).read_bytes() == (folder / file).read_bytes():
-                        break
-                else:
-                    different.append(file)
+        for name, language, look in itertools.product(names, BOTH, ('light', 'plain')):
+            file = file_of(name, language, look, 100) + '.png'
+            for _ in range(3):                                                      # the title bar may once be active and once not
+                one(exe, again, name, language, look, 100)
+                if (again / file).read_bytes() == (folder / file).read_bytes():
+                    break
+            else:
+                different.append(file)
     return different
 
 
@@ -167,6 +168,32 @@ def too_small(folder, names):
                     if wide < usual[0] * scale / 100 - 8 or high < usual[1] * scale / 100 * 0.85:       # one line less is all right
                         found.append(file_of(name, language, 'light', scale))
     return found
+
+
+SIGNS = dict.fromkeys(map(ord, '\u200e\u200f\u202a\u202b\u202c\u206f'))           # nobody sees them: they only say in which direction a text runs
+
+
+def told(file):
+    """everything that a screen reader finds in a window above its title bar: kind, words, number and note"""
+    text = re.sub('&+', '&', file.read_text('utf-8').translate(SIGNS))              # for "&&" on a button of Windows a reader gets both, "&" and "&&"
+    return re.findall(r'^ *(\w+) "(.*?)" id=(.*?)(?: key)?(?: help="(.*?)")?$', text.split('  TitleBar "')[0], re.M | re.S)
+
+
+def lost(folder, name, language):
+    """-> the words of our own window that the plain one does not show"""
+    ours, plain = (told(folder / (file_of(name, language, look, 100) + '.txt')) for look in ('light', 'plain'))
+    there = '\n'.join('%s\n%s' % (words, note) for _, words, _, note in plain)
+
+    def is_there(line):
+        return line.strip() in there or '\u26a0 ' + line.split(' ')[-1] in there    # "not clear 12" is a sign there, and 12
+
+    only_for_a_reader = {words for kind, words, _, _ in ours if kind in ('List', 'Header', 'ComboBox', 'Edit')}
+    lines = []
+    for _, words, number, note in ours:
+        if words not in only_for_a_reader and number != 'DropDown':
+            words = words[:len(words) - len(note)].rstrip('. ') if note else words
+            lines += words.split('\n') + [note]
+    return [line for line in lines if not is_there(line)]
 
 
 def page(folder, names):
@@ -225,6 +252,12 @@ def main():
     for file in too_small(folder, names):
         bad += 1
         print('WRONG: %s is smaller than it must be. A window larger than the screen has to say so in WM_GETMINMAXINFO' % file)
+    for name, language in itertools.product(names, BOTH):
+        with contextlib.suppress(FileNotFoundError):                                # a missing window is a mistake of its own already
+            gone = lost(folder, name, language)
+            if gone:
+                bad += 1
+                print('WRONG: the plain window of %s, %s, does not show: %s' % (name, language, ' | '.join(gone)))
     if not bad:
         wrong = digits(exe, folder, names)
         if wrong is None:
