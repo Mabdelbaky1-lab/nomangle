@@ -1,8 +1,10 @@
 <!--
 Draft of the page for version 1. Not published.
 OWNER    the name of the GitHub account
-REPEAT   a number, a picture or a sentence that must be made or checked again with the finished nomangle.exe.
-         All marks with their reasons: LOOK.md, chapter 6. When no REPEAT is left, delete this comment.
+REPEAT   a number, a picture or a sentence that must be made or checked again with the finished nomangle.exe:
+         1 the film, 2 the table "One price changed", 3 the pictures of the windows, 4 what it changes on the PC,
+         5 what was tested, 6 the numbers of the tests, 7 the output of "check", 9 what must be in version 1.0
+When python3 -I tools/check_pages.py --release finds nothing that is open, delete this comment.
 -->
 
 <p align="center"><img src="docs/pictures/icon.svg" width="88" height="88" alt=""></p>
@@ -13,17 +15,19 @@ REPEAT   a number, a picture or a sentence that must be made or checked again wi
 
 <p align="center">English · <a href="README.ar.md">العربية</a></p>
 
-<!-- REPEAT 1: the film (movie/SCRIPT.md) takes the place of this drawing -->
-<p align="center"><img src="docs/pictures/main-en.png" width="820" alt="A price list is open in Excel. In front of it a window of NoMangle says: 2 cells changed, nothing is written yet. The list shows the row, the name, the column, the old and the new value."></p>
-
 With its usual settings, Excel changes a CSV the moment it opens it: the code `0104` becomes `104`, the barcode `2000000001041` becomes `2E+12`, the size `1-2` becomes a date. Press save, and all of that is in your file.
 
-NoMangle opens the file in your own Excel with every value as it is. You work and save as always. Then you see a list of what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
+NoMangle opens the file in your own Excel with every value as it is. You work and save as always. Then a list shows what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
 
-**[Download nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** for Windows 10 and 11. One file, free, nothing to install. It needs Excel or LibreOffice on the PC.
+**It never** writes without a copy of the old file, never guesses when something is not clear, and never goes online. [The whole list](#what-it-never-does)
+
+**[Download nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** for Windows 10 and 11. One file, free, nothing to install. It needs Excel or LibreOffice on the PC. The first window has a button **Try it with a sample**, and none of your files is touched.
 
 > [!NOTE]
-> The file is not signed yet, so Windows may say "Windows protected your PC" at the first start. Click **More info**, then **Run anyway**. You can [check the file](#check-the-download) before that.
+> The file is not signed yet, so Windows may say "Windows protected your PC" at the first start. Click **More info**, then **Run anyway**. Do this only with the file from this page; you can [check it](#check-the-download) before that. Some PCs with Windows 11 have a stricter guard, Smart App Control, and it knows no exception. Please do not switch it off for NoMangle.
+
+<!-- REPEAT 1: the film takes the place of this drawing -->
+<p align="center"><img src="docs/pictures/main-en.png" width="820" alt="A price list is open in Excel. In front of it a window of NoMangle says: 2 cells changed, nothing is written yet. The list shows the row, the name, the column, the old and the new value."></p>
 
 ## One price changed
 
@@ -57,7 +61,7 @@ What looks wrong comes first: a price that is 100 times as high, a cell that is 
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ask-en-dark.png"><img src="docs/pictures/ask-en-light.png" width="500" alt="A question: Excel made a date of this number. The answers: keep 14.00, write 2026-05-14, type it again in Excel."></picture></p>
 
-Type `14-5` into a price, and Excel makes a date of it. NoMangle notices and asks. Until you decide, the file keeps its old value.
+Type `14-5` into a price, and Excel makes a date of it. NoMangle notices and asks. Until you decide, the file keeps its old value. [How it decides](docs/RULES.md) stands on one page, with examples.
 
 ### Your order, or the order of the file
 
@@ -73,7 +77,7 @@ A CSV cannot store the width of a column. NoMangle remembers it for you, togethe
 
 ### A way back, always
 
-Before each writing, the old file is kept, and the copy is read to be sure. You can bring back the last 20 versions and the very first one, and take that step back as well. The copies lie in one folder on your PC, and you can delete them for each file.
+Before each writing, the old file is kept, and the copy is read to be sure. You can bring back each of the last 20 versions and the very first one, and take that step back as well. The copies lie in one folder on your PC, and you can delete them for each file.
 
 ### What Excel alone would do to your file
 
@@ -120,11 +124,12 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 
 ## What it cannot do
 
-- An Excel sheet ends after 1,048,576 rows and 16,384 columns. A longer CSV is not opened, and neither is one of more than 256 MB.
+- An Excel sheet ends after 1,048,576 rows and 16,384 columns, and a cell after 32,767 characters or 253 line breaks. A CSV with more than that is not opened, and neither is one of more than 256 MB or 30 million values.
 - A CSV holds only values. Colours, a second sheet and formulas stay in the Excel file; the CSV gets the result of a formula.
-- A file with a broken quotation mark is not opened. You see the line, so that you can correct it.
+- A file with a broken quotation mark, or with two alphabets mixed, is not opened. You see the line, so that you can correct it.
+- Two rare kinds of files are not replaced, because something would get lost without a word: a CSV with permissions of its own in a network folder, and a CSV with a second name (a hard link). NoMangle says so and offers to save your version as a second file.
 - It adds a short step to your work, and it does not make Excel faster.
-- Some mistakes no program can see, because Excel keeps only what it made of your typing. In a price with two decimals `12:00` becomes 0.50 and `5%` becomes 0.05. A new `0123` in a column of plain numbers loses its zero. And 15.30 in the place of 13.50 looks like any other price. Each of them stands in the list before anything is written.
+- Some mistakes no program can see, because Excel keeps only what it made of your typing. In a price with two decimals `12:00` becomes 0.50 and `5%` becomes 0.05. A new `0123` in a column of plain numbers loses its zero. And 15.30 in the place of 13.50 looks like any other price. Each of them stands in the list before anything is written. [More of these](docs/RULES.md#what-nobody-can-know)
 - Version 1 is for Windows.
 
 ## Tested with
@@ -133,18 +138,20 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 
 | Program | Date | What | Result |
 |---|---|---|---|
-| Excel 16.118.1 for Mac | 24 Dec 2026 | the way of working, with a first version in Python: five files, 152 steps | 152 right |
-| Excel for Windows | | not tested yet | |
-| Folders that OneDrive keeps in step | | not tested yet | |
+| Excel 16.118.1 for Mac | 24 December 2026 | the rules, with a first version in Python: five files, 152 steps typed and saved in the real Excel | 152 right |
+
+**Not tested yet:** Excel for Windows, OneDrive, network drives on a real server, Windows 10 on a real PC. [Every test with its day](docs/TESTED.md)
 
 How the program is tested:
 
-<!-- REPEAT 6: only tests that exist and are green; add the number of tests and of random files -->
+<!-- REPEAT 6: only what exists and is green with the finished program. The numbers stand in vectors/README.md -->
 
-- What a real Excel saved is part of the tests, with the CSV and the list of changes that must come out of it.
-- Random files get random changes. The result must be the same as on a simple copy of the table, made in another way.
-- A script saves files in the ways that Excel does, while NoMangle reads them. Excel must never get an error from it.
-- A picture is taken of every window in both languages, light and dark, and every text must fit.
+- **What the real Excel saved** is part of the tests: 16 workbooks, each with the CSV and the list of changes that must come out of it.
+- **316 attacks** on the rules, 98 more with two things wrong at once, and 131 workbooks that no Excel would write.
+- **6,800 random tables** with random work in them. The result must be the same as on a simple copy of the table, made in another way.
+- **Writing breaks off** at every step on the disk, in 59 ways, and in 54 more while another program writes too. The CSV is always one complete file, and nothing of the other program is lost.
+- **Three programs must agree**: this one, its [first version in Python](reference), and a [third one in JavaScript](vectors/check.mjs) that was written from the text of the [rules](docs/core.md).
+- **On a real Windows** a script saves files in the ways that Excel does while NoMangle reads them, and Excel must never get an error from it. A picture is taken of every window in both languages, light and dark, and every text must fit.
 
 ## Other ways
 
@@ -157,7 +164,7 @@ How the program is tested:
 | An extension for VS Code, for example [CSV](https://marketplace.visualstudio.com/items?itemName=ReprEng.csv), which says that it keeps quotation marks and line ends | programmers | it is not Excel |
 | Repair afterwards, for example [csvscar](https://github.com/hassaanop-commits/csvscar) or [Unmangle](https://github.com/Vineet-Tripathi21/Unmangle) | a file that is already damaged | digits that are gone are not in the file any more |
 
-From the pages of these programs, read on 25 Dec 2026. They were not tested for this table.
+From the pages of these programs, read on 25 December 2026. They were not tested for this table.
 
 ## For projects in Git
 
@@ -170,15 +177,15 @@ Somebody changes one price of your project in Excel. With NoMangle, `git diff` s
 
 `check` shows what Excel alone would do to a file. It only reads:
 
-<!-- REPEAT 7: the real output -->
+<!-- REPEAT 7: the real output, and the two ways to wait for it -->
 
 ```
 > nomangle check sample-products.csv
 sample-products.csv: 31 rows, 7 columns, UTF-8, comma, every value in quotation marks, line ends LF
 sample-products.csv: Excel alone would change at least 121 cells
 Zeros in front are lost: 59, for example 0101 -> 101 (row 2, column SKU)
-Zeros at the end are lost: 28, for example 32.00 -> 32 (row 2, column Price)
 Long numbers lose their last digits: 30, for example 2000000001010 -> 2E+12 (row 2, column Barcode)
+Zeros at the end are lost: 28, for example 32.00 -> 32 (row 2, column Price)
 Codes become dates: 3, for example 1-2 -> 2-Jan (row 4, column Size)
 Codes become powers of ten: 1, for example 11E2 -> 1.10E+03 (row 31, column SKU)
 Quotation marks are removed: "0101" -> 0101
@@ -193,7 +200,9 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | `nomangle undo FILE.csv` | bring back the version from before the last writing; `--list` shows all versions |
 | `nomangle remove` | delete the entry under **Open with** and the settings |
 
-The output is in English; `--lang ar` switches to Arabic. Exit code 0 means done, 2 means that it was not possible and the file was not touched.
+The output is in English; `--lang ar` switches to Arabic. Exit codes: 0 done, 1 wrong command, 2 not possible and the file was not touched, 3 a mistake in NoMangle, 4 changes that are not written yet.
+
+A terminal does not wait for a program with windows. In a script write `start /wait nomangle check FILE.csv`, in PowerShell `nomangle check FILE.csv | Out-Host`.
 
 ## Check the download
 
@@ -216,11 +225,20 @@ cargo test --workspace
 cargo build --release --bin nomangle
 ```
 
-The part that reads, compares and writes files does not depend on Windows. Its tests also run on Linux and macOS.
+| Part | What it does |
+|---|---|
+| [`crates/core`](crates/core) | reads the CSV and the Excel file, finds the changes, decides and writes. Nothing from Windows, no `unsafe`. Its tests also run on Linux and macOS |
+| [`crates/flow`](crates/flow) | which window comes when, and what it says in both languages |
+| [`crates/app`](crates/app) | the windows, and everything that only Windows can do. The only part with `unsafe`, in small blocks, each with its reason |
+| [`vectors`](vectors), [`reference`](reference) | the test files, and the rules as Python programs |
+
+The rules, step by step: [docs/core.md](docs/core.md). All tests with their commands: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Something went wrong?
 
-[Open an issue](https://github.com/OWNER/nomangle/issues/new) and say what you typed and what came out. Please do not attach a file with real names or prices: ten invented lines are enough.
+NoMangle wrote something wrong into your CSV? **Please [tell us](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml).** Nothing helps more. The form is short: what you typed, and what came out. No real names or prices, a few invented lines are enough. The file from before is safe: **Undo…** brings it back.
+
+A hole in security belongs [here](SECURITY.md), not into a public form.
 
 ## Licence
 
