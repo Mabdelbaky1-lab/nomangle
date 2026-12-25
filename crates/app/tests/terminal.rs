@@ -2,7 +2,6 @@
 //! for it. So neither its words nor the number at its end are a matter of course.
 #![cfg(windows)]
 
-use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::windows::io::AsRawHandle;
@@ -53,6 +52,20 @@ impl Place {
 
     fn read(&self, name: &str) -> String {
         fs::read_to_string(self.0.join(name)).unwrap()
+    }
+
+    /// What stands on the screen when somebody has given this command. This process has no terminal, or that of the person who runs the tests, so
+    /// `the_other_half` gets one of its own.
+    fn screen_after(&self, command: &[&str]) -> String {
+        let half = ["the_other_half", "--exact", "--ignored"];
+        let status = Command::new(env::current_exe().unwrap())
+            .args(half)
+            .env("PLACE", &self.0)
+            .env("COMMAND", command.join("\n"))
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+        assert!(status.unwrap().success());
+        self.read("screen.txt")
     }
 }
 
@@ -115,23 +128,15 @@ fn a_script_can_wait_for_the_end_and_gets_the_number() {
     assert!(!place.0.join("home").exists(), "`check` keeps nothing");
 }
 
-/// Somebody types the command. This process has no terminal, or that of the person who runs the tests, so `the_other_half` gets one of its own.
 #[test]
 fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
     let place = Place::new("terminal");
-    let half = [
-        OsString::from("the_other_half"),
-        "--exact".into(),
-        "--ignored".into(),
-    ];
-    let status = Command::new(env::current_exe().unwrap())
-        .args(half)
-        .env("PLACE", &place.0)
-        .creation_flags(CREATE_NO_WINDOW)
-        .status();
-    assert!(status.unwrap().success());
-
-    let screen = place.read("screen.txt");
+    let typed = "@nomangle check \"list (2).csv\"\r\n\
+         @nomangle check \"list (2).csv\" > direct.txt\r\n\
+         @start /b /wait nomangle check \"list (2).csv\" > waited.txt\r\n\
+         @start /wait nomangle check \"list (2).csv\" > other.txt\r\n";
+    fs::write(place.0.join("typed.cmd"), typed).unwrap();
+    let screen = place.screen_after(&["cmd", "/d", "/c", "typed.cmd"]);
     assert_says_everything(&screen, "the screen");
     for name in ["direct.txt", "waited.txt"] {
         assert_says_everything(&place.read(name), name);
@@ -145,15 +150,28 @@ fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
     ));
 }
 
+/// Both ways wait for the end. PowerShell reads what comes through a `|` with the letters of the terminal, and those are not UTF-8.
 #[test]
-#[ignore = "started by the test above, in a terminal of its own"]
+fn powershell_shows_the_words_too() {
+    let place = Place::new("letters");
+    for line in [
+        "nomangle check 'list (2).csv' | Out-Host",
+        "Start-Process nomangle 'check \"list (2).csv\"' -Wait -NoNewWindow",
+    ] {
+        let shell = ["powershell", "-NoProfile", "-NonInteractive", "-Command"];
+        let screen = place.screen_after(&[&shell[..], &[line]].concat());
+        assert!(screen.contains(SAID[0]), "{line}: {screen:?}");
+        let is_right = screen.contains(SAID[2]);
+        learnt(&format!("{line}: the Arabic title is right: {is_right}"));
+    }
+}
+
+#[test]
+#[ignore = "started by the tests above, in a terminal of its own"]
 fn the_other_half() {
     let place = std::mem::ManuallyDrop::new(Place(env::var_os("PLACE").unwrap().into())); // the other one tidies up
-    let typed = "@nomangle check \"list (2).csv\"\r\n\
-         @nomangle check \"list (2).csv\" > direct.txt\r\n\
-         @start /b /wait nomangle check \"list (2).csv\" > waited.txt\r\n\
-         @start /wait nomangle check \"list (2).csv\" > other.txt\r\n";
-    fs::write(place.0.join("typed.cmd"), typed).unwrap();
+    let command = env::var("COMMAND").unwrap();
+    let (program, words) = command.split_once('\n').unwrap();
     let terminal = || {
         OpenOptions::new()
             .read(true)
@@ -162,7 +180,7 @@ fn the_other_half() {
             .unwrap()
     };
     let status = place
-        .run("cmd", &["/d", "/c", "typed.cmd"])
+        .run(program, &words.split('\n').collect::<Vec<_>>())
         .stdin(Stdio::null())
         .stdout(terminal())
         .stderr(terminal())
@@ -170,9 +188,7 @@ fn the_other_half() {
     assert!(status.unwrap().success());
 
     let end = Instant::now() + Duration::from_secs(20);
-    let is_there = |name| fs::metadata(place.0.join(name)).is_ok_and(|file| file.len() > 0);
-    while Instant::now() < end && !(screen(&terminal()).contains(SAID[3]) && is_there("direct.txt"))
-    {
+    while Instant::now() < end && !screen(&terminal()).contains(SAID[3]) {
         thread::sleep(Duration::from_millis(100));
     }
     fs::write(place.0.join("screen.txt"), screen(&terminal())).unwrap();
