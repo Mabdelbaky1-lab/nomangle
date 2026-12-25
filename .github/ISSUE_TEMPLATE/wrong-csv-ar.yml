@@ -32,7 +32,7 @@ body:
   - type: textarea
     id: check
     attributes:
-      label: ما نتيجة الأمر check على الملف الذي من خيالك؟
+      label: ما نتيجة الأمر check على هذا الملف التجريبي؟
       description: "لمن يعرف سطر الأوامر فقط: `nomangle check invented.csv`. تظهر في النتيجة قيم من الملف، فلا تستخدم ملفك الحقيقي هنا من فضلك."
       render: text
   - type: checkboxes
