@@ -143,6 +143,7 @@ impl Listing {
             columns: self.columns.clone(),
             selected: seen.iter().position(Seen::is_question),
             search: (self.entries.len() > FEW).then(|| self.w.t("changed.find", &[])),
+            searched: search.to_owned(),
             rows: seen.iter().map(|line| self.row(line)).collect(),
         };
         Page {

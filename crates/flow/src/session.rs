@@ -338,7 +338,8 @@ impl<W: World> Session<W> {
     }
 }
 
-/// The two differ only in what the person has marked: a line, a box, a version. So a press that is on its way means the same on both.
+/// The two differ only in what the person has marked: a line, a box, a version, or in a text that finds the same lines. So a press that is on its way means the
+/// same on both.
 fn is_only_marked(before: &Page, now: &Page) -> bool {
     let unmarked = |page: &Page| {
         let mut page = page.clone();
@@ -346,6 +347,7 @@ fn is_only_marked(before: &Page, now: &Page) -> bool {
         page.tick = page.tick.map(|tick| Tick { on: false, ..tick });
         if let Some(list) = &mut page.list {
             list.selected = None;
+            list.searched.clear();
         }
         for button in &mut page.buttons {
             button.enabled = true; // not every button can be pressed for every line

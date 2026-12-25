@@ -250,6 +250,9 @@ pub struct List {
     pub rows: Vec<Row>,
     pub selected: Option<usize>,
     pub search: Option<String>, // the grey text of the search box, None: no box
+    /// The text for which these lines were found. A list from a new save begins with all of them. When something else stands in the box, the window has to say
+    /// it once more with `Event::Search`: else it shows a text that nobody has looked for.
+    pub searched: String,
 }
 
 impl List {

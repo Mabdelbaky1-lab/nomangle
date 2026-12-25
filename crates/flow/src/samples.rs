@@ -169,7 +169,7 @@ fn home(w: Words) -> Page {
                 .map(|cells| Row::new(RowKind::Plain, cells))
                 .collect(),
             selected: Some(0),
-            search: None,
+            ..List::default()
         }),
         small: vec![w.link("home.forget", &[], id::FORGET)],
         tick: always(w, false), // of the selected file
@@ -304,8 +304,7 @@ fn list(w: Words, name: &'static str, parts: &[String], rows: Vec<Row>, writes: 
                 .map(|((title, kind), share)| Column::new(title, *share, kind))
                 .collect(),
             rows,
-            selected: None,
-            search: None,
+            ..List::default()
         }),
         small: vec![
             w.s("changed.form", &[("form", &form)]),
@@ -854,8 +853,7 @@ fn damage(w: Words) -> Page {
                 Column::new(w.t("damage.col.new", &[]), 24, ColumnKind::New),
             ],
             rows,
-            selected: None,
-            search: None,
+            ..List::default()
         }),
         small: vec![
             w.s("damage.note", &[]),

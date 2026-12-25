@@ -529,14 +529,35 @@ fn the_list_can_be_copied_and_searched() {
     assert!(found < all, "{found} of {all}");
     assert!(office.list().iter().any(|line| line.contains("Item 40")));
     assert!(!office.list().iter().any(|line| line.contains("Item 4 ")));
+    assert_eq!(searched(&office), "Item 40");
     office.window.press(id::COPY);
     assert_eq!(office.window.acts, [Act::Copy(copied)], "always all of it");
 
-    // the next save is another list, and nobody has typed anything into its box
+    // the next save is another list, and it begins with all its lines
     office.types(&cells);
-    assert_eq!(office.window.rows().len(), all);
+    assert_eq!((office.window.rows().len(), &*searched(&office)), (all, ""));
     office.window.on(Event::Search(seen, "Item 7".into()));
     assert_eq!(office.window.rows().len(), all, "that letter came too late");
+
+    // her text can still stand in the box. The window sees that the list does not fit it, and says it once more
+    let now = office.window.page.turn;
+    office.window.on(Event::Search(now, "Item 40".into()));
+    assert_eq!(
+        (office.window.rows().len(), &*searched(&office)),
+        (found, "Item 40")
+    );
+
+    // a space more finds the same lines, so a press that is on its way still counts
+    let now = office.window.page.turn;
+    office.window.on(Event::Search(now, "Item 40 ".into()));
+    assert_eq!(
+        (office.window.page.turn, &*searched(&office)),
+        (now, "Item 40 ")
+    );
+}
+
+fn searched(office: &Office) -> String {
+    office.window.page.list.clone().unwrap().searched
 }
 
 /// The first list that a person sees says what it is. The second one does not say it again.

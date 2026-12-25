@@ -148,7 +148,7 @@ pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
             ],
             rows: files.iter().map(|file| recent(w, file, now)).collect(),
             selected: chosen.map(|_| selected),
-            search: None,
+            ..List::default()
         }),
         small: vec![w.link("home.forget", &[], id::FORGET)],
         tick: chosen.map(|file| always(w, file.always)),
@@ -666,8 +666,7 @@ pub fn damage(w: Words, file: &str, found: &Damage, examples: &[(FileHarm, [Stri
                 column("damage.col.new", 24, ColumnKind::New),
             ],
             rows,
-            selected: None,
-            search: None,
+            ..List::default()
         }),
         small: vec![
             w.s("damage.note", &[]),
