@@ -379,13 +379,18 @@ impl Pc {
 
     /// Another PC with the same files, the same clock and the same settings. Nothing runs on it.
     pub fn copy(&self) -> Pc {
-        let state = self.0.borrow().clone();
+        let pc = self.copy_as_it_runs();
+        pc.0.borrow_mut().claims.clear();
+        pc
+    }
+
+    /// The same, and the CSVs that our programs have open are open there too. What was planned here does not happen there.
+    pub fn copy_as_it_runs(&self) -> Pc {
         let state = State {
-            claims: BTreeMap::new(),
             plans: vec![],
             steps: vec![],
             waits: Cell::new(0),
-            ..state
+            ..self.0.borrow().clone()
         };
         Pc(Rc::new(RefCell::new(state)))
     }
@@ -733,6 +738,9 @@ impl Disk for Program {
 
     fn swap(&self, new: &Path, csv: &Path, old: &Path) -> io::Result<()> {
         let half = |state: &mut State, way| {
+            if state.may_change(csv).is_err() {
+                return; // Windows looks at this before it touches a name
+            }
             state.take(old);
             state.rename(csv, old);
             if way == Break::Vanished {
