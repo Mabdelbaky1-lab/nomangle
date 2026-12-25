@@ -40,6 +40,7 @@ import win                                                                      
 
 OPENED = pathlib.Path(tempfile.gettempdir()) / 'nomangle-test-opened'                 # one note for each workbook that Windows was asked to open
 WRITE, LATER, OPEN, SAMPLE, OPEN_WITH = 1, 2, 20, 21, 22                            # the numbers of the buttons, see `id` in crates/flow/src/page.rs
+SHOWS = {'changes': 11, 'written': 15, 'nothing': 17}                               # state in the log -> what the window has then: the list, "Undo", "Minimise"
 
 
 # ---------------------------------------------------------------- the workbook
@@ -146,10 +147,12 @@ class NoMangle:
         return [f for f in found if state in (None, f['state'])]
 
     def next(self, state, before, seconds=30):
-        """waits until the log has one more line with this state than before, and until the window takes a click: a new page is deaf for
-        half a second, so that nobody answers or writes what he has not seen"""
+        """waits until the log has one more line with this state than before, and until the window takes a click: its new page may come later than
+        the line, and is deaf for half a second, so that nobody answers or writes what he has not seen"""
         found = win.wait('"%s" in the log, there is %s' % (state, [s['state'] for s in self.states()]), seconds,
                          lambda: len(self.states(state)) > before and self.states(state)[-1])
+        if state in SHOWS:                                                          # when more has happened since then, it shows that
+            win.wait('the page for "%s"' % state, 20, lambda: self.states()[-1]['state'] != state or self.shows(SHOWS[state]))
         time.sleep(1)
         return found
 
@@ -167,6 +170,12 @@ class NoMangle:
 
     def window(self):
         return win.wait('the window of NoMangle', 20, self.front)
+
+    def shows(self, number):
+        """whether the window has this control now"""
+        window = self.front()
+        control = window and win.control(window, number)
+        return bool(control and win.user.IsWindowVisible(control))
 
     def refuse(self):
         """says "not now" until the program ends. It may ask once more, because Excel is closed and something is not written"""

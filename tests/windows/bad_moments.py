@@ -16,12 +16,13 @@ import os
 import pathlib
 import re
 import sys
+import threading
 import time
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import win                                                                          # noqa: E402
-from like_excel import WRITE, Editor, NoMangle, edit, register, side_by_side, terminal                          # noqa: E402
+from like_excel import SHOWS, WRITE, Editor, NoMangle, edit, register, side_by_side, terminal                   # noqa: E402
 
 TICK, ANSWER = 14, 30                                                               # the numbers of the buttons, see `id` in crates/flow/src/page.rs
 AT_ONCE = 6                                                                         # so many rounds run side by side
@@ -89,6 +90,14 @@ class Day:
     def new(self, state):
         """-> the lines of this kind that nobody has looked at"""
         return self.nm.states(state)[self.seen[state]:]
+
+    def sees_both(self):
+        """the list of what stood in the workbook before, and of the second change. The one of the first change alone may come before it"""
+        def is_there():
+            return self.new('changes') and self.new('changes')[-1]['changed'] == ('2' if self.file.read_bytes() == self.before else '1')
+
+        win.wait('the list of both changes, or of the one that is not written yet', 30, is_there)
+        self.sees('changes')
 
     def press(self, number):
         win.press(self.nm.window(), number)
@@ -251,7 +260,7 @@ def with_one_name(exe, csv, folder, running):
         days[int(re.search('Example Shop ([0-9])', texts).group(1))].open(path)
     for number, day in enumerate(days):
         day.save(G2=20 + number)
-    win.wait('six lists', 60, lambda: len(first.states('changes')) == len(days))
+    win.wait('six lists', 60, lambda: len(first.states('changes')) == len(days) and all_show_a_list(days))
     time.sleep(1)
     for day in days:
         day.must_hold()
@@ -266,6 +275,10 @@ def with_one_name(exe, csv, folder, running):
     lines = collections.Counter(line['state'] for line in first.states())           # six programs write into one log
     assert lines == {'opened': 6, 'changes': 6, 'written': 6}, 'the log is torn: %s' % lines
     return 'ok, every change has found its own CSV'
+
+
+def all_show_a_list(days):
+    return all(day.nm.shows(SHOWS['changes']) for day in days)
 
 
 def dropped_together(exe, csv, folder, running):
@@ -299,7 +312,7 @@ def dropped_together(exe, csv, folder, running):
 
     for number, day in enumerate(days):
         day.save(G2=20 + number)
-    win.wait('three lists', 60, lambda: len(nm.states('changes')) == 3)
+    win.wait('three lists', 60, lambda: len(nm.states('changes')) == 3 and all_show_a_list(days))
     time.sleep(1)
     for number, day in enumerate(days):
         day.press(WRITE)
@@ -418,14 +431,9 @@ def what_lies_there(day):
 
 def starts_again(day):
     """-> True: it asks whether it shall go on with the workbook from before. False: it has opened the CSV anew"""
-    def asks():
-        window = day.nm.front()
-        answer = window and win.control(window, ANSWER + 1)
-        return answer and win.user.IsWindowVisible(answer)
-
-    win.wait('the next start opens the CSV, or it asks', 30, lambda: asks() or day.new('opened'))
+    win.wait('the next start opens the CSV, or it asks', 30, lambda: day.nm.shows(ANSWER + 1) or day.new('opened'))
     time.sleep(1)
-    return bool(asks())
+    return day.nm.shows(ANSWER + 1)
 
 
 def and_goes_on(day, is_saved, excel_stays):
@@ -434,12 +442,7 @@ def and_goes_on(day, is_saved, excel_stays):
     day.start()
     if excel_stays:
         day.save(G2=14, C3=NAME)
-
-        def is_compared():
-            return day.new('changes') and day.new('changes')[-1]['changed'] == ('2' if day.file.read_bytes() == old else '1')
-
-        win.wait('the list of both changes, or of the one that is not written yet', 30, is_compared)
-        time.sleep(1)
+        day.sees_both()
         now = day.file.read_bytes()
     else:
         asks, now = starts_again(day), day.file.read_bytes()
@@ -527,6 +530,27 @@ def as_soon_as_there_is(name):
     return moment
 
 
+def excel_goes_on(exe, csv, order, folder, running):
+    """Only our program ends, and the next start comes while Excel saves on a slow disk. For a moment nobody has the workbook, and then it is not even
+    there. It must not count as closed, and no other one may take its place: the person goes on in it"""
+    for number in range(6):
+        day = Day(exe, csv, folder / str(number), running, order=order)
+        soon_after_a_save(0)(day)
+        day.sees('changes')
+        power_cut(day, excel_stays=True)
+        both, start = edit(day.first, {'G2': 14, 'C3': NAME}), threading.Timer(0.2 + number / 10, day.start)
+        start.start()
+        day.excel.save(both, slow=0.3)
+        start.join()
+        day.sees_both()
+        assert not day.nm.opened() and len(day.nm.states('opened')) == 1, 'the CSV was opened anew'
+        day.press(WRITE)
+        day.sees('written')
+        day.must_hold(G2=14, C3=NAME)
+        day.close()
+    return 'ok, 6 starts, from 0.2 to 0.7 s after the save has begun'
+
+
 def undo_ends_hard(day):
     """"nomangle undo FILE" writes too, and it has no window. It is ended in the middle again and again, and the next command repairs what it finds"""
     soon_after_the_click(0)(day)
@@ -563,19 +587,21 @@ def rounds(exe):
     names = ('state.json.tmp', 'backup-0001.csv.tmp', '.nomangle.tmp', '.nomangle-old.tmp')
     starts = [soon_after_the_start(seconds) for seconds in (0.05, 0.15, 0.3, 0.5, 0.8, 1.2)]
     saves = [soon_after_a_save(seconds) for seconds in (0, 0.42, 0.5, 0.6, 0.8, 1.1)]
-    return {
+    return {                                                                        # those that take longest come first
+        'the PC goes off during the writing of a long file': many(power_cuts, long, 'rename', clicks[3::4], True),
+        'another program writes a long file in the same moment': many(in_the_same_moment, long, [number / 100 for number in range(-1, 12, 2)]),
         'a save while the one before is read': one(while_it_reads, long),
+        'the program starts again while Excel saves, 1': many(excel_goes_on, short, 'delete'),
+        'the program starts again while Excel saves, 2': many(excel_goes_on, short, 'rename'),
         'the PC goes off while the program starts': many(power_cuts, short, 'rename', starts, False),
         'the PC goes off while the program compares': many(power_cuts, long, 'rename', saves, False),
         'the PC goes off during the writing, 1': many(power_cuts, short, 'delete', clicks[0::4], False),
         'the PC goes off during the writing, 2': many(power_cuts, short, 'rename', clicks[1::4], False),
         'the PC goes off during the writing, 3': many(power_cuts, short, 'replace', clicks[2::4], False),
-        'the PC goes off during the writing of a long file': many(power_cuts, long, 'rename', clicks[3::4], True),
         'the PC goes off between two steps': many(power_cuts, short, 'rename', [as_soon_as_there_is(name) for name in names], True),
         'the PC goes off between two steps of a long file': many(power_cuts, long, 'rename', [as_soon_as_there_is(name) for name in names], True),
         '"undo" in a terminal, ended in the middle': one(undo_ends_hard),
-        'another program writes in the same moment, 1': many(in_the_same_moment, short, [number / 100 for number in range(-2, 5)]),
-        'another program writes in the same moment, 2': many(in_the_same_moment, long, [number / 100 for number in range(-1, 12, 2)]),
+        'another program writes in the same moment': many(in_the_same_moment, short, [number / 100 for number in range(-2, 5)]),
         'another program has written the CSV': one(another_program),
         'a save while the writing waits for another program': one(while_it_waits),
         'a save in the moment of the click': one(while_it_writes),
