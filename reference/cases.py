@@ -733,7 +733,9 @@ SAVES = [Save(name, csv.encode(), first, answers, then, asked, new and new.encod
     ('a second new column on its left', LIST, sizes, [['column', -4, None, 'in']], do(call('insert_column', 4), put(1, 4, 'colour'), put(2, 4, 'red')), ['column'], None),
     ('a new column goes in, and a day in it was answered', LIST, do(sizes, put(4, 4, serial(2026, 1, 2), 'd-mmm')), [['column', -4, None, 'in'], ['date', -4, 4, {'text': '1-2'}]], put(5, 4, 'S'), [],
      SIZES % ('1-2', 'S')),
-    ('a new column stays out, and the person renames it', LIST, sizes, [['column', -4, None, 'out']], put(1, 4, 'Size'), ['column'], None))]
+    ('a new column stays out, and the person renames it', LIST, sizes, [['column', -4, None, 'out']], put(1, 4, 'Size'), ['column'], None),
+    ('a second new column with the same title: which one was it?', LIST, sizes, [['column', -4, None, 'in']], do(put(1, 5, 'size'), put(3, 5, 'S')), ['column', 'column'], None),
+    ('the titles were deleted, and the person wants them back', LIST, call('delete_row', 1), [['head', None, None, 'top']], put(4, 3, 8), [], LIST.replace('7.25', '8.00')))]
 
 
 def build(c, table, module=core):
@@ -770,6 +772,11 @@ def saved_twice(s):
     return one, two, answers, review.result(answers)
 
 
+def asked_again(result):
+    """-> the kind of every question that has no answer yet"""
+    return sorted(q['kind'] for q in result.questions() if any(i['answer'] is None for i in q['items']))
+
+
 def exact(e):
     """-> the new CSV, or None. Questions stay open here when no answer is given"""
     return run(Case('', e.name, e.csv, e.edit, '', '', {}, dict({'answers': None}, **e.options)))[1].csv
@@ -803,7 +810,7 @@ if __name__ == '__main__':
             print('%s:\n  got      %r\n  expected %r' % (e.name, got, e.new))
     for s in SAVES:
         result = saved_twice(s)[3]
-        asked = sorted({q['kind'] for q in result.questions() for i in q['items'] if i['answer'] is None})
+        asked = asked_again(result)
         if (asked, result.csv) != (s.asked, s.new):
             wrong += 1
             print('%s:\n  got      %s %r\n  expected %s %r' % (s.name, asked, result.csv, s.asked, s.new))

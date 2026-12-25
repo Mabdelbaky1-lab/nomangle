@@ -77,6 +77,23 @@ fn too_many_ways_are_not_searched() {
     assert_eq!(partners(1935), [0, 3, 2, 1, 4]);
 }
 
+/// The search goes only as far to the side as cells were typed, so 31,000 rows are not too many for it.
+#[test]
+fn two_rows_far_from_each_other_were_typed_over() {
+    let list = |second: &'static str, last_but_one: &'static str| -> Vec<Vec<Key<'static>>> {
+        let mut rows: Vec<[&str; 3]> = vec![["Mug", "x", "1"]; 31_014];
+        rows[0] = ["Pen", "x", "2"];
+        rows[1] = ["Pen", "y", second];
+        rows[31_012] = ["Pen", "y", last_but_one];
+        rows[31_013] = ["Cup", "x", "7"];
+        let rows: Vec<&[&str]> = rows.iter().map(|row| &row[..]).collect();
+        table(&rows)
+    };
+    let pairs = match_rows(&list("3", "5"), &list("5", "3"), None);
+    let partners = pairs.iter().flatten().map(|pair| pair.old);
+    assert!(partners.eq(0..31_014));
+}
+
 #[test]
 fn a_name_is_different_in_every_row_and_never_missing() {
     let name = |rows: &[&[&str]]| key_column(&table(rows), 0);
@@ -98,6 +115,7 @@ fn of_equally_long_rises_the_lowest_counts() {
     assert_eq!(longest_rise(&[4, 5, 1, 2, 3]), [2, 3, 4]);
     assert_eq!(longest_rise(&[1, 5, 2, 6, 3]), [0, 2, 4]);
     assert_eq!(longest_rise(&[3, 2, 1]), [2]);
+    assert_eq!(longest_rise(&[2, 2]), [1], "equal numbers do not rise");
 }
 
 #[test]

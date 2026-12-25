@@ -149,7 +149,7 @@ class Reference(unittest.TestCase):
     def test_answers_after_the_next_save(self):
         for s in cases.SAVES:
             result = cases.saved_twice(s)[3]
-            self.assertEqual(sorted({q['kind'] for q in result.questions() for i in q['items'] if i['answer'] is None}), s.asked, s.name)
+            self.assertEqual(cases.asked_again(result), s.asked, s.name)
             self.assertEqual(result.csv, s.new, s.name)
 
     def test_the_save_after_a_writing(self):

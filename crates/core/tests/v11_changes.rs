@@ -174,6 +174,67 @@ fn the_sum_of_a_column_counts_all_its_changes() {
     assert!(divided > 0, "no column stands in both parts of a list");
 }
 
+/// As long as nothing is written, the CSV on the disk is the opened one, and the list says what the review has found. Only
+/// where the review speaks of a whole row or a whole column, the list names every value that is gone.
+#[test]
+fn before_the_first_writing_the_list_is_what_the_review_has_found() {
+    let mut compared = 0;
+    for file in [
+        "8-attacks.jsonl.gz",
+        "16-books.jsonl.gz",
+        "18-two-doubts.jsonl.gz",
+    ] {
+        for case in common::lines(file) {
+            let csv = common::bytes_of(&case, "csv");
+            let review = report::review(&case, &csv);
+            let Ok((review, outcome)) = review.and_then(|review| {
+                let outcome = Way::of(&case).result(&review)?;
+                Ok((review, outcome))
+            }) else {
+                continue;
+            };
+            let mut questions = outcome.questions.iter();
+            let is_whole_row = questions.any(|question| question.kind == Kind::EmptiedRow);
+            if is_whole_row || report::allowed(&case).deleted {
+                continue;
+            }
+            let listed = listed(&review, &outcome, &review.opened()).into_iter();
+            let changes: Vec<Change> = listed.map(|(_, change)| change).collect();
+            assert_eq!(changes, outcome.changed, "{file}: {}", case["name"]);
+            compared += changes.len();
+        }
+    }
+    println!("{compared} changes");
+    assert!(compared >= 290);
+}
+
+#[test]
+fn thirty_changes_have_a_line_each_and_one_more_makes_sums() {
+    let rows: String = (1..=40)
+        .map(|number| format!("{number},open\r\n"))
+        .collect();
+    let csv = format!("no,state\r\n{rows}");
+    for (count, has_lines) in [(30, true), (31, false)] {
+        let row = |row: usize| match row {
+            1 => json!(1),
+            _ if row <= count + 1 => json!([row, {"2": ["s", "sent"]}]),
+            _ => json!(row),
+        };
+        let sheet: Vec<Value> = (1..=41).map(row).collect();
+        let review = review(csv.clone().into(), &sheet, None);
+        let outcome = review.result(Answers::Suggested, Order::Old, Rest::Wait);
+        let groups = groups(&review, &outcome.unwrap(), &review.opened());
+        assert_eq!(groups.counts.cells, count);
+        for part in [&groups.first, &groups.rest] {
+            assert_eq!(
+                matches!(part, Listed::Each(_)),
+                has_lines,
+                "{count} changes"
+            );
+        }
+    }
+}
+
 /// "Type it again in Excel. Cell C2": a column has the letter of its place in the sheet now.
 #[test]
 fn a_column_is_found_where_it_stands_now() {
