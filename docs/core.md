@@ -1437,7 +1437,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 
 | Program | Does | Result |
 |---|---|---|
-| `cases.py` | the attacks of chapter 15 | 257 attacks, 59 whole files and 20 second saves: 0 different from what was written by hand |
+| `cases.py` | the attacks of chapter 15 | 257 attacks, 59 whole files and 22 second saves: 0 different from what was written by hand |
 | `two_doubts.py` | the second round of attacks: two things wrong at once | 98 cases, 0 different |
 | `odd_books.py` | workbooks that no Excel writes: bombs, broken XML, wrong places | 131 workbooks, 0 with another verdict |
 | `commit.py` | breaks off the writing at every step, and the next start too | 59 and 54 cases, 0 wrong |

@@ -24,7 +24,7 @@ They were made by a first version of the rules in Python, always with the same b
 | `12-damage.json` | 98 | what Excel alone would do to a text. **Calculated, not measured yet** |
 | `13-commit.json` | 59 + 54 | writing breaks off at every step on the disk: the CSV is always the complete old or the complete new one |
 | `14-layout.json` | 8 | widths, hidden columns and the fixed part come back in the next workbook |
-| `15-answers.jsonl.gz` | 20 | answers are remembered by what they are about, after the next save and after sorting |
+| `15-answers.jsonl.gz` | 22 | answers are remembered by what they are about, after the next save and after sorting |
 | `16-books.jsonl.gz` | 150 | random work in whole workbooks, many things at once, with random answers, seed 2026. The expected result is what the reference says, and the second program says the same |
 | `17-second-save.jsonl.gz` | 576 | the save after a writing: what the list shows against the CSV on the disk, and when the button must be grey |
 | `18-two-doubts.jsonl.gz` | 98 | a second round of attacks, in the form of file 8: two things are wrong with one value, two accidents happened to one column, or a barcode was read into the wrong cell |

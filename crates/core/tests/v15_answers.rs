@@ -82,5 +82,50 @@ fn an_answer_counts_for_the_same_thing_only() {
         count += 1;
     }
     println!("{count} cases");
-    assert_eq!(count, 20);
+    assert_eq!(count, 22);
+}
+
+/// The first save of a case with one answer: its review, and what is remembered.
+fn answered(name: &str) -> (Review, Vec<Remembered>) {
+    let mut cases = common::lines("15-answers.jsonl.gz");
+    let case = cases.find(|case| case["name"] == name).unwrap();
+    let review = review(&case["csv"], &case["parts"]);
+    let memory = remember(&result(&review, &answers(&case["answers"])), &review);
+    assert_eq!(memory.len(), 1);
+    (review, memory)
+}
+
+/// Equal rows can have different answers. Which row was which, nobody knows after the next save.
+#[test]
+fn two_answers_about_the_same_thing_count_only_when_they_say_the_same() {
+    let (review, memory) = answered("nothing new");
+    let first = &memory[0];
+    let mut other_text = first.clone();
+    other_text.text = "another text".into();
+    let mut other_reply = first.clone();
+    other_reply.reply = Reply::Choice(Choice::Keep);
+    for (second, count) in [(first.clone(), 1), (other_text, 0), (other_reply, 0)] {
+        let both = [first.clone(), second];
+        assert_eq!(answers_again(&review, &both, Order::Old).len(), count);
+    }
+}
+
+/// The memory lies in a file, and a file can hold anything: the question is asked again, and nobody waits for ever.
+#[test]
+fn an_answer_that_does_not_fit_leaves_the_question_open() {
+    let of_another_question = Reply::Choice(Choice::Top);
+    let for_a_cell = Reply::Text("blue".into());
+    for (name, reply) in [
+        ("nothing new", of_another_question),
+        ("a new column goes in, and gets one more value", for_a_cell),
+    ] {
+        let (review, mut memory) = answered(name);
+        let open = |memory: &[Remembered]| {
+            let answers = answers_again(&review, memory, Order::Old);
+            result(&review, &answers).open
+        };
+        assert_eq!(open(&memory), 0);
+        memory[0].reply = reply;
+        assert_eq!(open(&memory), 1);
+    }
 }
