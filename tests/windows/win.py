@@ -1,8 +1,7 @@
 """Small helpers for the tests on Windows: start the program as a normal user, find its windows, press a button, take a picture.
 
-Standard library only. A test never types and never moves the mouse: it sends the same message that a click sends.
+Standard library only. A test never types and never clicks: it sends the same message that a click sends.
 """
-import base64
 import contextlib
 import ctypes
 import os
@@ -13,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 import zlib
 
 WINDOWS = sys.platform == 'win32'
@@ -29,7 +29,8 @@ if WINDOWS:
             (user, 'SendMessageTimeoutW', wintypes.LPARAM, (H, wintypes.UINT, wintypes.WPARAM, P, wintypes.UINT, wintypes.UINT, P)),
             (user, 'PrintWindow', B, (H, H, wintypes.UINT)), (user, 'GetDC', H, (H,)), (user, 'ReleaseDC', ctypes.c_int, (H, H)),
             (user, 'EnumDisplaySettingsW', B, (W, D, P)), (user, 'ChangeDisplaySettingsW', ctypes.c_long, (P, D)),
-            (user, 'SetProcessDpiAwarenessContext', B, (H,)), (gdi, 'CreateCompatibleDC', H, (H,)), (gdi, 'SelectObject', H, (H, H)),
+            (user, 'SetProcessDpiAwarenessContext', B, (H,)), (user, 'GetWindowLongW', ctypes.c_long, (H, ctypes.c_int)),
+            (user, 'SetCursorPos', B, (ctypes.c_int, ctypes.c_int)), (gdi, 'CreateCompatibleDC', H, (H,)), (gdi, 'SelectObject', H, (H, H)),
             (gdi, 'CreateDIBSection', H, (H, P, wintypes.UINT, P, H, D)), (gdi, 'DeleteObject', B, (H,)), (gdi, 'DeleteDC', B, (H,)),
             (gdi, 'BitBlt', B, (H,) + (ctypes.c_int,) * 4 + (H, ctypes.c_int, ctypes.c_int, D)), (user, 'GetSystemMetrics', ctypes.c_int, (ctypes.c_int,)),
             (dwm, 'DwmGetWindowAttribute', ctypes.c_long, (H, D, P, D)), (kernel, 'CloseHandle', B, (H,)),
@@ -141,6 +142,8 @@ def large_screen():
         struct.pack_into('<I', mode, 72, 0x180000)                                  # change only width and height, until the next start of the PC
         struct.pack_into('<II', mode, 172, 1920, 1080)
         user.ChangeDisplaySettingsW(mode, 0)
+    if os.environ.get('GITHUB_ACTIONS'):
+        user.SetCursorPos(0, 0)                                                     # in the middle of the screen it would light up a button
     size = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
     print('screen: %d x %d' % size)
     return size
@@ -231,16 +234,41 @@ def _colours(width, height, draw):
 
 
 def picture(window, path):
-    """Asks the window itself to draw, so it may be covered or partly outside the screen"""
+    """Asks the window itself to draw, so it may be covered or partly outside the screen. -> what the screen has to show there, for `as_on_the_screen`"""
     whole, seen = wintypes.RECT(), wintypes.RECT()
     need(user.GetWindowRect(window, ctypes.byref(whole)), 'GetWindowRect')
     if dwm.DwmGetWindowAttribute(window, 9, ctypes.byref(seen), 16):                # without the invisible border of 7 points
         seen = whole
     width, height = whole.right - whole.left, whole.bottom - whole.top
     colours = _colours(width, height, lambda _, page: user.PrintWindow(window, page, 2))            # 2: PW_RENDERFULLCONTENT
+    if user.GetWindowLongW(window, -20) & 0x400000:                                 # WS_EX_LAYOUTRTL: this function gives such a window as in a mirror
+        points = memoryview(colours).cast('I')
+        colours = b''.join(points[y * width:(y + 1) * width][::-1].tobytes() for y in range(height))
     number = png(path, width, height, colours, width * 4,
                  (seen.left - whole.left, seen.top - whole.top, seen.right - whole.left, seen.bottom - whole.top))
     assert number > 3, 'the picture %s is empty' % path
+    return colours, whole, seen
+
+
+def as_on_the_screen(taken):
+    """-> how much of a picture is the same as on the screen, from 0 to 1. The window must stand in front. Its corners and its shadow do not count"""
+    colours, whole, seen = taken
+    width, height = whole.right - whole.left, whole.bottom - whole.top
+    there = _colours(width, height, lambda screen, page: gdi.BitBlt(page, 0, 0, width, height, screen, whole.left, whole.top, 0x40CC0020))
+    edge, equal = 12, 0
+    lines = range(seen.top - whole.top + edge, seen.bottom - whole.top - edge)
+    first, last = (seen.left - whole.left + edge) * 4, (seen.right - whole.left - edge) * 4
+
+    def line(points, y):
+        """without every fourth byte: it says how much a point covers, and the screen has no such thing"""
+        one = bytearray(points[y * width * 4 + first:y * width * 4 + last])
+        one[3::4] = bytes(len(one) // 4)
+        return one
+
+    for y in lines:
+        ours, seen_there = line(colours, y), line(there, y)
+        equal += len(ours) if ours == seen_there else 4 * sum(ours[at:at + 4] == seen_there[at:at + 4] for at in range(0, len(ours), 4))
+    return equal / (len(lines) * (last - first))
 
 
 def plain(words, how=0, path=None):
@@ -268,7 +296,17 @@ def screen(path):
     png(path, width, height, _colours(width, height, lambda s, page: gdi.BitBlt(page, 0, 0, width, height, s, 0, 0, 0x40CC0020)), width * 4)
 
 
-# ---------------------------------------------------------------- "Open with"
+# ---------------------------------------------------------------- objects of Windows (COM)
+
+def method(thing, place, *kinds):
+    """one function of an object, by its place in the table of its functions"""
+    table = ctypes.cast(ctypes.cast(thing, ctypes.POINTER(P))[0], ctypes.POINTER(P))
+    call = ctypes.WINFUNCTYPE(ctypes.c_long, P, *kinds)(table[place])
+    return lambda *given: call(thing, *given)
+
+
+RELEASE = 2
+
 
 def handlers(extension):
     """-> {name: program}, the list that Windows shows under "Open with" for this extension"""
@@ -277,11 +315,6 @@ def handlers(extension):
     ole.CoTaskMemFree.argtypes = (P,)
     shell.SHAssocEnumHandlers.argtypes = (W, ctypes.c_int, P)
     assert shell.SHAssocEnumHandlers(extension, 0, ctypes.byref(each)) == 0, 'SHAssocEnumHandlers'
-
-    def method(thing, place, *kinds):                                               # one function of a COM object, by its place in the table
-        table = ctypes.cast(ctypes.cast(thing, ctypes.POINTER(P))[0], ctypes.POINTER(P))
-        call = ctypes.WINFUNCTYPE(ctypes.c_long, P, *kinds)(table[place])
-        return lambda *given: call(thing, *given)
 
     def word(thing, place):
         letters = P()
@@ -293,33 +326,57 @@ def handlers(extension):
     one, number, following = P(), D(), method(each, 3, D, P, P)                     # 3: Next
     while following(1, ctypes.byref(one), ctypes.byref(number)) == 0 and number.value:
         found[word(one, 4)] = word(one, 3)                                          # 4: GetUIName, 3: GetName
-        method(one, 2)()                                                            # 2: Release
-    method(each, 2)()
+        method(one, RELEASE)()
+    method(each, RELEASE)()
     return found
 
 
 # ---------------------------------------------------------------- what a screen reader sees
 
-READER = r'''
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-function Show($element, $depth) {
-  $now = $element.Current
-  ('  ' * $depth) + $now.ControlType.ProgrammaticName.Replace('ControlType.', '') + ' "' + $now.Name + '" id=' + $now.AutomationId + $(if ($now.IsKeyboardFocusable) { ' key' } else { '' })
-  $child = $walker.GetFirstChild($element)
-  while ($child) { Show $child ($depth + 1); $child = $walker.GetNextSibling($child) }
-}
-$mine = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$env:NM_PID)
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-[System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $mine) | ForEach-Object { Show $_ 0 }
-'''
+KINDS = {50000: 'Button', 50002: 'CheckBox', 50003: 'ComboBox', 50004: 'Edit', 50005: 'Hyperlink', 50006: 'Image', 50007: 'ListItem', 50008: 'List',
+         50013: 'RadioButton', 50014: 'ScrollBar', 50020: 'Text', 50026: 'Group', 50027: 'Thumb', 50028: 'DataGrid', 50029: 'DataItem', 50030: 'Document',
+         50032: 'Window', 50033: 'Pane', 50034: 'Header', 50035: 'HeaderItem', 50036: 'Table', 50037: 'TitleBar'}
 
 
 def reader(pid):
-    """The windows of a program as text, the way Narrator gets them (UI Automation, a part of Windows PowerShell 5.1)"""
-    script = base64.b64encode(READER.encode('utf-16-le')).decode()
-    done = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-EncodedCommand', script],
-                          env=dict(os.environ, NM_PID=str(pid)), capture_output=True, timeout=120)
-    told = done.stdout.decode('utf-8', 'replace')
-    assert done.returncode == 0 and told.strip(), 'no answer from UI Automation: ' + done.stderr.decode('utf-8', 'replace')[:500]
-    return told
+    """The windows of a program as text, the way Narrator gets them: UI Automation. Not through PowerShell: its older way knows no buttons and no lists"""
+    ole, forget = ctypes.WinDLL('ole32'), ctypes.WinDLL('oleaut32').SysFreeString
+    forget.argtypes = (P,)
+    ole.CoInitialize(None)
+    name, kind = (uuid.UUID(one).bytes_le for one in ('ff48dba4-60ef-4201-aa87-54103eef594e', '30cbe57d-d9d0-452a-ab13-7ac5ac4825ee'))
+    automation, walker, lines = P(), P(), []
+    assert ole.CoCreateInstance(name, None, 1, kind, ctypes.byref(automation)) == 0, 'CUIAutomation'
+    method(automation, 14, P)(ctypes.byref(walker))                                 # ControlViewWalker
+
+    def word(element, place):
+        letters = P()
+        method(element, place, P)(ctypes.byref(letters))
+        answer = ctypes.wstring_at(letters.value) if letters.value else ''
+        forget(letters)
+        return answer
+
+    def number(element, place):
+        answer = ctypes.c_int()
+        method(element, place, P)(ctypes.byref(answer))
+        return answer.value
+
+    def show(element, depth):                                                       # 21: ControlType, 23: Name, 27: IsKeyboardFocusable, 29: AutomationId
+        lines.append('%s%s "%s" id=%s%s' % ('  ' * depth, KINDS.get(number(element, 21), number(element, 21)), word(element, 23), word(element, 29),
+                                            ' key' if number(element, 27) else ''))
+        child, following = P(), P()
+        method(walker, 4, P, P)(element, ctypes.byref(child))                       # GetFirstChildElement
+        while child.value:
+            show(child, depth + 1)
+            method(walker, 6, P, P)(child, ctypes.byref(following))                 # GetNextSiblingElement
+            method(child, RELEASE)()
+            child, following = following, P()
+
+    for window in windows(pid):
+        element = P()
+        if method(automation, 6, H, P)(window, ctypes.byref(element)) == 0:         # ElementFromHandle
+            show(element, 0)
+            method(element, RELEASE)()
+    method(walker, RELEASE)()
+    method(automation, RELEASE)()
+    assert lines, 'no answer from UI Automation'
+    return '\n'.join(lines) + '\n'
