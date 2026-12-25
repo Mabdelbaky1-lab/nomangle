@@ -23,6 +23,23 @@ pub enum Put<'a> {
     Text(Cow<'a, str>),
 }
 
+impl From<Put<'_>> for Key {
+    fn from(put: Put<'_>) -> Key {
+        match put {
+            Put::Empty => Key::Empty,
+            Put::Number(number) => Key::number(number),
+            Put::Text(text) => Key::Text(text.into_owned()),
+        }
+    }
+}
+
+impl Key {
+    /// There is only one zero in a sheet.
+    pub(crate) fn number(number: f64) -> Key {
+        Key::Number((number + 0.0).to_bits())
+    }
+}
+
 /// What the way back must know. It is kept beside the untouched CSV. The forms are frozen in it, so a version with better
 /// rules still understands an old workbook.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

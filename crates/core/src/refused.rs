@@ -1,6 +1,6 @@
 //! What is refused. Chapter 14 of `docs/core.md`.
 //!
-//! A refusal has a code and facts. The sentences for a person stand in `texts.csv`.
+//! A refusal has a code and facts. The sentences for a person stand in `texts.csv`. Lines, rows and columns count from 1.
 
 use std::fmt;
 
@@ -83,6 +83,11 @@ impl Refused {
     pub fn try_again(&self) -> bool {
         matches!(self, Refused::NotComplete | Refused::Broken(_))
     }
+}
+
+/// A workbook in a form that Excel does not write. A person reports `what` to us: it names a place, and never a value.
+pub(crate) fn broken(what: impl Into<String>) -> Refused {
+    Refused::Broken(what.into())
 }
 
 impl fmt::Display for Refused {

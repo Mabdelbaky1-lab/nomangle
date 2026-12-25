@@ -18,7 +18,7 @@ pub fn xml_text(text: &str) -> String {
 }
 
 /// XML has no way to write these. CR is allowed, but every reader makes a LF of it.
-fn is_forbidden(sign: char) -> bool {
+pub(crate) fn is_forbidden(sign: char) -> bool {
     matches!(sign, '\0'..='\u{8}' | '\u{b}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}')
 }
 
