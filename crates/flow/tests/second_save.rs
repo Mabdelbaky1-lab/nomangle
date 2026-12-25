@@ -1,19 +1,30 @@
 //! The save after a writing (`vectors/17-second-save.jsonl.gz`): what the list says against the CSV on the disk, and when the button is grey.
 
+mod checks;
+mod fake;
+mod office;
 mod real;
+mod window;
+mod work;
 
 use std::sync::{Arc, LazyLock};
+use std::thread;
 
 use nomangle_core::*;
-use nomangle_flow::folder::Rows;
+use nomangle_flow::folder::{Finished, Rows};
 use nomangle_flow::listing::Listing;
 use nomangle_flow::order::has_the_same_rows;
-use nomangle_flow::page::id;
+use nomangle_flow::page::{self, id};
+use nomangle_flow::session::{Act, Event};
 use nomangle_flow::texts::Words;
 use nomangle_flow::world::Lang;
 use serde_json::{Value, json};
 
+use fake::Pc;
+use office::Office;
 use real::{Save, Seen, common};
+use window::Window;
+use work::{CSV, PRICE};
 
 /// What came out of one save, and what the window says about it.
 struct Said {
@@ -285,4 +296,171 @@ fn is_quiet(save: &Save, way: &str, said: &Said, what: &str) -> bool {
     assert_eq!(again.numbers, [0; 5], "{what}");
     assert!(!again.has_moved && !again.can_be_written, "{what}");
     true
+}
+
+// ---- the same through the window
+
+/// She has written once, has closed our window, and opens the CSV again while Excel still has the workbook. So everything that we know of the first writing
+/// comes from the disk.
+fn after_the_first_writing(save: &Save) -> Office {
+    let pc = Pc::new();
+    pc.write(CSV, &save.csv);
+    Office::open(&pc, CSV).closes_early();
+    let rows = Rows {
+        sha256: work::sha256(&save.disk),
+        ..save.rows.clone()
+    };
+    pc.run(|world| {
+        let mut folder = work::take(&world, CSV).unwrap();
+        folder.load(&world).unwrap();
+        let finished = Finished {
+            data: &save.disk,
+            rows: &rows,
+            did: PRICE,
+        };
+        folder.write(&world, &finished).unwrap();
+    });
+    Office::of(&pc, CSV, Window::open(pc.start(), CSV, None))
+}
+
+/// She answers one question after the other, as this way of the file does it.
+fn decide(office: &mut Office, way: &str) {
+    if way == "clear" || !office.window.has(id::DECIDE) {
+        return;
+    }
+    office.window.press(id::DECIDE);
+    let mut asked = 0;
+    while office.window.page.name.starts_with("ask") {
+        let answers = &office.window.page.answers;
+        // "Type it again in Excel" decides nothing
+        let last = answers.last().unwrap().id;
+        let is_added = |answer: &&page::Answer| answer.text == "Add it to the CSV";
+        let pressed = match way {
+            "suggested" => office.window.page.main,
+            _ => answers.iter().find(is_added).map(|answer| answer.id),
+        };
+        office.window.press(pressed.unwrap_or(last));
+        asked += 1;
+        assert!(asked < 1000, "the questions come to no end");
+    }
+}
+
+/// The same answers, found without our window. "Keep" is the value that stands on the disk now: the file means the first one there, because it is about the
+/// engine alone.
+fn answers_in(way: &str, save: &Save) -> Vec<Answer> {
+    let disk = common::table(&save.disk).map_err(|why| why.code()).unwrap();
+    let opened = common::table(&save.csv).map_err(|why| why.code()).unwrap();
+    let lines = save.rows.lines();
+    let line_of = |old: usize| lines.iter().position(|line| *line == Some(old));
+    let is_another = |old: usize| {
+        let same = |line| disk.texts(line).eq(opened.texts(old));
+        !line_of(old).is_some_and(same)
+    };
+    let reply = |question: &Question, item: &Item| {
+        let choice = match way {
+            "suggested" => item.suggested?,
+            _ => (question.kind == Kind::Column).then_some(Choice::In)?,
+        };
+        if choice != Choice::Keep {
+            return Some(Reply::Choice(choice));
+        }
+        let Some(Col::Old(column)) = question.column else {
+            let old = item.old_row?;
+            return (!is_another(old)).then_some(Reply::Choice(choice));
+        };
+        let place = |name: &ColName| *name == ColName::Old(column);
+        let place = save.rows.columns.iter().position(place).unwrap();
+        let now = line_of(item.old_row?).map(|line| disk.text_at(line, place).into_owned());
+        match now {
+            Some(now) if Some(&now) != item.old.as_ref() => Some(Reply::Text(now)),
+            _ => Some(Reply::Choice(choice)),
+        }
+    };
+    let mut given = vec![];
+    while way != "clear" {
+        let more = save.look(Answers::Given(&given), Rest::Stay, |seen| {
+            let mut more = vec![];
+            for question in &seen.outcome.questions {
+                let open = question.items.iter().filter(|item| item.reply.is_none());
+                more.extend(open.filter_map(|item| {
+                    Some(Answer {
+                        kind: question.kind,
+                        column: question.column,
+                        row: item.row,
+                        reply: reply(question, item)?,
+                    })
+                }));
+            }
+            more
+        });
+        if more.is_empty() {
+            break;
+        }
+        given.extend(more);
+    }
+    given
+}
+
+/// What a save has become.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Became {
+    Written,
+    /// Nothing may be written before a question is answered.
+    Grey,
+    Same,
+}
+
+fn play(played: &Played) -> Became {
+    let (save, what) = (&played.save, &played.what);
+    let answers = answers_in(played.way, save);
+    let said = save.look(Answers::Given(&answers), Rest::Stay, say);
+    let mut office = after_the_first_writing(save);
+    assert_eq!(office.pc.read(CSV).unwrap(), save.disk, "{what}");
+    office.saves(save.workbook.clone());
+    decide(&mut office, played.way);
+
+    if office.name() == "same" {
+        assert!(said.csv.as_ref() == Some(&save.disk), "{what}");
+        assert_eq!((said.numbers, said.questions), ([0; 5], 0), "{what}");
+        return Became::Same;
+    }
+    if office.window.has(id::COPY) {
+        office.window.press(id::COPY);
+        assert_eq!(office.window.acts, [Act::Copy(said.list)], "{what}");
+    }
+    assert_eq!(office.window.has(id::MAIN), said.can_be_written, "{what}");
+    let turn = office.window.page.turn;
+    office.window.on(Event::Press(turn, id::MAIN));
+    let disk = office.pc.read(CSV).unwrap();
+    if !said.can_be_written {
+        assert!(disk == save.disk, "{what}");
+        return Became::Grey;
+    }
+    assert_eq!(office.name(), "written", "{what}");
+    assert!(Some(disk) == said.csv, "{what}");
+
+    // she saves once more, and nothing is new
+    office.saves(save.workbook.clone());
+    assert!(!office.window.has(id::MAIN), "{what}: {}", office.name());
+    Became::Written
+}
+
+/// The most dangerous place of the program. The window says exactly what the engine says, and a click writes exactly that.
+#[test]
+fn every_save_of_the_file_is_the_same_through_the_window() {
+    let threads = thread::available_parallelism().map_or(1, usize::from);
+    let parts = SAVES.chunks(SAVES.len().div_ceil(threads));
+    let became: Vec<Became> = thread::scope(|scope| {
+        let play_all = |part: &'static [Played]| part.iter().map(play).collect::<Vec<Became>>();
+        let parts: Vec<_> = parts
+            .map(|part| scope.spawn(move || play_all(part)))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|part| part.join().unwrap())
+            .collect()
+    });
+    let count = |kind| became.iter().filter(|one| **one == kind).count();
+    let counts = [Became::Written, Became::Grey, Became::Same].map(count);
+    assert_eq!(counts, [701, 272, 202], "written, grey, the same");
 }

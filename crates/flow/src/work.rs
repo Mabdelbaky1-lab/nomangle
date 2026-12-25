@@ -1001,7 +1001,7 @@ impl Work {
             return Step::Quiet;
         };
         let Some(new) = save.second_csv() else {
-            return self.stay(vec![w.t("changed.back", &[])]);
+            return self.stay(vec![w.without_link("changed.back", &[]).text]);
         };
         let (did, open) = (new.did, save.open());
         let finished = Finished {

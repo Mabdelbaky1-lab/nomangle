@@ -45,14 +45,14 @@ impl Office {
         Office::of(pc, csv, Window::open(pc.start(), csv, lang))
     }
 
-    /// The same for a window that has asked Excel to open this CSV a moment ago.
+    /// The same for a window that has asked Excel to open this CSV a moment ago, or has found it there.
     pub fn of(pc: &Pc, csv: &str, window: Window) -> Office {
         let opened = pc.read(folder_of(csv).join("original.csv"));
         let mut office = Office {
             pc: pc.clone(),
-            window,
             opened: opened.expect("an open CSV"),
-            workbook: PathBuf::new(),
+            workbook: watched(&window.acts).expect("a workbook to look at"),
+            window,
         };
         office.excel_opens();
         office
@@ -60,9 +60,18 @@ impl Office {
 
     /// Excel has the file that we have named, and we look at it for the first time.
     pub fn excel_opens(&mut self) {
-        self.workbook = asked_for(&self.window.acts).expect("a workbook to open");
-        self.pc.open(&self.workbook, EXCEL, Hold::Firm);
+        if asked_for(&self.window.acts).is_some() {
+            self.pc.open(&self.workbook, EXCEL, Hold::Firm);
+        }
         self.window.on(Event::Look);
+    }
+
+    /// Our window goes, and Excel stays.
+    pub fn closes_early(&mut self) {
+        self.window.close();
+        assert_eq!(self.name(), "close-early");
+        self.window.press(id::ANSWER);
+        assert!(self.window.end.is_some());
     }
 
     // ---- in Excel
@@ -145,6 +154,14 @@ pub fn log_of(pc: &Pc) -> Vec<String> {
 pub fn asked_for(acts: &[Act]) -> Option<PathBuf> {
     acts.iter().find_map(|act| match act {
         Act::OpenInExcel(path) => Some(path.clone()),
+        _ => None,
+    })
+}
+
+/// The workbook that we want to hear of.
+fn watched(acts: &[Act]) -> Option<PathBuf> {
+    acts.iter().find_map(|act| match act {
+        Act::Watch(path) => Some(path.clone()),
         _ => None,
     })
 }

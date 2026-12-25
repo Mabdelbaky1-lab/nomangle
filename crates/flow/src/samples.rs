@@ -474,7 +474,7 @@ fn back(w: Words) -> Page {
     ];
     let parts = [w.n("part.cells", 1), w.n("part.asks", 1)];
     let mut page = list(w, "back", &parts, rows, 1);
-    page.lines = vec![w.s("changed.back", &[])];
+    page.lines = vec![w.link("changed.back", &[], id::DECIDE)];
     page.list.as_mut().expect("a list").selected = Some(1);
     page.buttons[0].enabled = false; // the one place where the main button is grey
     page

@@ -126,7 +126,7 @@ changed.write.other,&Write {n} changes,&حفظ {n} تغيير في CSV,"list of 
 changed.write.order,&Write the new order,&حفظ الترتيب الجديد في CSV,"list of changes, main button, when nothing but the order is new"
 changed.always,&Always write this file without asking,الحفظ في هذا الملف &دائمًا دون سؤال,"list of changes, box"
 changed.always.tip,{app} still asks when something is not clear.,سيسألك {app} فقط إذا لم يتضح شيء ما.,"list of changes, help text of the box"
-changed.back,"Please answer the questions first. Without your answers, something that is in the CSV already would go back.",أجب عن الأسئلة أولًا، فبدون أجوبتك سيعود شيء محفوظ في ملف CSV إلى ما كان عليه.,"list of changes, under the headline in the place of changed.asks, after a first writing; the main button is grey"
+changed.back,"Please answer the questions first. Without your answers, something that is in the CSV already would go back. <a>Decide now</a>",أجب عن الأسئلة أولًا، فبدون أجوبتك سيعود شيء محفوظ في ملف CSV إلى ما كان عليه. <a>قرّر الآن</a>,"list of changes, under the headline in the place of changed.asks, after a first writing; the main button is grey"
 changed.restored,back to the first value,عادت إلى قيمتها الأولى,"note in the list, after a first writing: the person took a written change back in Excel"
 changed.newcol,new column,عمود جديد,"list of changes, note: one line for the whole column"
 changed.gonecol,goes out of the CSV again,يخرج من ملف CSV,"list of changes, note: a column that was added at an earlier writing and is not in the sheet any more"

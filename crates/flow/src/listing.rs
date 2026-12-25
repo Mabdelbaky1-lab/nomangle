@@ -252,7 +252,7 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
 
 fn first_line(w: Words, facts: &Facts<'_>, asks: usize) -> Text {
     if facts.since.takes_back {
-        w.s("changed.back", &[])
+        w.link("changed.back", &[], id::DECIDE)
     } else if asks == 0 {
         w.s("changed.body", &[])
     } else {
