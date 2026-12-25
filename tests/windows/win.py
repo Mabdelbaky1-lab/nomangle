@@ -203,6 +203,13 @@ def press(window, number):
     need(user.PostMessageW(window, 0x0111, number, button), 'PostMessageW')         # WM_COMMAND
 
 
+def is_ticked(window, number):
+    """whether the box with this number has a tick. Without such a box there is none"""
+    box, answer = control(window, number), ctypes.c_size_t()
+    told = box and user.SendMessageTimeoutW(box, 0x00F0, 0, None, 2, 2000, ctypes.byref(answer))                # BM_GETCHECK
+    return bool(told and answer.value == 1)
+
+
 def close(window):
     user.PostMessageW(window, 0x0010, 0, 0)
 
