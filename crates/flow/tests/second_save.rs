@@ -2,7 +2,6 @@
 
 mod real;
 
-use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock};
 
 use nomangle_core::*;
@@ -15,15 +14,6 @@ use nomangle_flow::world::Lang;
 use serde_json::Value;
 
 use real::{Save, Seen, common};
-
-const FILE: &str = "shop.csv";
-
-struct Case {
-    facts: Value,
-    save: Save,
-    disk: Vec<u8>,
-    rows: Rows,
-}
 
 /// What came out of one save, and what the window says about it.
 struct Said {
@@ -39,48 +29,15 @@ struct Said {
     has_the_same_rows: bool,
 }
 
-impl Case {
-    fn new(facts: Value) -> Case {
-        let text = |name: &str| facts[name].as_str().unwrap().as_bytes().to_vec();
-        let (csv, disk) = (text("csv"), text("disk"));
-        let note = common::table(&csv)
-            .map_err(|why| why.code())
-            .unwrap()
-            .note();
-        let rows = facts["disk rows"].as_array().unwrap();
-        let source = |row: &Value| Some(row[0].as_u64()? as usize - 1);
-        let sources: Vec<Option<usize>> = rows.iter().map(source).collect();
-        // in this file the new columns stand behind the old ones, and two with the same title by their number
-        let names = rows
-            .iter()
-            .flat_map(|row| row[1].as_object().unwrap().keys());
-        let new: BTreeSet<&str> = names.filter_map(|name| name.strip_prefix("new ")).collect();
-        let new = new.into_iter().map(|name| ColName::New(name.into()));
-        let columns = (0..note.columns).map(ColName::Old).chain(new).collect();
-        Case {
-            rows: Rows::pack("", &note.sha256, &sources, columns),
-            save: Save {
-                csv,
-                note,
-                workbook: common::workbook(&facts["parts"]),
-            },
-            disk,
-            facts,
-        }
-    }
-
-    /// The three ways of the file: no answer, every suggested one, and only that the new columns go in.
-    fn say(&self, way: &str, disk: (&[u8], &Rows)) -> Said {
-        let look = |answers, rest| self.save.look(FILE, disk, answers, rest, say);
-        match way {
-            "clear" => look(Answers::Given(&[]), Rest::Stay),
-            "suggested" => look(Answers::Suggested, Rest::Wait),
-            _ => {
-                let nothing = Answers::Given(&[]);
-                let columns = |seen: Seen<'_>| new_columns_go_in(seen.outcome);
-                let answers = self.save.look(FILE, disk, nothing, Rest::Stay, columns);
-                look(Answers::Given(&answers), Rest::Stay)
-            }
+/// The three ways of the file: no answer, every suggested one, and only that the new columns go in.
+fn say_in(way: &str, save: &Save) -> Said {
+    let nothing = Answers::Given(&[]);
+    match way {
+        "clear" => save.look(nothing, Rest::Stay, say),
+        "suggested" => save.look(Answers::Suggested, Rest::Wait, say),
+        _ => {
+            let answers = save.look(nothing, Rest::Stay, |seen| new_columns_go_in(seen.outcome));
+            save.look(Answers::Given(&answers), Rest::Stay, say)
         }
     }
 }
@@ -124,37 +81,34 @@ fn say(seen: Seen<'_>) -> Said {
 /// One save of the file, and what came out of it.
 struct Played {
     what: String,
-    case: Arc<Case>,
     way: &'static str,
+    save: Arc<Save>,
+    /// What must come out.
+    want: Value,
     said: Said,
 }
 
 impl Played {
-    /// What must come out.
-    fn want(&self) -> &Value {
-        &self.case.facts[self.way]
-    }
-
     /// Something that is written already would go back, only because a question is open.
     fn takes_back(&self) -> bool {
-        self.want()["takes back"] == true
+        self.want["takes back"] == true
     }
 
     /// What is new against the disk: how many cells, rows and columns.
     fn numbers(&self) -> [usize; 5] {
         ["changed", "added", "removed", "columns in", "columns out"]
-            .map(|name| self.want()[name].as_array().unwrap().len())
+            .map(|name| self.want[name].as_array().unwrap().len())
     }
 
     /// The title of a column on the disk, or its letter when it has none or another one has the same.
     fn title(&self, name: &str) -> String {
-        let columns = &self.case.rows.columns;
+        let columns = &self.save.rows.columns;
         let place = columns.iter().position(|column| match column {
             ColName::Old(column) => name == (column + 1).to_string(),
             ColName::New(title) => name.strip_prefix("new ") == Some(title),
         });
         let place = place.unwrap();
-        let first = String::from_utf8_lossy(&self.case.disk);
+        let first = String::from_utf8_lossy(&self.save.disk);
         let titles: Vec<&str> = first.lines().next().unwrap().split(',').collect();
         let title = titles.get(place).filter(|title| !title.is_empty());
         let is_the_only_one = |title: &&&str| titles.iter().filter(|one| one == title).count() == 1;
@@ -165,25 +119,30 @@ impl Played {
 
 /// Every save of the file, each in up to three ways.
 static SAVES: LazyLock<Vec<Played>> = LazyLock::new(|| {
-    let cases = common::lines("17-second-save.jsonl.gz").map(|facts| Arc::new(Case::new(facts)));
-    let ways = |case: Arc<Case>| {
+    let ways = |case: Value| {
+        let save = Arc::new(Save::second(&case));
+        let play = |way| {
+            Some(Played {
+                want: case.get(way)?.clone(),
+                what: format!("{} ({way})", case["name"]),
+                said: say_in(way, &save),
+                save: Arc::clone(&save),
+                way,
+            })
+        };
         let ways = ["clear", "suggested", "answered"].into_iter();
-        let ways: Vec<&str> = ways.filter(|way| case.facts.get(*way).is_some()).collect();
-        ways.into_iter().map(move |way| Played {
-            what: format!("{} ({way})", case.facts["name"]),
-            said: case.say(way, (&case.disk, &case.rows)),
-            case: Arc::clone(&case),
-            way,
-        })
+        ways.filter_map(play).collect::<Vec<Played>>()
     };
-    cases.flat_map(ways).collect()
+    common::lines("17-second-save.jsonl.gz")
+        .flat_map(ways)
+        .collect()
 });
 
 #[test]
 fn the_list_counts_and_names_what_is_new_against_the_disk() {
     let mut cells = 0;
     for save in SAVES.iter() {
-        let (said, want, what) = (&save.said, save.want(), &save.what);
+        let (said, want, what) = (&save.said, &save.want, &save.what);
         let csv = said.csv.clone().map(|csv| String::from_utf8(csv).unwrap());
         assert_eq!(csv.as_deref(), want["new"].as_str(), "{what}");
         if save.takes_back() {
@@ -241,8 +200,8 @@ fn an_empty_list_with_other_bytes_is_only_another_order() {
             continue;
         }
         let Some(csv) = &said.csv else { continue };
-        let is_same = *csv == save.case.disk;
-        assert_eq!(save.want()["nothing changed"], is_same, "{what}");
+        let is_same = *csv == save.save.disk;
+        assert_eq!(save.want["nothing changed"], is_same, "{what}");
         assert!(
             is_same || said.has_moved || said.has_the_same_rows,
             "{what}"
@@ -257,11 +216,20 @@ fn an_empty_list_with_other_bytes_is_only_another_order() {
 #[test]
 fn after_the_writing_nothing_is_new() {
     let mut written = 0;
-    for save in SAVES.iter().filter(|save| !save.takes_back()) {
-        let (Some(csv), Some(rows)) = (&save.said.csv, &save.said.rows) else {
+    for played in SAVES.iter().filter(|save| !save.takes_back()) {
+        let (Some(csv), Some(rows)) = (&played.said.csv, &played.said.rows) else {
             continue;
         };
-        let (again, what) = (save.case.say(save.way, (csv, rows)), &save.what);
+        let first = &played.save;
+        let after_the_writing = Save {
+            disk: csv.clone(),
+            rows: rows.clone(),
+            csv: first.csv.clone(),
+            note: first.note.clone(),
+            workbook: first.workbook.clone(),
+            file: first.file.clone(),
+        };
+        let (again, what) = (say_in(played.way, &after_the_writing), &played.what);
         assert!(again.csv.as_ref() == Some(csv), "{what}");
         assert_eq!(again.rows.as_ref(), Some(rows), "{what}");
         assert_eq!(again.numbers, [0; 5], "{what}");
