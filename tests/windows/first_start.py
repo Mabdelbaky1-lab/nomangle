@@ -22,7 +22,8 @@ KEYS = (r'Software\Classes\NoMangle.csv', r'Software\Classes\Applications\nomang
 VALUES = ((r'Software\Classes\.csv\OpenWithProgids', 'NoMangle.csv'), (r'Software\RegisteredApplications', 'NoMangle'))
 PRICE = 'E5'                                                                        # of one product in the sample
 TOP = pathlib.Path(__file__).resolve().parents[2]
-BEFORE, AFTER = TOP / 'sample' / 'sample-products.csv', TOP / 'compare' / 'with-nomangle.csv'       # the README shows both: "One price changed"
+BEFORE = {'en': TOP / 'sample' / 'sample-products.csv', 'ar': TOP / 'sample' / 'sample-products-ar.csv'}
+AFTER = {'en': TOP / 'compare' / 'with-nomangle.csv', 'ar': TOP / 'compare' / 'with-nomangle-ar.csv'}        # the README: "One price changed"
 
 
 def entries():
@@ -61,8 +62,8 @@ def double_click(file):
 
 
 def is_shown(folder, wanted):
-    """Waits until Windows shows our program under "Open with" for a .csv file, or no program of ours any more. wanted: its path, or None. A new
-    program with normal rights asks each time, as the Explorer is one: who has asked before gets his old answer again"""
+    """Waits until Windows shows our program under "Open with" for a .csv file, by its exact name, or no program of ours any more. wanted: its path,
+    or None. A new program with normal rights asks each time, as the Explorer is one"""
     ask = 'import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import win; pathlib.Path(sys.argv[2]).write_text(json.dumps(win.handlers(".csv")))'
     answer, python, told = folder / 'open with.json', pathlib.Path(sys.executable).with_name('pythonw.exe'), {}
 
@@ -71,13 +72,13 @@ def is_shown(folder, wanted):
         assert win.start([python, '-c', ask, pathlib.Path(__file__).resolve().parent, answer]).end(30) == 0, 'Windows gives no list'
         told.update(json.loads(answer.read_text()))
         answer.unlink()
-        ours = [path.lower() for name, path in told.items() if name == 'NoMangle']
-        return ours == ([str(wanted).lower()] if wanted else [])
+        ours = [(name, path.lower()) for name, path in told.items() if 'nomangle' in (name + path.rpartition('\\')[2]).lower()]
+        return ours == ([('NoMangle', str(wanted).lower())] if wanted else [])
 
     try:
         win.wait('"Open with" shows %s' % (wanted or 'nothing of ours'), 20, is_so, 1)
     except AssertionError as reason:
-        raise AssertionError('%s. It shows: %s' % (reason, told)) from None
+        raise AssertionError('%s. It shows: %s' % (reason, ascii(told))) from None     # ascii: also what nobody can see
 
 
 def clean():
@@ -101,13 +102,13 @@ def no_excel(exe, csv, folder, running):
     assert [path.name for path in folder.iterdir()] == [file.name], 'nothing was opened, and yet something of ours is there'
 
 
-def first_start(exe, home, wants_entry, running):
+def first_start(exe, home, language, wants_entry, running):
     """Somebody starts the program for the first time and takes the sample. Without the entry he only looks at it, else he changes a price and writes
     it. -> the sample"""
     assert not entries(), 'not a clean PC: %s' % entries()
     is_shown(home.parent, None)
     running.append(clean)
-    nm = NoMangle(exe, None, home)
+    nm = NoMangle(exe, None, home, language)
     running.append(nm.program.stop)
     window = nm.window()
     assert win.is_ticked(window, OPEN_WITH), 'the box for "Open with" is missing, or it has no tick'
@@ -124,7 +125,7 @@ def first_start(exe, home, wants_entry, running):
     is_shown(home.parent, exe if wants_entry else None)
 
     sample, = home.glob('*.csv')
-    assert sample.read_bytes() == BEFORE.read_bytes(), 'this is another sample'
+    assert sample.read_bytes() == BEFORE[language].read_bytes(), 'this is another sample'
     if wants_entry:
         excel.save(edit(excel.path.read_bytes(), {PRICE: 14}))
         nm.next('changes', 0)
@@ -134,7 +135,7 @@ def first_start(exe, home, wants_entry, running):
     excel.close()
     code = nm.program.end(40)
     assert code == 0, 'the program ended with %d' % code
-    assert sample.read_bytes() == (AFTER if wants_entry else BEFORE).read_bytes(), 'the sample is not what it must be'
+    assert sample.read_bytes() == (AFTER if wants_entry else BEFORE)[language].read_bytes(), 'the sample is not what it must be'
     return sample
 
 
@@ -153,11 +154,11 @@ def with_excel(exe, folder, running):
     csv.write_bytes(b'code,price\r\n0104,13.50\r\n')
     double_click(csv)
 
-    first_start(exe, folder / 'without', False, running)
+    first_start(exe, folder / 'without', 'ar', False, running)
     left = remove(exe, folder / 'without')
     assert not (folder / 'without').exists(), 'the sample was only looked at, and yet something is left: %s' % left
 
-    sample = first_start(exe, folder / 'with', True, running)
+    sample = first_start(exe, folder / 'with', 'en', True, running)
     print('In HKEY_CURRENT_USER, after a yes to "Open with":\n  ' + '\n  '.join(entries()))
     import winreg
     command = winreg.QueryValue(winreg.HKEY_CURRENT_USER, KEYS[0] + r'\shell\open\command')
@@ -166,12 +167,12 @@ def with_excel(exe, folder, running):
 
     left = remove(exe, folder / 'with')
     print('Left after "remove":\n  ' + '\n  '.join(left))
-    assert sample.read_bytes() == AFTER.read_bytes(), '"remove" has touched a CSV'
+    assert sample.read_bytes() == AFTER['en'].read_bytes(), '"remove" has touched a CSV'
     ours = [name for name in left if name != sample.name]
     assert ours and all(name.startswith('files/') for name in ours), 'only the earlier versions and the saved Excel file may stay'
     double_click(csv)
     code, told = terminal(exe, folder / 'with', 'undo', sample, '--lang', 'en')
-    assert code == 0 and sample.read_bytes() == BEFORE.read_bytes(), 'the earlier version cannot be brought back: ' + told
+    assert code == 0 and sample.read_bytes() == BEFORE['en'].read_bytes(), 'the earlier version cannot be brought back: ' + told
 
 
 def main():
