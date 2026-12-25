@@ -88,6 +88,8 @@ pub struct Layout {
     /// The person cannot make the window smaller than this.
     pub least: (i32, i32),
     pub sign: Option<Area>,
+    /// The small signs in front of the sentences that warn.
+    pub warnings: Vec<Area>,
     /// In the order in which they are read, and in which Tab goes through them.
     pub parts: Vec<(Part, Area)>,
     /// Where the grey strip at the bottom begins.
@@ -107,6 +109,9 @@ pub const EXCERPT_LINE: i32 = 17;
 const MOST_CHOICES: usize = 8;
 /// The box or the round mark in front of a text, and the gap behind it.
 pub const MARK: i32 = 20;
+/// The small sign in front of a sentence that warns, also in a line of the list, and the gap behind it.
+pub const WARNING: i32 = 14;
+pub const BEHIND_A_WARNING: i32 = 5;
 
 /// `given`: the size of the inside, when the person has changed it. Only a window with a list can use more room.
 pub fn lay_out(page: &Page, ruler: &dyn Ruler, scale: Scale, given: Option<(i32, i32)>) -> Layout {
@@ -169,7 +174,7 @@ pub fn parted(text: &Text) -> (String, Option<&str>) {
 pub fn font_of(tone: Tone) -> Font {
     match tone {
         Tone::Strong => Font::Strong,
-        Tone::Plain | Tone::Quiet | Tone::Value => Font::Body,
+        Tone::Plain | Tone::Quiet | Tone::Value | Tone::Warning => Font::Body,
     }
 }
 
@@ -350,7 +355,14 @@ impl<'a> Builder<'a> {
                 self.excerpt();
             }
             self.y += self.px(self.gap_above(at));
+            let sign = if line.tone == Tone::Warning {
+                self.warning()
+            } else {
+                0
+            };
+            (self.x, self.w) = (self.x + sign, self.w - sign);
             self.sentence(line, Part::Line(at), Part::LineLink(at));
+            (self.x, self.w) = (self.x - sign, self.w + sign);
         }
         if page.lines.is_empty() {
             self.excerpt();
@@ -372,6 +384,15 @@ impl<'a> Builder<'a> {
             (Form::Question, 0) => 8,
             (Form::Question, _) => 9,
         }
+    }
+
+    /// The small sign beside the first line of the next sentence. -> how much of its width it takes
+    fn warning(&mut self) -> i32 {
+        let size = self.px(WARNING);
+        let line = self.ruler.measure(Font::Body, "x", self.w).1;
+        let sign = Area::new(self.x, self.y + (line - size) / 2, size, size);
+        self.layout.warnings.push(sign);
+        size + self.px(BEHIND_A_WARNING)
     }
 
     /// The words, and the link behind the last one. When there is no room for it, it stands below.
@@ -955,6 +976,17 @@ mod tests {
         assert_eq!((later.end(), later.w, later.h), (658 - 14, 80, 24));
         assert_eq!(write.end() + 8, later.x);
         assert_eq!(place(&layout, Part::Tick).x, 14);
+    }
+
+    #[test]
+    fn a_sentence_that_warns_has_a_small_sign_and_the_next_one_begins_at_the_edge_again() {
+        let mut page = samples::page("waiting", Lang::En).expect("a page");
+        page.lines[0].tone = Tone::Warning;
+        let layout = lay_out(&page, &Rough(Scale(96)), Scale(96), None);
+        let (first, second) = (place(&layout, Part::Line(0)), place(&layout, Part::Line(1)));
+        assert_eq!(layout.warnings, [Area::new(second.x, first.y, 14, 14)]);
+        assert_eq!(first.x, second.x + 14 + 5);
+        assert!(problems(&page, &layout, &Rough(Scale(96)), Scale(96)).is_empty());
     }
 
     #[test]

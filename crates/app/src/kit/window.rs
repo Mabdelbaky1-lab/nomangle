@@ -23,6 +23,7 @@ use super::controls::Control;
 use super::layout::{Area, Layout, Part, Scale};
 use super::look::{Look, theme_of_windows};
 use super::place::Chosen;
+use super::signs::Shape;
 use super::theme::Theme;
 use super::win32::{client_area, instance};
 use super::{draw, excerpt};
@@ -252,6 +253,11 @@ impl Window {
                 draw::fill(dc, Area::new(0, *y, whole.w, line), &hairline);
             }
             self.draw_the_sign(dc, &look, &layout);
+            for place in &layout.warnings {
+                if let Some(sign) = look.sign(Shape::Warning, place.w) {
+                    sign.draw(dc, *place);
+                }
+            }
             let _ = RestoreDC(dc, known);
         }
     }
@@ -268,7 +274,7 @@ impl Window {
 
     fn draw_the_sign(&self, dc: HDC, look: &Look, layout: &Layout) {
         let Some(place) = layout.sign else { return };
-        match super::signs::Shape::of(self.page().sign) {
+        match Shape::of(self.page().sign) {
             Some(shape) => {
                 if let Some(sign) = look.sign(shape, place.w) {
                     sign.draw(dc, place);

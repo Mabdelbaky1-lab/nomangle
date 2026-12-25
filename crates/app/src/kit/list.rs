@@ -15,7 +15,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PWSTR, Result};
 
 use super::draw::{self, How};
-use super::layout::{Area, Font, HEADER, ROW, Ruler, UNBOUNDED, column_widths};
+use super::layout::{
+    Area, BEHIND_A_WARNING, Font, HEADER, ROW, Ruler, UNBOUNDED, WARNING, column_widths,
+};
 use super::look::Look;
 use super::parts::framed;
 use super::signs::Shape;
@@ -25,7 +27,6 @@ use super::win32::{client_area, control, send, send_to};
 const PADDING: i32 = 7;
 /// The first column begins below the first letter of the headline.
 const START: i32 = 16;
-const SIGN: i32 = 14;
 
 /// What a person has done in the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -491,7 +492,10 @@ impl Listing {
             return;
         };
         if shown.with_sign {
-            let (size, gap) = (self.look.scale.px(SIGN), self.look.scale.px(5));
+            let (size, gap) = (
+                self.look.scale.px(WARNING),
+                self.look.scale.px(BEHIND_A_WARNING),
+            );
             if let Some(sign) = self.look.sign(Shape::Warning, size) {
                 sign.draw(
                     dc,

@@ -14,6 +14,7 @@ stands in the file, that would be wrong. So the windows are drawn once more on a
 """
 import contextlib
 import html
+import itertools
 import pathlib
 import struct
 import subprocess
@@ -30,8 +31,13 @@ def one(exe, folder, name, language, theme, scale, read=False):
     """read: also write down what a screen reader gets"""
     file = '%s-%s-%s-%d' % (name, language, theme, scale)
     shown = win.start([exe, name, '--lang', language, '--theme', theme, '--scale', scale])
+
+    def look():
+        assert shown.running(), '%s ended without a window' % file
+        return next(iter(win.windows(shown.pid)), None)
+
     try:
-        window = win.wait('the window %s' % file, 20, lambda: next(iter(win.windows(shown.pid)), None))
+        window = win.wait('the window %s' % file, 20, look)
         time.sleep(0.4)                                                             # task dialogs fade in
         win.picture(window, str(folder / (file + '.png')))
         if read:
@@ -41,6 +47,16 @@ def one(exe, folder, name, language, theme, scale, read=False):
     finally:
         shown.stop()
     return file
+
+
+def why(exe, name, language, theme, scale):
+    """the same window once more, and this time somebody listens to what the program says"""
+    command = [str(exe), name, '--lang', language, '--theme', theme, '--scale', str(scale)]
+    try:
+        told = subprocess.run(command, capture_output=True, timeout=5)
+    except subprocess.TimeoutExpired:
+        return 'it runs and says nothing'
+    return 'it ends with %#x and says: %s' % (told.returncode & 0xFFFFFFFF, (told.stdout + told.stderr).decode('utf-8', 'replace').strip())
 
 
 @contextlib.contextmanager
@@ -131,15 +147,19 @@ def main():
     wanted = [name for name in ','.join(sys.argv[3:]).split(',') if name]
     assert set(wanted) <= set(names), 'no such window: %s' % ', '.join(set(wanted) - set(names))
     names = wanted or names
-    for name in names:
-        for theme, scale in LOOKS:
-            for language in ('en', 'ar'):
-                try:
-                    one(exe, folder, name, language, theme, scale, read=(theme, scale) == ('light', 100))
-                except (AssertionError, OSError) as reason:
-                    bad += 1
-                    print('WRONG: %s %s %s %d: %s' % (name, language, theme, scale, reason))
-                    win.screen(str(folder / ('wrong-%s-%s-%s-%d.png' % (name, language, theme, scale))))
+    in_a_row = 0
+    for name, (theme, scale), language in itertools.product(names, LOOKS, ('en', 'ar')):
+        try:
+            one(exe, folder, name, language, theme, scale, read=(theme, scale) == ('light', 100))
+            in_a_row = 0
+        except (AssertionError, OSError) as reason:
+            bad, in_a_row = bad + 1, in_a_row + 1
+            print('WRONG: %s %s %s %d: %s' % (name, language, theme, scale, reason))
+            win.screen(str(folder / ('wrong-%s-%s-%s-%d.png' % (name, language, theme, scale))))
+            print(why(exe, name, language, theme, scale))
+            if in_a_row == 3:
+                print('Three in a row: the others are not worth the time')
+                break
     page(folder, names)
     for file in too_small(folder, names):
         bad += 1
