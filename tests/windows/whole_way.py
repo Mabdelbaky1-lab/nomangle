@@ -5,6 +5,8 @@
 A person opens a CSV, changes three cells, adds a row, saves, looks at the list and writes. Then she types a date into a price, takes that
 back, takes back a price that is written already, writes again, closes, and brings the version before back. Once in English and once in Arabic.
 What stands in the CSV afterwards is compared byte for byte with what must stand there.
+
+At the end it takes the first picture of both READMEs, main-en.png and main-ar.png: the sample, two new values, and our window in front of the table.
 """
 import argparse
 import csv as csv_files
@@ -19,7 +21,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import win                                                                          # noqa: E402
-from first_start import entries                                                     # noqa: E402
+from first_start import BEFORE, entries                                             # noqa: E402
 from like_excel import LATER, WRITE, NoMangle, terminal                              # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -170,6 +172,26 @@ def way(exe, csv, folder, language, pictures, running):
     assert not left, 'files stay behind next to the CSV: %s' % left
 
 
+def front_page(exe, folder, language, pictures, running):
+    """Somebody has typed two new values into the sample and saved, and our window comes. Then she writes them"""
+    folder.mkdir(parents=True)
+    file, before = folder / 'sample-products.csv', BEFORE[language].read_bytes()
+    file.write_bytes(before)
+    nm = NoMangle(exe, file, folder / 'home', language)
+    running.append(nm.program.stop)
+    office(['open', file.stem], ['type', 'F9', '24'], ['type', 'E5', '14'], ['save'])
+    assert nm.next('changes', 0, 60)['changed'] == '2', 'the list does not hold her two values'
+    assert win.is_in_view(nm.window()), 'our window lies behind the table'
+    win.screen(str(pictures / ('main-%s.png' % language)), with_the_taskbar=False)
+    win.press(nm.window(), WRITE)
+    nm.next('written', 0)
+    office(['open', file.stem], ['close'])
+    code = nm.program.end(60)
+    assert code == 0, 'the program ended with %d' % code
+    wanted = before.replace(b'1041","13.50"', b'1041","14.00"').replace(b'1089","6.00","0"', b'1089","6.00","24"')
+    assert file.read_bytes() == wanted, 'the CSV is not what it must be'
+
+
 def main():
     words = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     words.add_argument('exe', type=pathlib.Path)
@@ -180,11 +202,17 @@ def main():
     top = win.new_folder('nomangle way')
     place = top / 'قائمة الأسعار'
     win.large_screen()
-    rounds = {'the whole way, %s' % language: functools.partial(way, given.exe.resolve(), given.csv.resolve(), place / language, language, given.pictures)
-              for language in ('en', 'ar')}
+    exe, both = given.exe.resolve(), ('en', 'ar')
+    ways = {'the whole way, %s' % language: functools.partial(way, exe, given.csv.resolve(), place / language, language, given.pictures)
+            for language in both}
+    fronts = {'the picture of the front page, %s' % language: functools.partial(front_page, exe, top / language, language, given.pictures)
+              for language in both}
     try:
-        return 1 if one_by_one(rounds, given.pictures) else 0
+        bad = one_by_one(ways, given.pictures)
+        win.larger_letters(200)                                                     # a page shows the picture smaller than it is
+        return 1 if bad + one_by_one(fronts, given.pictures) else 0
     finally:
+        win.larger_letters(100)
         win.keep(top)
 
 

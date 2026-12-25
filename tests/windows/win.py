@@ -388,10 +388,13 @@ def plain(words, how=0, path=None, mirrored=False):
     return colours
 
 
-def screen(path):
+def screen(path, with_the_taskbar=True):
     """The whole screen, for the case that something went wrong where nobody was looking"""
-    width, height = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
-    png(path, width, height, _colours(width, height, lambda s, page: gdi.BitBlt(page, 0, 0, width, height, s, 0, 0, 0x40CC0020)), width * 4)
+    seen = wintypes.RECT(0, 0, user.GetSystemMetrics(0), user.GetSystemMetrics(1))
+    if not with_the_taskbar:
+        need(user.SystemParametersInfoW(0x30, 0, ctypes.byref(seen), 0), 'SystemParametersInfoW')               # SPI_GETWORKAREA
+    width, height = seen.right - seen.left, seen.bottom - seen.top
+    png(path, width, height, _colours(width, height, lambda s, page: gdi.BitBlt(page, 0, 0, width, height, s, seen.left, seen.top, 0x40CC0020)), width * 4)
 
 
 # ---------------------------------------------------------------- objects of Windows (COM)
