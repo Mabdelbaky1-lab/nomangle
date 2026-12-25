@@ -169,6 +169,15 @@ fn cannot_write(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -
     vec![reason]
 }
 
+/// Windows has not opened the workbook, and `number` is its reason.
+pub fn not_started(w: Words, number: i32) -> Vec<String> {
+    const NO_PROGRAM_FOR_IT: i32 = 1155;
+    vec![match number {
+        NO_PROGRAM_FOR_IT => w.t("no.noexcel", &[]),
+        _ => windows(w, number),
+    }]
+}
+
 /// Why "Remove" and "Delete the copies of this file" have deleted nothing.
 pub fn not_removed(w: Words, why: &NotRemoved) -> Vec<String> {
     match why {
@@ -335,6 +344,13 @@ mod tests {
         let why = Stopped { stop, why };
         let lines = not_written(Words(Lang::En), "a.csv", why, holder, Path::new(KEPT));
         lines.into_iter().map(plain).collect()
+    }
+
+    #[test]
+    fn a_pc_without_excel_is_told_what_is_missing() {
+        let said = |number| plain(not_started(Words(Lang::En), number).swap_remove(0));
+        assert!(said(1155).contains("no program for Excel files (.xlsx)"));
+        assert!(said(5).starts_with("Windows says: ") && said(5).ends_with("(5)"));
     }
 
     #[test]
