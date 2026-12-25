@@ -13,7 +13,7 @@ use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HRESULT, HSTRING, PCWSTR, Result};
+use windows::core::{BOOL, HRESULT, HSTRING, PCWSTR, Result};
 
 use super::sheet::{Does, Push, Sheet};
 use crate::kit::appear::{self, Before};
@@ -76,9 +76,10 @@ impl Plain {
         while !self.is_over.get() {
             self.handle.take();
             let page = self.describes_the_page();
+            let mut ticked = BOOL::default(); // nobody reads it, but without a place for the answer Windows leaves out the box to tick
             // SAFETY: the description and its texts stay in `next` and then in `shown` until another page has taken their place, and `self` lives
             // longer than the call
-            let end = unsafe { TaskDialogIndirect(page, None, None, None) };
+            let end = unsafe { TaskDialogIndirect(page, None, None, Some(&mut ticked)) };
             let was_there = !self.handle.get().is_invalid();
             let has_a_page = !self.is_ready();
             if !self.is_over.get() && !(was_there && has_a_page) {

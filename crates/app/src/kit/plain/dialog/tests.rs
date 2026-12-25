@@ -2,14 +2,12 @@
 
 use std::cell::OnceCell;
 use std::collections::VecDeque;
-use std::iter::successors;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::rc::Weak;
 
 use nomangle_flow::samples;
-use windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
 
 use super::*;
-use crate::kit::win32::text_of;
 use crate::testing::Screen;
 
 type Step = Box<dyn Fn(&Plain)>;
@@ -28,14 +26,17 @@ struct Story {
     seen: Vec<Seen>,
 }
 
-/// One step after the other, each as soon as the page before it stands there. After the last one the box is closed.
+/// One step after the other, each as soon as the page before it stands there. After the last one the box is closed, and after one that falls too: Windows
+/// calls the steps, and a panic that meets Windows on its way would end all the other tests as well.
 fn plays(steps: Vec<Step>) -> Story {
     let _screen = Screen::mine(60);
     let itself: Rc<OnceCell<Weak<Plain>>> = Rc::default();
     let said: Rc<RefCell<Vec<Event>>> = Rc::default();
     let seen: Rc<RefCell<Vec<Seen>>> = Rc::default();
+    let fallen: Rc<RefCell<Option<_>>> = Rc::default();
     let steps = RefCell::new(VecDeque::from(steps));
     let (known, hears, sees) = (itself.clone(), said.clone(), seen.clone());
+    let falls = fallen.clone();
     let out = move |news| match news {
         Said::Event(event) => hears.borrow_mut().push(event),
         Said::Called => {
@@ -49,16 +50,22 @@ fn plays(steps: Vec<Step>) -> Story {
                 sheet: (plain.shown.borrow().as_ref()).map(|shown| shown.sheet.clone()),
             });
             let next = steps.borrow_mut().pop_front();
-            match next {
-                Some(step) => step(&plain),
-                None => plain.close(),
+            if let Some(step) = next {
+                match catch_unwind(AssertUnwindSafe(|| step(&plain))) {
+                    Ok(()) => return,
+                    Err(mistake) => falls.replace(Some(mistake)),
+                };
             }
+            plain.close();
         }
         _ => {}
     };
     let plain = Plain::new(Lang::En, out);
     itself.set(Rc::downgrade(&plain)).unwrap();
     let end = plain.run();
+    if let Some(mistake) = fallen.take() {
+        resume_unwind(mistake);
+    }
     Story {
         end,
         said: said.take(),
@@ -84,27 +91,12 @@ fn presses(does: Does) -> Step {
     })
 }
 
-/// As the mouse does it. The box has a message of its own for this, but then it tells nobody.
-fn clicks_on(text: &str) -> Step {
-    let text = with_our_digits(text).into_owned();
+/// Windows draws the box to tick by itself: there is no window to click on.
+fn ticks(on: bool) -> Step {
     Box::new(move |plain| {
-        let all = inside(plain.handle());
-        let found = all.iter().find(|control| text_of(**control) == text);
-        let words = || all.iter().map(|control| text_of(*control));
-        let control = found.unwrap_or_else(|| panic!("{:?}", words().collect::<Vec<_>>()));
-        // SAFETY: a window of this thread. In one that is not active, Windows may forget the click
-        let _ = unsafe { SetActiveWindow(plain.handle()) };
-        send(*control, BM_CLICK, 0, 0);
+        let click = TDM_CLICK_VERIFICATION.0 as u32;
+        send(plain.handle(), click, on.into(), 0);
     })
-}
-
-/// Every control of a box, also those that stand in others.
-fn inside(window: HWND) -> Vec<HWND> {
-    // SAFETY: asks for a handle
-    let next = |window, which| unsafe { GetWindow(window, which) }.ok();
-    let own = successors(next(window, GW_CHILD), |one| next(*one, GW_HWNDNEXT));
-    own.flat_map(|one| [vec![one], inside(one)].concat())
-        .collect()
 }
 
 fn sample(name: &str) -> Page {
@@ -157,27 +149,36 @@ fn a_choice_of_the_person_leaves_the_box_as_it_is() {
     assert!(since[3] > since[0]);
 }
 
+/// Also when the box has begun with a page that has nothing to tick, as it does in the program.
 #[test]
 fn a_tick_of_the_person_leaves_the_box_as_it_is() {
-    let mut page = sample("changed-3");
-    let tick = page.tick.clone().unwrap();
-    let was_on = tick.on;
-    let first = shows(&page);
-    page.turn += 1;
-    page.tick.as_mut().unwrap().on = !was_on;
-    let story = plays(vec![
-        first,
-        clicks_on(&tick.text),
-        shows(&page),
-        presses(Does::Press(id::HARMLESS)),
-    ]);
-    story.end.unwrap();
-    let said = [
-        Event::Tick(page.turn - 1, !was_on),
-        Event::Press(page.turn, id::HARMLESS),
-    ];
-    assert_eq!(story.said, said);
-    assert_eq!(story.seen[1].since, story.seen[3].since);
+    let page = sample("changed-3");
+    let mut ticked = page.clone();
+    let on = !page.tick.as_ref().unwrap().on;
+    ticked.turn += 1;
+    ticked.tick.as_mut().unwrap().on = on;
+    let without = sample("ask");
+    assert!(without.tick.is_none());
+    for before in [None, Some(&without)] {
+        let mut steps: Vec<Step> = before.map(shows).into_iter().collect();
+        steps.extend([
+            shows(&page),
+            ticks(on),
+            shows(&ticked),
+            presses(Does::Press(id::HARMLESS)),
+        ]);
+        let story = plays(steps);
+        story.end.unwrap();
+        let said = [
+            Event::Tick(page.turn, on),
+            Event::Press(ticked.turn, id::HARMLESS),
+        ];
+        assert_eq!(story.said, said);
+        let [.., at_the_tick, _, at_the_press, _] = &story.seen[..] else {
+            panic!("a step is missing");
+        };
+        assert_eq!(at_the_tick.since, at_the_press.since);
+    }
 }
 
 /// Else the program would open one box after the other, without an end.
