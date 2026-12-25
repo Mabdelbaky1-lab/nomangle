@@ -24,6 +24,7 @@ pub mod samples;
 pub mod session;
 pub mod shape;
 pub mod shared;
+pub mod start;
 pub mod terminal;
 pub mod texts;
 pub mod world;
