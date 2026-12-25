@@ -234,7 +234,7 @@ def find_separator(text):
                 torn = sum(any(r[:1] == '"' and text_of(r) == r for r in f) for f in rows)
                 scores[s] = (quote is None, torn * 10 <= len(rows), count / len(rows), s == '\t', width, -SEPARATORS.index(s))
     if ',' in scores and any(v[2] >= scores[','][2] for s, v in scores.items() if s != ','):
-        lines = [re.sub('"[^"]*"', '', line) for line in re.split('\r\n|\n|\r', text, 200)[:200]]
+        lines = [re.sub('"[^"]*"', '', line) for line in re.split('\r\n|\n|\r', text, maxsplit=200)[:200]]
         commas = [m for line in lines for m in re.finditer(',', line)]
         if all(re.match('[0-9],[0-9]', m.string[max(0, m.start() - 1):m.end() + 1]) for m in commas):
             del scores[',']                                         # 12,50;13,20: every comma is a decimal comma
