@@ -25,7 +25,7 @@ mod of_windows {
 
     use super::sheet::{Does, Push, Sheet};
     use crate::kit::appear::{self, Before};
-    use crate::kit::draw::{ask_for_digits, with_our_digits};
+    use crate::kit::draw::{ask_for_digits, for_windows};
     use crate::kit::face::{Face, Said};
     use crate::kit::speech;
     use crate::kit::win32::{OUR_SIGN, instance, send};
@@ -288,7 +288,7 @@ mod of_windows {
             let mut texts = Vec::new();
             // The letters of a text do not move when the list of the texts grows
             let mut pointer = |text: &str| {
-                let text = HSTRING::from(&*with_our_digits(text));
+                let text = HSTRING::from(&*for_windows(text));
                 let place = PCWSTR(text.as_ptr());
                 texts.push(text);
                 place

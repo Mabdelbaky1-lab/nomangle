@@ -153,9 +153,9 @@ fn sent(wanted: &Wanted) -> String {
     match wanted.kind {
         Kind::Link => {
             let inner = wanted.text.trim_start_matches("<a>");
-            format!("<a>{}", draw::with_our_digits(inner))
+            format!("<a>{}", draw::for_windows(inner))
         }
-        _ => draw::with_our_digits(&wanted.text).into_owned(),
+        _ => draw::for_windows(&wanted.text).into_owned(),
     }
 }
 

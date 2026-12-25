@@ -6,6 +6,7 @@ use std::cell::{Cell as Slot, RefCell};
 use std::rc::Rc;
 
 use nomangle_flow::page::{Column, ColumnKind, Page, Row, RowKind, id};
+use nomangle_flow::texts::unframed;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Controls::*;
@@ -381,7 +382,7 @@ impl Listing {
                 [&choice.text, &choice.note].get(column).copied()?
             }
         };
-        Some(text.replace(['\u{202a}', '\u{202b}', '\u{202c}'], ""))
+        Some(unframed(text))
     }
 
     fn heard(&self, line: usize, column: usize) -> String {

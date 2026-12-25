@@ -182,13 +182,27 @@ fn read_aloud(page: &Page) -> String {
 }
 
 /// A value with its frame for the direction. When there is one already, the flow has put it there: the core makes every such sign of a file visible.
-/// (asks/windows.md, 1: the cells of `home` and the lines of `alphabet` do not say it in the same way.)
+/// (asks/windows.md, 2: the cells of `home` and the lines of `alphabet` do not say it in the same way.)
 pub fn framed(text: &str) -> Cow<'_, str> {
     if text.contains('\u{202c}') {
         text.into()
     } else {
         isolated(text).into()
     }
+}
+
+/// Inside of a line of the other direction Windows turns the first sign of a value around when it is neither a letter nor a digit: `-0.50` reads 0.50- there.
+/// One sign more behind the opening one of the frame holds it in its place (asks/windows.md, 1).
+pub fn held(text: &str) -> Cow<'_, str> {
+    const SIGNS: [(char, char); 2] = [('\u{202a}', '\u{200e}'), ('\u{202b}', '\u{200f}')];
+    let mut held = Cow::from(text);
+    for (open, side) in SIGNS {
+        if held.contains(open) {
+            let (alone, both) = (open.to_string(), format!("{open}{side}"));
+            held = held.replace(&both, &alone).replace(&alone, &both).into(); // never twice, when the flow says it by itself one day
+        }
+    }
+    held
 }
 
 #[cfg(test)]
@@ -332,5 +346,20 @@ mod tests {
         assert_eq!(framed("14-5"), "\u{202a}14-5\u{202c}");
         assert_eq!(framed(&framed("14-5")), "\u{202a}14-5\u{202c}");
         assert_eq!(framed("a\u{202e}b"), "\u{202a}a<U+202E>b\u{202c}");
+    }
+
+    #[test]
+    fn a_value_that_begins_with_a_sign_is_held_in_its_place() {
+        assert_eq!(
+            held("من \u{202a}-0.50\u{202c} إلى \u{202a}+5%\u{202c}"),
+            "من \u{202a}\u{200e}-0.50\u{202c} إلى \u{202a}\u{200e}+5%\u{202c}"
+        );
+        assert_eq!(
+            held("From \u{202b}(قهوة)\u{202c}"),
+            "From \u{202b}\u{200f}(قهوة)\u{202c}"
+        );
+        let once = held("\u{202a}+5%\u{202c}").into_owned();
+        assert_eq!(held(&once), once);
+        assert_eq!(held("+5%"), "+5%");
     }
 }

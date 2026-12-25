@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, Result};
 
 use super::layout::{Area, Font, Ruler, Scale};
+use super::parts::held;
 use super::signs::{self, Paint, Shape};
 
 /// 0xRRGGBB, as the drawings write a colour, to the order of Windows.
@@ -52,16 +53,17 @@ pub fn ask_for_digits() {
     DIGITS_ARE_REPLACED.store(!never, Ordering::Relaxed);
 }
 
-/// A text as it goes to Windows. The sign in front keeps the digits 0 to 9 and is not seen.
-pub fn with_our_digits(text: &str) -> Cow<'_, str> {
+/// A text as it goes to Windows, so that every value keeps its order, and its digits stay 0 to 9. None of the signs for that is seen.
+pub fn for_windows(text: &str) -> Cow<'_, str> {
+    let held = held(text);
     match DIGITS_ARE_REPLACED.load(Ordering::Relaxed) {
-        true => format!("\u{206f}{text}").into(),
-        false => text.into(),
+        true => format!("\u{206f}{held}").into(),
+        false => held,
     }
 }
 
 fn letters_of(text: &str) -> Vec<u16> {
-    with_our_digits(text).encode_utf16().collect()
+    for_windows(text).encode_utf16().collect()
 }
 
 pub struct Brush(pub HBRUSH);
@@ -301,6 +303,8 @@ pub fn draw_icon(dc: HDC, icon: HICON, place: Area, turns: bool) {
 
 #[cfg(test)]
 mod tests {
+    use nomangle_flow::texts::isolated;
+
     use super::*;
 
     #[test]
@@ -321,5 +325,60 @@ mod tests {
         let (width, height) = ruler.measure(Font::Body, "", 100);
         assert_eq!((width, height), (0, ruler.measure(Font::Body, "a", 100).1));
         assert!(height > 0);
+    }
+
+    /// One line as dots, on a page that runs as the window does.
+    fn dots(ruler: &GdiRuler, direction: DC_LAYOUT, words: &str) -> Vec<u8> {
+        let (place, how) = (Area::new(0, 0, 400, 24), How::Line { to_the_end: true });
+        let mut dots = vec![0; (place.w * place.h * 4) as usize];
+        // SAFETY: the picture is as large as `dots`. The page lets go of it before it is given back
+        unsafe {
+            SetLayout(ruler.page, direction);
+            let picture = CreateBitmap(place.w, place.h, 1, 32, None);
+            let before = SelectObject(ruler.page, picture.into());
+            fill(ruler.page, place, &Brush::new(colour(0xffffff)));
+            text(
+                ruler.page,
+                ruler.fonts.get(Font::Body),
+                colour(0),
+                words,
+                place,
+                how,
+            );
+            SelectObject(ruler.page, before);
+            GetBitmapBits(picture, dots.len() as i32, dots.as_mut_ptr().cast());
+            let _ = DeleteObject(picture.into());
+        }
+        dots
+    }
+
+    #[test]
+    fn a_value_keeps_its_order_inside_of_a_line_of_the_other_direction() {
+        let ruler = GdiRuler::new(Rc::new(Fonts::new(Scale(96)).unwrap()));
+        // U+202D and U+202E put every letter beside the one before it, whatever it is
+        let arabic = |value: &str| dots(&ruler, LAYOUT_RTL, &format!("النطاق {value} الآن"));
+        let numbers = [
+            "14-5",
+            "+5%",
+            "-0.50",
+            ".5",
+            "5-",
+            "$5.00",
+            "(12)",
+            "+966 11 000 0000",
+        ];
+        for value in numbers
+            .into_iter()
+            .chain(["#VALUE!", "R&D <a>x</a>", "list (2).csv"])
+        {
+            let must = arabic(&format!("\u{202d}{value}\u{202c}"));
+            assert!(arabic(&isolated(value)) == must, "{value}");
+        }
+        assert!(arabic("\u{202d}+5%\u{202c}") != arabic("\u{202d}5+%\u{202c}"));
+        let english = |value: &str| dots(&ruler, DC_LAYOUT(0), &format!("Price {value} now"));
+        for value in ["(قهوة)", "-قهوة", "قهوة."] {
+            let must = english(&format!("\u{202e}{value}\u{202c}"));
+            assert!(english(&isolated(value)) == must, "{value}");
+        }
     }
 }
