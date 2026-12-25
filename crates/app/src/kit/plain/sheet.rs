@@ -1,12 +1,14 @@
 //! A page as the plain window can show it: a headline, a text, round choices, one box to tick, and buttons one below the other. Everything that can be read or
 //! pressed on the page is here too. A link is a button of its own, because Windows would take a `<a` in the name of a file for a link as well.
 
-use nomangle_flow::page::{Cell, Excerpt, Page, Row, RowKind, Text, Tick};
+use nomangle_flow::page::{Cell, Excerpt, List, Page, Row, RowKind, Text, Tick};
 use nomangle_flow::texts::{Words, isolated};
 use nomangle_flow::world::Lang;
 
 /// So many lines of a list fit above the buttons on a small screen.
 const LINES: usize = 12;
+/// Between two values of a line.
+const BAR: &str = "  |  ";
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Sheet {
@@ -49,6 +51,7 @@ impl Sheet {
         let lines = part.iter().map(|row| line_of(row));
         let mut text: Vec<String> = page.lines.iter().map(|line| line.text.clone()).collect();
         text.extend(page.excerpt.iter().map(|line| excerpt(line, lang)));
+        text.extend(page.list.iter().map(titles_of));
         let (choices, chosen): (Vec<String>, _) = match is_a_choice {
             true => (
                 lines.collect(),
@@ -136,9 +139,14 @@ fn link_of(line: &Text) -> Option<(u16, &str)> {
     Some((id, line.text.get(place)?))
 }
 
+fn titles_of(list: &List) -> String {
+    let titles: Vec<&str> = list.columns.iter().map(|column| &*column.title).collect();
+    titles.join(BAR)
+}
+
 fn line_of(row: &Row) -> String {
     let cells: Vec<String> = row.cells.iter().map(shown).collect();
-    let line = cells.join("  |  ");
+    let line = cells.join(BAR);
     match row.kind {
         RowKind::Group => format!("\n{line}"),
         RowKind::Unclear => format!("\u{26a0} {line}"),
@@ -235,6 +243,27 @@ mod tests {
         }
     }
 
+    /// Without them nobody knows which of two values is the new one.
+    #[test]
+    fn the_titles_stand_above_every_part_of_a_list() {
+        let mut page = samples::page("changed-3", Lang::En).unwrap();
+        let list = page.list.as_mut().unwrap();
+        list.rows = list.rows.iter().cloned().cycle().take(30).collect();
+        for from in [0, 12, 24] {
+            let text = Sheet::of(&page, Lang::En, from).text;
+            let titles = text.lines().nth(page.lines.len());
+            assert_eq!(
+                titles,
+                Some("Row  |  Name  |  Column  |  In the file  |  New")
+            );
+        }
+        let home = samples::page("home", Lang::Ar).unwrap();
+        let titles = Sheet::of(&home, Lang::Ar, 0).text;
+        let titles = titles.lines().last().unwrap().split(BAR);
+        let columns = &home.list.as_ref().unwrap().columns;
+        assert!(titles.eq(columns.iter().map(|column| &*column.title)));
+    }
+
     #[test]
     fn everything_that_can_be_pressed_on_a_page_can_be_pressed_here() {
         for (page, lang) in all_pages() {
@@ -285,7 +314,7 @@ mod tests {
         assert!(parts(12)[1].text.contains("25\u{2013}30 / 30"));
         let lines = |from| {
             let text = Sheet::of(&page, Lang::En, from).text;
-            text.lines().count() - page.lines.len()
+            text.lines().count() - page.lines.len() - 1 // the titles
         };
         assert_eq!((lines(0), lines(24)), (12, 6));
         page.list.as_mut().unwrap().rows.truncate(24);
