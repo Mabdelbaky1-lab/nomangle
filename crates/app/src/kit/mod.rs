@@ -9,6 +9,22 @@ pub mod theme;
 #[cfg(windows)]
 pub mod appear;
 #[cfg(windows)]
+mod buttons;
+#[cfg(windows)]
+mod controls;
+#[cfg(windows)]
 pub mod draw;
 #[cfg(windows)]
+mod excerpt;
+#[cfg(windows)]
+mod list;
+#[cfg(windows)]
 pub mod look;
+#[cfg(windows)]
+mod speech;
+#[cfg(windows)]
+mod tip;
+#[cfg(windows)]
+mod win32;
+#[cfg(windows)]
+pub mod window;

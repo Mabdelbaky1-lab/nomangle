@@ -1,3 +1,154 @@
-//! Draws every window with invented data and saves its picture: `--list`, `--check`, or `NAME --lang en --theme light --scale 100 --out FILE`.
+//! Shows every window with invented data, for the test that takes their pictures (`tests/windows/pictures.py`). It is not in the download.
+//!
+//! ```text
+//! nomangle-pictures --list                                             the names of all windows
+//! nomangle-pictures --check                                            does every text fit, in both languages and at every scale?
+//! nomangle-pictures changed-3 --lang ar --theme dark --scale 150       shows one window until it is closed
+//! ```
 
-fn main() {}
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("The windows can only be drawn on Windows.");
+    std::process::exit(1);
+}
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    match on_windows::run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("{reason}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(windows)]
+mod on_windows {
+    use std::error::Error;
+
+    use lexopt::prelude::*;
+    use nomangle_app::kit::layout::{Scale, lay_out, problems};
+    use nomangle_app::kit::look::Look;
+    use nomangle_app::kit::theme::Theme;
+    use nomangle_app::kit::window::{self, Fixed, Said, Window};
+    use nomangle_flow::page::{NAMES, Page};
+    use nomangle_flow::samples;
+    use nomangle_flow::session::Event;
+    use nomangle_flow::world::Lang;
+
+    type Answer = Result<(), Box<dyn Error>>;
+
+    /// The question with values that Windows would like to understand.
+    const HARD: &str = "hard";
+    const PERCENTS: [i32; 4] = [100, 125, 150, 200];
+
+    pub fn run() -> Answer {
+        let mut given = lexopt::Parser::from_env();
+        let (mut name, mut lang, mut fixed) = (
+            None,
+            Lang::En,
+            Fixed {
+                theme: Some(Theme::Light),
+                scale: Some(Scale(96)),
+            },
+        );
+        while let Some(word) = given.next()? {
+            match word {
+                Long("list") => return list(),
+                Long("check") => return check(),
+                Long("lang") => lang = given.value()?.parse_with(lang_of)?,
+                Long("theme") => fixed.theme = Some(given.value()?.parse_with(theme_of)?),
+                Long("scale") => fixed.scale = Some(scale_of(given.value()?.parse()?)),
+                Value(word) if name.is_none() => name = Some(word.string()?),
+                other => return Err(other.unexpected().into()),
+            }
+        }
+        let name = name.ok_or("Which window? --list says their names.")?;
+        show(
+            page_of(&name, lang).ok_or("There is no window with this name.")?,
+            lang,
+            fixed,
+        )
+    }
+
+    fn lang_of(word: &str) -> Result<Lang, &'static str> {
+        match word {
+            "en" => Ok(Lang::En),
+            "ar" => Ok(Lang::Ar),
+            _ => Err("en or ar"),
+        }
+    }
+
+    fn theme_of(word: &str) -> Result<Theme, &'static str> {
+        match word {
+            "light" => Ok(Theme::Light),
+            "dark" => Ok(Theme::Dark),
+            "contrast" => Ok(Theme::Contrast),
+            _ => Err("light, dark or contrast"),
+        }
+    }
+
+    fn scale_of(percent: i32) -> Scale {
+        Scale(percent * 96 / 100)
+    }
+
+    fn page_of(name: &str, lang: Lang) -> Option<Page> {
+        match name {
+            HARD => Some(samples::hard(lang)),
+            _ => samples::page(name, lang),
+        }
+    }
+
+    fn list() -> Answer {
+        NAMES
+            .into_iter()
+            .chain([HARD])
+            .for_each(|name| println!("{name}"));
+        Ok(())
+    }
+
+    /// With the fonts of this Windows, and without showing anything.
+    fn check() -> Answer {
+        let (mut looked, mut found) = (0, 0);
+        for scale in PERCENTS.map(scale_of) {
+            let look = Look::new(Theme::Light, scale)?;
+            for (name, lang) in NAMES
+                .into_iter()
+                .chain([HARD])
+                .flat_map(|name| Lang::ALL.map(|lang| (name, lang)))
+            {
+                let page = page_of(name, lang).ok_or("a name without a window")?;
+                let layout = lay_out(&page, &look.ruler, scale, None);
+                looked += 1;
+                for problem in problems(&page, &layout, &look.ruler, scale) {
+                    found += 1;
+                    println!(
+                        "{name}, {}, {} percent: {problem}",
+                        lang.name(),
+                        scale.0 * 100 / 96
+                    );
+                }
+            }
+        }
+        println!("{looked} windows looked at, {found} texts that do not fit");
+        if found == 0 {
+            Ok(())
+        } else {
+            Err("Somebody could not read everything.".into())
+        }
+    }
+
+    fn show(page: Page, lang: Lang, fixed: Fixed) -> Answer {
+        let closed = Said::Event(Event::Press(page.turn, page.close));
+        let window = Window::open(lang, fixed, move |said| {
+            if said == closed {
+                window::quit();
+            }
+        })?;
+        window.show(page)?;
+        window.run();
+        window.close();
+        Ok(())
+    }
+}
