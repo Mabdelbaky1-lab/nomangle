@@ -393,8 +393,8 @@ def method(thing, place, *kinds):
 RELEASE = 2
 
 
-def handlers(extension):
-    """-> {name: program}, the list that Windows shows under "Open with" for this extension"""
+def handlers(extension, then=lambda name, program: None):
+    """-> {name: program}, the list that Windows shows under "Open with" for this extension. then: gets each name with the object that starts the program"""
     shell, ole, each, found = ctypes.WinDLL('shell32'), ctypes.WinDLL('ole32'), P(), {}
     ole.CoInitialize(None)
     ole.CoTaskMemFree.argtypes = (P,)
@@ -410,10 +410,28 @@ def handlers(extension):
 
     one, number, following = P(), D(), method(each, 3, D, P, P)                     # 3: Next
     while following(1, ctypes.byref(one), ctypes.byref(number)) == 0 and number.value:
-        found[word(one, 4)] = word(one, 3)                                          # 4: GetUIName, 3: GetName
+        name = word(one, 4)                                                         # 4: GetUIName
+        found[name] = word(one, 3)                                                  # 3: GetName
+        then(name, one)
         method(one, RELEASE)()
     method(each, RELEASE)()
     return found
+
+
+def open_with(name, file):
+    """the click on this program in the list "Open with" of a file"""
+    shell, item, data, file = ctypes.WinDLL('shell32'), P(), P(), pathlib.Path(file)
+    an_item, as_data, a_data_object = (uuid.UUID(one).bytes_le for one in (
+        '43826d1e-e718-42ee-bc55-a1e261c37bfe', 'b8c0bd9f-ed24-455c-83e6-d5390c4fe8c4', '0000010e-0000-0000-c000-000000000046'))
+    shell.SHCreateItemFromParsingName.argtypes = (W, P, P, P)
+
+    def click(shown, program):
+        if shown == name:
+            assert shell.SHCreateItemFromParsingName(str(file), None, an_item, ctypes.byref(item)) == 0, 'SHCreateItemFromParsingName'
+            assert method(item, 3, P, P, P, P)(None, as_data, a_data_object, ctypes.byref(data)) == 0, 'BindToHandler'
+            assert method(program, 8, P)(data) == 0, 'Invoke'
+
+    assert name in handlers(file.suffix, click), '%s is not in the list' % name
 
 
 # ---------------------------------------------------------------- what a screen reader sees

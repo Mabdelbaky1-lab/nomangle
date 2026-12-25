@@ -14,16 +14,19 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 import win                                                                          # noqa: E402
 from like_excel import LATER, MENU_ENTRY, OPENED, SAMPLE, WHAT_CHANGES, WRITE, Editor, NoMangle, edit, register, terminal    # noqa: E402
 
 KEYS = (r'Software\Classes\SystemFileAssociations\.csv\shell\NoMangle', r'Software\Classes\Applications\nomangle.exe')
 COMMAND, REMOVE = 'Edit with NoMangle', 25
 PRICE = 'E5'                                                                        # of one product in the sample
-TOP = pathlib.Path(__file__).resolve().parents[2]
+TOP = HERE.parents[1]
 BEFORE = {'en': TOP / 'sample' / 'sample-products.csv', 'ar': TOP / 'sample' / 'sample-products-ar.csv'}
 AFTER = {'en': TOP / 'compare' / 'with-nomangle.csv', 'ar': TOP / 'compare' / 'with-nomangle-ar.csv'}        # the README: "One price changed"
+OUR_COMMAND = "import os, sys; os.startfile(sys.argv[2], 'NoMangle')"                 # one of the two clicks: "Edit with NoMangle"
+OPEN_WITH = "import sys, time; sys.path.insert(0, sys.argv[1]); import win; win.open_with('NoMangle', sys.argv[2]); time.sleep(5)"         # the other one
 MENU = """import json, pathlib, subprocess, sys
 sys.path.insert(0, sys.argv[1])
 import win
@@ -91,7 +94,7 @@ def is_shown(file, wanted):
     answer, told = file.with_suffix('.json'), []
 
     def is_so():
-        assert like_the_explorer(MENU, pathlib.Path(__file__).resolve().parent, file, answer).end(60) == 0, 'Windows gives no list'
+        assert like_the_explorer(MENU, HERE, file, answer).end(60) == 0, 'Windows gives no list'
         told[:] = json.loads(answer.read_text())
         answer.unlink()
         apps, menu = told
@@ -112,13 +115,13 @@ def clean():
     subprocess.run(['taskkill', '/f', '/im', 'OpenWith.exe'], capture_output=True)
 
 
-class FromTheMenu(NoMangle):
-    """our program, started by its command in the right-click menu of a file"""
+class StartedByWindows(NoMangle):
+    """our program after a click in a menu of Windows"""
 
-    def __init__(self, file, home):
+    def __init__(self, click, file, home):
         self.home, self.log, self.old_notes = home, home / 'log.txt', set(OPENED.glob('*.txt'))
-        like_the_explorer("import os, sys; os.startfile(sys.argv[1], 'NoMangle')", file, extra={'NOMANGLE_HOME': home})
-        ours = win.wait('our command starts our program', 20, lambda: next((w for w in win.windows() if win.kind(w) == 'NoMangle'), None))
+        like_the_explorer(click, HERE, file, extra={'NOMANGLE_HOME': home})
+        ours = win.wait('Windows starts our program', 20, lambda: next((w for w in win.windows() if win.kind(w) == 'NoMangle'), None))
         self.program = win.program_of(ours)
 
 
@@ -209,12 +212,12 @@ def remove(exe, home, csv):
     return sorted(path.relative_to(home).as_posix() for path in home.rglob('*') if path.is_file())
 
 
-def from_the_menu(csv, home, running):
-    """our command opens this file, with a space in its name. Nothing is changed, and the program ends by itself"""
-    before, nm = csv.read_bytes(), FromTheMenu(csv, home)
+def opened_by(click, csv, home, running):
+    """Windows opens this file with our program. It has a space in its name. Nothing is changed, and the program ends by itself"""
+    before, nm = csv.read_bytes(), StartedByWindows(click, csv, home)
     running.append(nm.program.stop)
     excel = Editor(nm.workbook(), 'delete')
-    assert excel.path.stem == csv.stem, 'the command has opened %s' % excel.path.name
+    assert excel.path.name == csv.name + '.xlsx', 'our program has opened %s' % excel.path.name
     excel.open()
     running.append(excel.let_go)
     time.sleep(3)
@@ -235,8 +238,9 @@ def with_excel(exe, folder, running):
     sample = first_start(exe, folder / 'with', csv, 'en', True, running)
     print('In HKEY_CURRENT_USER, after a yes to the box:\n  ' + '\n  '.join(entries()))
     double_click(csv)
-    from_the_menu(csv, folder / 'with', running)
-    double_click(csv)
+    for click in (OUR_COMMAND, OPEN_WITH):
+        opened_by(click, csv, folder / 'with', running)
+        double_click(csv)                                                           # Windows may remember what was used last
 
     left = remove(exe, folder / 'with', csv)
     print('Left after "remove":\n  ' + '\n  '.join(left))
