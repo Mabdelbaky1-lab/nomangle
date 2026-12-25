@@ -45,11 +45,15 @@ fn limits(case: &Value) -> Limits {
     }
 }
 
-fn read(book: &[u8], csv: &[u8], limits: &Limits) -> Result<Sheet, Refused> {
+/// The cells of the sheet with the CSV, and the new CSV with every suggested answer.
+fn read(book: &[u8], csv: &[u8], limits: &Limits) -> Result<(Sheet, Option<String>), Refused> {
     let table = common::table(csv)?;
+    let review = Review::new(book, csv.to_vec(), None, Allowed::default(), limits)?;
+    let outcome = review.result(Answers::Suggested, Order::Old, Rest::Wait)?;
     let book = Workbook::open(book, limits)?;
     let places = find_places(&book, &table, Allowed::default())?;
-    book.sheet(places.sheet)
+    let new = outcome.csv.map(|csv| String::from_utf8(csv).unwrap());
+    Ok((book.sheet(places.sheet)?, new))
 }
 
 /// `[[row, [[column, kind, value, look, places, formula], ...]], ...]`, and what is empty at the end is left out.
@@ -106,18 +110,13 @@ fn every_workbook_is_read_right_or_refused() {
     for case in file["cases"].as_array().unwrap() {
         let book = packed(case, &file["base"]);
         match (read(&book, &csv, &limits(case)), case["refused"].as_str()) {
-            (Ok(sheet), None) => {
-                assert_eq!(
-                    short(&sheet),
-                    with_numbers(&case["cells"]),
-                    "{}",
-                    case["name"]
-                );
+            (Ok((sheet, new)), None) => {
+                let name = &case["name"];
+                assert_eq!(short(&sheet), with_numbers(&case["cells"]), "{name}");
+                assert_eq!(json!(new), case["new"], "{name}");
             }
             (Err(refused), Some(code)) => assert_eq!(refused.code(), code, "{}", case["name"]),
-            // the reader has nothing to say about a sheet without a cell
-            (Ok(sheet), Some("sheet-empty")) => assert!(sheet.rows.is_empty(), "{}", case["name"]),
-            (Ok(_), refused) => panic!("{}: read, but {refused:?}", case["name"]),
+            (Ok(_), Some(code)) => panic!("{}: read, and not refused as {code}", case["name"]),
             (Err(refused), None) => panic!("{}: {refused:?}", case["name"]),
         }
         count += 1;

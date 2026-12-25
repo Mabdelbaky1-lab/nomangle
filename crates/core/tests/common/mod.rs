@@ -1,6 +1,8 @@
 //! Reads the test files in `vectors/`. No crate of its own: base64 and the random numbers are a few lines here.
 #![allow(dead_code)]
 
+pub mod report;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;

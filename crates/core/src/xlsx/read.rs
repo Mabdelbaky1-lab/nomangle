@@ -150,11 +150,12 @@ pub struct Sheet {
 
 impl Sheet {
     pub fn row(&self, row: usize) -> Option<&SheetRow> {
-        let place = self
-            .rows
-            .binary_search_by_key(&row, |found| found.row)
-            .ok()?;
-        self.rows.get(place)
+        // most sheets have no gap
+        let here = self.rows.get(row).filter(|found| found.row == row);
+        here.or_else(|| {
+            let place = self.rows.binary_search_by_key(&row, |found| found.row);
+            self.rows.get(place.ok()?)
+        })
     }
 }
 

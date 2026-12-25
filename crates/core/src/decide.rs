@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::amounts::{halves, in_groups, loose_numbers};
-use crate::days::{DayForm, LIKELY_DAYS, is_iso_day};
+use crate::days::{DayForm, LIKELY_DAYS, is_iso_day, shifted_day_text};
 use crate::facts::Share;
 use crate::forms::is_minus_zero;
 use crate::number::Fifteen;
@@ -51,6 +51,7 @@ pub enum Kind {
     TotalRow,
     LooseRow,
 }
+
 /// The answers that a question can offer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -123,6 +124,7 @@ impl Choice {
         }
     }
 }
+
 /// What a changed cell becomes: written without a question, or asked.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Decision {
@@ -237,7 +239,7 @@ impl Place<'_> {
             return ask_only(Kind::Long);
         }
         if cell.look == Look::Date {
-            return self.date(self.day_text(value), Some(value));
+            return self.date(shifted_day_text(value, self.shift), Some(value));
         }
         let digits = Fifteen::of(value);
         if cell.look == Look::Percent {
@@ -334,15 +336,6 @@ impl Place<'_> {
 
     fn is_likely_day(&self, value: f64) -> bool {
         LIKELY_DAYS.contains(&((value + self.shift) as i64))
-    }
-
-    /// A time alone has no day that could be counted from another year.
-    fn day_text(&self, value: f64) -> Option<String> {
-        day_text(if value >= 1.0 {
-            value + self.shift
-        } else {
-            value
-        })
     }
 
     /// 2027 is a good title, and it is never 2027.00.
@@ -726,6 +719,7 @@ fn lead_of(decision: &Decision) -> Option<&str> {
         _ => None,
     }
 }
+
 /// The answers of a question with the text that each of them writes, and whether the first one is suggested. `sure`: this is
 /// certainly the old row. A twin is sure by itself, because the old text is the same number.
 pub fn options_of(
@@ -797,28 +791,24 @@ pub fn steps<T: PartialEq>(old: &[T], now: &[T], most: usize) -> Option<usize> {
 }
 
 /// How many columns to the left the cells of a row moved because one of them was deleted. Below 0: to the right, one was inserted.
-/// 0: nothing moved.
+/// 0: nothing moved. Behind the end of a list everything is empty.
 pub fn moved_by(old: &[Key], now: &[Key]) -> i32 {
-    let mut changed = (0..old.len()).filter(|at| old.get(*at) != now.get(*at));
+    let width = old.len().max(now.len());
+    let old = |at: usize| old.get(at).unwrap_or(&Key::Empty);
+    let now = |at: usize| now.get(at).unwrap_or(&Key::Empty);
+    let mut changed = (0..width).filter(|at| old(*at) != now(*at));
     let (Some(first), Some(_), Some(_)) = (changed.next(), changed.next(), changed.next()) else {
         return 0;
     };
     let is_moved = |far: &i32| {
         let by = far.unsigned_abs() as usize;
-        let (from, to) = if *far > 0 {
-            (first + by, first)
-        } else {
-            (first, first + by)
-        };
-        let behind = old.iter().skip(from).zip(now.iter().enumerate().skip(to));
-        let is_filled = |(at, key): (usize, &Key)| *key != Key::Empty && old.get(at) != Some(key);
-        behind.clone().all(|(old, (_, now))| old == now)
-            && behind.filter(|(_, now)| is_filled(*now)).count() >= 2
+        let (from, to) = if *far > 0 { (by, 0) } else { (0, by) };
+        let behind = || first..width - by.min(width);
+        let is_filled = |at: &usize| *now(at + to) != Key::Empty && old(at + to) != now(at + to);
+        behind().all(|at| old(at + from) == now(at + to)) && behind().filter(is_filled).count() >= 2
     };
-    [1, 2, 3, -1, -2, -3]
-        .into_iter()
-        .find(is_moved)
-        .unwrap_or(0)
+    let mut distances = [1, 2, 3, -1, -2, -3].into_iter();
+    distances.find(is_moved).unwrap_or(0)
 }
 
 #[cfg(test)]

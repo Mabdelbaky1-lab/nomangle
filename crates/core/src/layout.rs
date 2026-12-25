@@ -23,7 +23,28 @@ pub fn layout_key(table: &Table) -> Option<String> {
 }
 
 pub fn layout_of(sheet: &Sheet, now: &[Option<usize>], table: &Table) -> Layout {
-    todo!()
+    let own = own_widths(table);
+    let columns = now.iter().enumerate();
+    let columns = columns.filter_map(|(column, place)| Some((column, (*place)?)));
+    let widths = columns.clone().filter_map(|(column, place)| {
+        let width = *sheet.widths.get(&place)?;
+        (own.get(column) != Some(&width)).then_some((column, width))
+    });
+    let hidden = columns
+        .clone()
+        .filter(|(_, place)| sheet.hidden_columns.contains(place));
+    // the sheet counts its places, and a new column may stand between them
+    let (places, rows) = sheet.frozen;
+    let frozen = (
+        columns.clone().filter(|(_, place)| *place < places).count(),
+        rows,
+    );
+    let ours = (0, if table.titles { table.first() } else { 0 });
+    Layout {
+        widths: widths.collect(),
+        hidden: hidden.map(|(column, _)| column).collect(),
+        frozen: (frozen != ours).then_some(frozen),
+    }
 }
 
 /// A column can be as wide as this in Excel.
