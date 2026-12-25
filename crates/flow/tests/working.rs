@@ -9,9 +9,10 @@ mod work;
 
 use nomangle_flow::page::id;
 use nomangle_flow::session::{Act, Event};
+use nomangle_flow::world::Trouble;
 use serde_json::json;
 
-use fake::{EXCEL, HOME, Hold};
+use fake::{Break, EXCEL, HOME, Hold};
 use office::{Office, SHOP, pc_with, price, typed};
 use real::common;
 use window::Window;
@@ -396,6 +397,36 @@ fn the_box_is_remembered_for_this_csv_only() {
     let mut office = Office::open(&pc, other);
     office.types(&[(4, 3, price("6"))]);
     assert_eq!(office.name(), "changed-3");
+}
+
+/// The box shows what the next save will do, also when it could not be changed, or when Windows says so and has done it all the same.
+#[test]
+fn a_box_that_cannot_be_kept_shows_what_holds() {
+    let no = [
+        (Break::Error(Trouble::InUse), false),
+        (Break::Done(Trouble::InUse), true),
+    ];
+    for (way, is_done) in no {
+        for (was, wish) in [(false, true), (true, false), (true, true)] {
+            let mut office = shop_with_a_new_price();
+            if was {
+                office.window.tick();
+            }
+            office.pc.at("over file.json", way);
+            office.window.on(Event::Tick(office.window.page.turn, wish));
+            let holds = if is_done { wish } else { was };
+            assert_eq!(
+                office.window.is_ticked(),
+                Some(holds),
+                "{was} {wish} {way:?}"
+            );
+            let why = "NoMangle cannot write into its own folder: ";
+            assert!(office.says(why), "{:?}", office.window.lines());
+
+            office.types(&[(4, 3, price("6"))]);
+            assert_eq!(office.name() == "written", holds, "{was} {wish} {way:?}");
+        }
+    }
 }
 
 /// A question, a value that looks wrong, a warning: whatever needs a person is never written by itself.

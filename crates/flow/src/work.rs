@@ -561,10 +561,11 @@ impl Work {
             place.same = on;
             return Step::Show(vec![]);
         }
-        self.folder.card.always = on;
+        let before = mem::replace(&mut self.folder.card.always, on);
         if let Err(why) = self.folder.save(world) {
-            // what nobody can remember is not promised either
-            self.folder.card.always = !on;
+            // the next save goes by what stands there now, so the box shows that
+            let kept = Folder::read(world, &self.folder.path).ok().flatten();
+            self.folder.card.always = kept.map_or(before, |kept| kept.card.always);
             return self.stay(reasons::own_folder(w, &why));
         }
         Step::Show(vec![])
