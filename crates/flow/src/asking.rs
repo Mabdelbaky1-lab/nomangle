@@ -243,10 +243,9 @@ impl Said<'_, '_> {
         self.facts.in_the_file(self.ask.first.old_row, column)
     }
 
-    /// The number of the row that Excel shows. For a row that is not there any more: the one that it had.
+    /// The number of the row that Excel shows.
     fn row(&self, behind: usize) -> Option<String> {
-        let row = self.ask.first.row.or(self.ask.first.old_row)?;
-        Some((row + behind + 1).to_string())
+        Some((self.ask.first.row? + behind + 1).to_string())
     }
 
     // ---- the sentences with their values ----
