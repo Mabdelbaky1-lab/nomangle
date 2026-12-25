@@ -12,6 +12,7 @@ use fake::{DOCUMENTS, Pc};
 use nomangle_core::*;
 use nomangle_flow::folder::Rows;
 use nomangle_flow::listing::Listing;
+use nomangle_flow::page::Tone;
 use nomangle_flow::terminal::{self, Command};
 use nomangle_flow::texts::{Words, number, unframed};
 use nomangle_flow::world::Lang;
@@ -72,11 +73,15 @@ struct Said {
     csv: Option<Vec<u8>>,
     rows: Option<Rows>,
     headline: String,
+    /// One line for a whole column.
+    sums: Vec<String>,
 }
 
 fn say(seen: Seen<'_>) -> Said {
     let list = Listing::new(Words(Lang::En), seen.facts, seen.asks, false);
     let numbers = list.numbers;
+    let page = list.page(false, "");
+    let sums = page.lines.iter().filter(|line| line.tone == Tone::Strong);
     Said {
         counts: json!({
             "cells": numbers.cells,
@@ -86,7 +91,8 @@ fn say(seen: Seen<'_>) -> Said {
         }),
         csv: seen.outcome.csv.clone(),
         rows: seen.rows,
-        headline: unframed(&list.page(false, "").headline),
+        headline: unframed(&page.headline),
+        sums: sums.map(|line| unframed(&line.text)).collect(),
     }
 }
 
@@ -134,12 +140,14 @@ fn check_counts_what_excel_alone_would_have_changed() {
 
 #[test]
 fn the_list_counts_what_they_have_done() {
+    let mut sums = vec![];
     for walk in walks() {
         for (want, save) in walk.saves() {
             let did = &want["did"];
             let said = save.look(Answers::Given(&[]), Rest::Stay, say);
             assert_eq!(said.counts, want["counts"], "{did}");
             assert!(said.csv == Some(common::bytes_of(want, "clear")), "{did}");
+            sums.push(said.sums.join(""));
 
             let answers = Way::of(want).answers.unwrap();
             let said = save.look(Answers::Given(&answers), Rest::Wait, say);
@@ -147,6 +155,9 @@ fn the_list_counts_what_they_have_done() {
             assert!(said.csv == new_csv(want), "{did}");
         }
     }
+    // Sara has more changes than anybody reads one by one
+    let [most, all] = ["Price: 39 up", "Price: 40 up"];
+    assert_eq!(sums, [most, most, most, all, "", "", ""]);
 }
 
 /// She writes what is clear after every save, and the next list says only what is new against the file.

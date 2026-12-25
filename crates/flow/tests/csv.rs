@@ -8,10 +8,11 @@ mod work;
 
 use std::path::Path;
 
-use fake::Pc;
-use nomangle_core::{Alphabet, How, Refused, Table, encode};
+use fake::{Break, EXCEL, Hold, Pc};
+use nomangle_core::{Alphabet, How, OtherFile, Refused, Table, encode};
 use nomangle_flow::csv::{Csv, NotOpened, read};
-use work::CSV;
+use nomangle_flow::world::Trouble;
+use work::{CSV, ONE};
 
 const ARABIC: Alphabet = Alphabet::Windows(1256);
 const GREEK: Alphabet = Alphabet::Windows(1253);
@@ -56,6 +57,35 @@ fn an_old_alphabet_is_asked_for_once() {
     // likely is only what fits the letters. This Windows is a Western one
     pc.write(CSV, encode("name\r\nZürich\r\n", WESTERN).unwrap());
     assert_eq!(asked(&pc, None), WESTERN);
+    pc.write(CSV, encode("name\r\nΖυρίχη\r\n", GREEK).unwrap());
+    assert_eq!(asked(&pc, None), WESTERN);
+    pc.set(|settings| settings.system_alphabet = Some(GREEK));
+    assert_eq!(asked(&pc, None), GREEK);
+}
+
+/// Most of them have bytes in their second line that are no UTF-8.
+#[test]
+fn nobody_is_asked_for_the_alphabet_of_a_pdf() {
+    let pc = Pc::new();
+    pc.write(CSV, b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n");
+    let refused = Refused::NotCsv(OtherFile::Pdf);
+    assert_eq!(open(&pc, None).err(), Some(refused.into()));
+}
+
+/// Excel has the file open, but it is not Excel that keeps us out.
+#[test]
+fn a_program_is_named_only_when_it_is_in_the_way() {
+    for (trouble, holder) in [
+        (Trouble::InUse, Some(EXCEL.to_owned())),
+        (Trouble::NoRight, None),
+    ] {
+        let pc = Pc::new();
+        pc.write(CSV, ONE);
+        pc.open(CSV, EXCEL, Hold::Firm);
+        pc.at("read products.csv", Break::Error(trouble));
+        let refused = NotOpened::Windows { trouble, holder };
+        assert_eq!(open(&pc, None).err(), Some(refused));
+    }
 }
 
 #[test]

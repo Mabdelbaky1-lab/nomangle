@@ -1,14 +1,11 @@
 //! Every question that the real engine asks about the workbooks in `vectors/`: the window for it, and that each answer writes what it says.
 
-#[path = "../../core/tests/excel/mod.rs"]
-mod excel;
 mod real;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use nomangle_core::*;
 use nomangle_flow::asking::{self, Ask};
-use nomangle_flow::folder::Rows;
 use nomangle_flow::page::{Page, id};
 use nomangle_flow::texts::{Words, unframed};
 use nomangle_flow::world::Lang;
@@ -152,23 +149,12 @@ fn check_the_answer(
 fn typed_over(values: &str, cell: Value) -> Save {
     let values: Vec<&str> = values.split(' ').collect();
     let rows = (1..).zip(&values);
-    let rows: String = rows
-        .map(|(number, value)| format!("A{number},\"{value}\"\n"))
-        .collect();
-    let csv = format!("no,value\n{rows}").into_bytes();
-    let table = common::table(&csv).map_err(|why| why.code()).unwrap();
+    let rows = rows.map(|(number, value)| format!("A{number},\"{value}\"\n"));
+    let csv = "no,value\n".to_owned() + &rows.collect::<String>();
     let last = values.len() + 1;
     let mut sheet: Vec<Value> = (1..last).map(|row| json!(row)).collect();
     sheet.push(json!([last, {"2": cell}]));
-    let note = table.note();
-    Save {
-        file: "orders.csv".into(),
-        workbook: excel::after_work(&table, &sheet, &excel::unmoved(&table)),
-        disk: csv.clone(),
-        rows: Rows::opened(&note),
-        csv,
-        note,
-    }
+    Save::worked(&csv, &sheet, &[0, 1])
 }
 
 /// What the window of the only question says about it.
@@ -180,6 +166,29 @@ fn said_about(save: &Save, kind: Kind) -> Vec<String> {
         let lines = page.unwrap().lines;
         lines.iter().map(|line| unframed(&line.text)).collect()
     })
+}
+
+/// When it is the name that is not clear, it stands below, and the number says which row it is.
+#[test]
+fn a_name_is_not_said_twice() {
+    let csv = "No,Name,Price\n417,Olive oil,3.00\n418,Oat milk,4.00\n419,Rye bread,5.00\n";
+    let lookup = json!([2, {"2": ["e", "#N/A"]}]);
+    let save = Save::worked(csv, &[json!(1), lookup, json!(3), json!(4)], &[0, 1, 2]);
+    let said = said_about(&save, Kind::Error);
+    assert_eq!(said[0], "Row 2, 417, column Name");
+}
+
+/// She has made room with an empty column in front. The window says where the cell stands now, and not where it stands in the file.
+#[test]
+fn the_cell_to_type_into_is_the_one_in_the_sheet() {
+    let csv = "no,price\nA1,3.00\nA2,4.00\n";
+    let sheet = [json!(1), json!(2), json!([3, {"3": ["s", "?"]}])];
+    let save = Save::worked(csv, &sheet, &[1, 2]);
+    save.look(Answers::Given(&[]), Rest::Stay, |seen| {
+        let page = asking::page(Words(Lang::En), seen.facts, seen.asks, 0, 0, false);
+        let again = page.unwrap().answers.pop().unwrap();
+        assert!(unframed(&again.note).starts_with("Cell C3. "), "{again:?}");
+    });
 }
 
 /// Texts and numbers that were typed over the last of these values, and the reason that the window gives for its question.

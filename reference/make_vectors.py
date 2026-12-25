@@ -285,6 +285,90 @@ def decisions():
 
 # ---------------------------------------------------------------- 6. which row is which
 
+# One small list for every decision of the search: when it is taken in another way, this list comes out differently. '-' is an empty cell, '#' an error, and t0 begins the titles
+SMALL_LISTS = (
+    ('between two known rows the same begins again', '- / 1 / 2 / -', '2 / - / 1'),
+    ('and between these once more', '1 / - / 2', '2 / 1 / 2 / -'),
+    ('a row that was moved brings the empty row above it', 'b / - / - / a', '- / a / b'),
+    ('and the one below it', 'a / b / -', '- / b / - / a'),
+    ('an empty row is gone above, and another one came below', '- / 1 / -', '1 / - / -'),
+    ('the same name, and less than half of the rest: a guess', '- b - / 1 a a', '- a -'),
+    ('the same name, and nothing else: a guess', '- - 1 / a 1 2', '- - 2'),
+    ('all but the name: a guess', 'a - - / b a 1', 'a - a / - a 1'),
+    ('the name says one row and all the rest another one: the nearer one', '- b / a a', 'a b'),
+    ('and here the rest is nearer', '1 1 / 2 -', '2 1'),
+    ('both are equally near: the name', '- 2 / 1 1', '- 1 / - - / 1 -'),
+    ('a name that stands twice now names no row', '- 2 / - 1', '1 1 / 1 1'),
+    ('the titles are no row that got another name', 't0 t1 / - 1 / - 2', 't0 2'),
+    ('two of four cells are different: a guess', '1 b 1 1 / - a - -', '- - 1 1 / - - - -'),
+    ('another row has as many equal cells: a guess', 't0 t1 / - b', 't0 b / - -'),
+    ('two empty cells are not equal cells', 't0 t1 / - -', 't0 - / # -'),
+    ('a third of the new row is not enough', 'a - -', '- - - / a a a'),
+    ('two rows want one: the one with more equal cells gets it', '- a a', '- a - / 1 a a'),
+    ('with equally many the nearer one gets it', '- - / a a / - -', '- a / a -'),
+    ('two old rows have equally many: a guess', '- 1 / - 1', '1 1'),
+    ('the third best row, when the first two are less than half', '- 1 a 1 / - 2 b 1 / - - - 1', 'a - - 1'),
+    ('the eighth best row still counts', '- 1 - / 3 1 - / 3 1 - / 1 1 d / 1 1 c / 2 1 b / 2 1 a / 2 1 e', '3 - - / - - - / 3 - - / - - - / - 1 f'),
+    ('the ninth one does not', '5 a 1 / 3 e 1 / 4 f 1 / 8 f 1 / 6 g 1 / 1 h 1 / 2 b 1 / 7 c 1 / - d 1', '- - 1'),
+    ('there is nothing to compare: a new row', '- - -', '# - #'),
+    ('the empty row between two others is sure', 'a / - / a', '-'),
+    ('rows were moved: an empty row comes from elsewhere, the upper one first', 'c / - / a / b / -', 'a / - / b / c'),
+    ('an empty row alone was not moved', '- / a / b', 'a / b / -'),
+    ('one column still has its old values, the others do not: a new row', '- - -', '1 1 -'),
+    ('sorted downwards', '1.5 / 2.5 / 3.5 / 4.5 / 5.5', '5.5 / 4.5 / 3.5 / 2.5 / 1.5'),
+    ('sorted upwards, and the titles stay', 't0 / b / - / d / c / a / a', 't0 / a / a / b / c / d / -'),
+    ('sorted, and capital letters do not count', 'd / C / b / A / b / a', 'A / a / b / b / C / d'),
+    ('sorted, and equal rows keep their order', '- / - / - / 13.75 / 45 / 53', '53 / 45 / - / 13.75 / - / -'),
+    ('sorted, and one of two equal rows is gone', 'a / b / c / - / d / d', 'd / - / c / b / a'),
+    ('a list of names upside down: typed', '- / 1 / 2 / 3 / 4', '4 / 3 / 2 / 1 / - / -'),
+    ('a column with one value everywhere was not sorted', '0.5 - / 66.5 - / 17.75 - / 94 - / - -', '- - / 94 - / 17.75 - / 66.5 - / 0.5 -'),
+    ('seven prices in another order, and nothing typed', '61.75 / 58.75 / 85.75 / 7.5 / 52.25 / 37 / 48.5', '7.5 / 37 / 52.25 / 48.5 / 61.75 / 85.75 / 58.75'),
+    ('four rows upside down, and a new one among them', '2 1 / 1 2 / 1 3 / - -', '- - / 1 3 / 1 - / 1 2 / 2 1'),
+    ('five rows upside down, and two cells typed', 'a - 1 / c - 75.75 / c - 61.25 / b - 2.5 / - - 66.25', '- - 66.25 / b 1 2.5 / c - 61.25 / c - 75.75 / a 2 1'),
+    ('many cells of one column typed', 'b 2 / b 3 / a 5 / b 6 / a 2 / a 1 / a 1 / b 5 / b 5 / a 5 / a 2 / b 5 / b 5 / b 4', 'a 6 / b 5 / b 5 / a 6 / b 4 / b 3 / b 6 / b 6 / b 5 / a 2 / b 2 / a 6 / a 5 / a 6'),
+    ('one guess alone moves no row', 'a - / b a', '- a / a -'),
+    ('without the one guess the move costs more: nothing was moved', 'a - / b a', '# a / a -'),
+    ('two guesses do move them', 'b b / a a', '- a / - b'),
+    ('one column was typed, though it costs more', '- 1 / - 2 / 1 3 / - - / - -', '- - / 1 - / - 3 / - 2'),
+    ('two of three different cells in one column are enough', 't0 t1 / a b / b - / - b', 't0 b / b - / b a / a -'),
+    ('a list with names: only when it was the column of the names', 't0 t1 / 2 1 / 1 - / - -', 't0 1 / - - / 1 2 / 2 3'),
+    ('a row that went and one that came cost twice on the way', '- - - / - - - / 1 a a', '1 a a / - - - / - - -'),
+    ('a way that leaves the straight line by as many rows as it costs cells', 'a / - / b', '- / a / b'),
+    ('the same name is enough for a pair on the way', '1 - - / 2 a a', '2 - 1 / 1 - -'),
+    ('but no name is not the same name', '1 - 2 / 2 - 1 / - - -', '- - 1 / - a 2'),
+    ('a new row costs its cells', 't0 t1 t2', 't0 c c / - - -'),
+)
+
+
+def small_lists():
+    cell = lambda text: None if text == '-' else ('e', '#REF!') if text == '#' else float(text) if text[0].isdigit() else text
+    rows = lambda text: [[cell(value) for value in row.split()] for row in text.split(' / ')]
+    return [(name, rows(old), rows(new)) for name, old, new in SMALL_LISTS]
+
+
+def long_lists():
+    """What only a list with many rows can show: the numbers 64, 65 and 100, and a whole column that was typed anew"""
+    marked = lambda kind, amount, first, second: [kind, amount] + [first] * 3 + [second] * 3
+    old = [marked('line', 1.0, *marks) for marks in [('x', None)] * 2 + [(None, None)] * 97 + [(None, 'x')] * 2 + [(None, None)]] + [marked('page', 1.0, 'x', 'x')] * 100
+    new = [marked('line', 2.0, *marks) for marks in [(None, 'x')] + [(None, None)] * 100 + [('x', None)]]
+    out = [('values in many rows: the last 100 of them before the place and the first 100 from there on are looked at', old, new)]
+
+    part = lambda kind, count, code, amount: [[kind, 'x', code, amount]] + [[kind, None, None, amount]] * (count - 1)
+    old = part('A', 64, None, 1.0) + part('B', 65, None, 1.0) + [['C', 'x', None, 1.0]] * 66 + [['D', None, 'one', 1.0], ['E', None, 'two', 1.0]]
+    out.append(('a value in 64 rows leads to all of them, one in 65 rows does not', old, part('A', 64, 'one', 2.0) + part('B', 65, 'two', 2.0) + [['C', 'x', None, 2.0]] * 56))
+
+    typed = lambda count, price: [[float(y // 2), 'xy'[y % 2], price] for y in range(count)]
+    out += [('64 changed rows between two known places: sure', typed(64, 1.0), typed(64, 2.0)), ('65 of them: guesses', typed(65, 1.0), typed(65, 2.0))]
+
+    a, b, c, d, e = ['Pen', 'x', 2.0], ['Pen', 'y', 3.0], ['Bag', 'x', 4.0], ['Pen', 'y', 5.0], ['Cup', 'x', 7.0]
+    away = lambda count: ([a, b, c, d, e] + [['gone', 'x', 1.0]] * count, [['new', 'y', 9.0]] * count + [a, d, c, b, e])
+    out += [('64 rows away from the straight line: two rows were typed over', *away(64)), ('65 rows are too far: two rows were moved', *away(65))]
+
+    shelves = lambda prices: [['shelf %s' % 'AB'[n % 2], price] for n in range(7) for price in prices]
+    out.append(('the prices of seven shelves typed anew, and the first row is gone', shelves((1.0, 2.0, 3.0, 4.0, 5.0)), shelves((5.0, 4.0, 3.0, 2.0, 1.0))[1:]))
+    return out
+
+
 def rows():
     r = random.Random('rows')
     base = [['no', 'name', 'price'], [1.0, 'A', 5.0], [2.0, 'B', 6.0], [3.0, 'C', 7.0], [4.0, 'D', 8.0]]
@@ -335,9 +419,9 @@ def rows():
             elif what == 4 and new:
                 new.insert(r.randrange(len(new)), new.pop(y))
         entry.append(('random %d' % n, old, new))
+    entry = [(name, old, new, -1 if name.startswith('random') and n % 5 == 0 else 0) for n, (name, old, new) in enumerate(entry)]
     out = []
-    for n, (name, old, new) in enumerate(entry):
-        head = -1 if name.startswith('random') and n % 5 == 0 else 0
+    for name, old, new, head in entry + [(name, old, new, 0 if old[0][0] == 't0' else -1) for name, old, new in small_lists() + long_lists()]:
         pairs = core.match_rows(old, new, head)
         out.append({'name': name, 'titles': head == 0, 'old': old, 'new': new, 'pairs': [None if p is None else [p[0] + 1] + ['guess'] * (not p[1]) for p in pairs]})
     write('6-rows.json', 'Which new row is which old row. Rows of values: text, number, null for empty, ["e", "#N/A"] for an error. titles: the first old row holds the titles. pairs: for every new row '

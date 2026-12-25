@@ -33,6 +33,7 @@ pub struct Entry {
 /// All lines in the order in which they stand there: by group, and in a group as in the sheet.
 pub fn entries(w: Words, facts: &Facts<'_>, hers: &Hers<'_>, asks: &[Ask<'_>]) -> Vec<Entry> {
     let lines = Lines::new(w, facts);
+    // of one row: its cells first, and then what is said about the whole row
     let mut clear: Vec<(Place, Entry)> = hers.cells.iter().map(|cell| lines.cell(cell)).collect();
     clear.extend(hers.added.iter().map(|line| lines.added(line)));
     clear.extend(hers.removed.iter().map(|row| lines.removed(*row)));
@@ -47,8 +48,8 @@ pub fn entries(w: Words, facts: &Facts<'_>, hers: &Hers<'_>, asks: &[Ask<'_>]) -
     all
 }
 
-/// Where a line stands in its group: by the number of the row, the cells of a row first and then what is said about the whole row. Without a number: last.
-type Place = (usize, bool);
+/// Where a line stands in its group: by the number of its row.
+type Place = usize;
 
 struct Lines<'b> {
     w: Words,
@@ -94,7 +95,7 @@ impl<'b> Lines<'b> {
         let column = Cell::shown(&self.facts.known.title(change.column));
         let [old, new] = self.pair(Some(&change.old), &change.new);
         let cells = [number(change.row), self.name(named), column, old, new, note];
-        ((change.row, false), entry(group, kind, cells))
+        (change.row, entry(group, kind, cells))
     }
 
     /// A row that the file does not have: a new one, or an old one that is back.
@@ -107,17 +108,17 @@ impl<'b> Lines<'b> {
         {
             note = self.ours("changed.restored");
         }
-        let row = line.row.or(line.source);
+        let (place, number) = numbered(line.row.or(line.source));
         let named = self.facts.known.row(line.row, line.source, None);
         let cells = [
-            row.map_or_else(nothing, number),
+            number,
             self.name(&named),
             self.ours("changed.newrow"),
             none(),
             self.values(&named, line.texts.iter().map(|text| text.into())),
             note,
         ];
-        ((row.unwrap_or(usize::MAX), true), entry(group, kind, cells))
+        (place, entry(group, kind, cells))
     }
 
     /// `row`: on the disk.
@@ -127,15 +128,15 @@ impl<'b> Lines<'b> {
             Some(_) => self.facts.known.row(None, source, None),
             None => self.name_on_the_disk(row),
         };
+        let (place, number) = numbered(source);
         let cells = [
-            source.map_or_else(nothing, number),
+            number,
             self.name(&named),
             self.ours("changed.gonerow"),
             self.values(&named, self.facts.disk.texts(row)),
             none(),
             nothing(),
         ];
-        let place = (source.unwrap_or(usize::MAX), true);
         (place, entry(Group::Rest, RowKind::Plain, cells))
     }
 
@@ -240,10 +241,7 @@ impl<'b> Lines<'b> {
                 [title.unwrap_or_else(nothing), old, new]
             }
         };
-        let row = item
-            .row
-            .or(item.old_row)
-            .filter(|_| ask.about != About::Whole);
+        let row = item.row.filter(|_| ask.about != About::Whole);
         let named = row.map(|_| {
             self.facts
                 .known
@@ -470,6 +468,11 @@ fn filled<'t>(texts: impl Iterator<Item = Cow<'t, str>>) -> Vec<Cow<'t, str>> {
 /// The number that Excel shows at the side.
 fn number(row: usize) -> Cell {
     Cell::value((row + 1).to_string())
+}
+
+/// The same for a row that is perhaps not in the sheet any more: without a number its line stands last.
+fn numbered(row: Option<usize>) -> (Place, Cell) {
+    (row.unwrap_or(usize::MAX), row.map_or_else(nothing, number))
 }
 
 /// There is no such cell on this side.

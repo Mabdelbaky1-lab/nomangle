@@ -13,7 +13,7 @@ use nomangle_flow::asking::asks;
 use nomangle_flow::listing::Listing;
 use nomangle_flow::numbers::Numbers;
 use nomangle_flow::order::RowOrder;
-use nomangle_flow::page::{Page, RowKind, Tone, id};
+use nomangle_flow::page::{ColumnKind, Page, RowKind, Tone, id};
 use nomangle_flow::texts::{Words, unframed};
 use nomangle_flow::world::Lang;
 
@@ -107,7 +107,11 @@ fn a_few_changes_need_no_heading_and_no_note() {
     );
     assert_eq!(button(&listing.page), ("&Write 2 changes", true));
     assert!(listing.is_plain);
-    assert_eq!(listing.page.lines.len(), 1);
+    assert_eq!((listing.page.lines.len(), listing.page.width), (1, 660));
+    let columns = listing.page.list.unwrap().columns;
+    let kinds: Vec<ColumnKind> = columns.iter().map(|column| column.kind).collect();
+    use ColumnKind::{New, Number, Plain};
+    assert_eq!(kinds, [Number, Plain, Plain, Plain, New]);
 }
 
 /// After a save the window comes by itself. Who does not see it hears first that this is the list.
@@ -153,6 +157,28 @@ fn from_31_changes_on_there_are_sums_and_a_box_to_search_in() {
     let list = long.list.unwrap();
     assert_eq!(list.search.as_deref(), Some("Find in the list"));
     assert_eq!(list.rows.len(), 31, "never cut");
+
+    // four changes in one column are no few any more
+    let mut made = shop(100);
+    for row in 2..=40 {
+        made.change(row, PRICE, "1.00");
+    }
+    made.sums = vec![sum_of(NAME, 3), sum_of(STOCK, 4)];
+    assert_eq!(said(&listed(&made).page)[1..], ["Stock: 4 changed"]);
+    // and what goes back by itself is in the sums too, but it is not hers
+    made.since.takes_back = true;
+    assert_eq!(said(&listed(&made).page).len(), 1);
+
+    // a sum counts cells, and so do the changes that need one
+    let mut made = shop(9);
+    made.change(3, PRICE, "1");
+    made.sums = vec![sum_of(PRICE, 9)];
+    for row in 10..45 {
+        made.add(row, &["n", "p", "s"], &[]);
+    }
+    let rows = listed(&made).page;
+    assert_eq!((rows.name, rows.lines.len()), ("changed-3", 1));
+    assert!(rows.list.unwrap().search.is_some());
 }
 
 fn sum_of(column: Col, count: usize) -> ColumnSummary {
@@ -349,6 +375,18 @@ fn what_waits_stands_below_its_question() {
     assert!(!listing.is_plain);
 }
 
+/// Two questions in one row: what is clear beside them stands there once.
+#[test]
+fn what_waits_for_two_answers_stands_below_the_first_question() {
+    let mut made = shop(9);
+    let date = keep_or(3, "5", Choice::Form, "2026-05-14");
+    made.ask(Kind::Date, Some(PRICE), vec![date]);
+    let zeros = keep_or(3, "7", Choice::Form, "007");
+    made.ask(Kind::Zeros, Some(STOCK), vec![zeros]);
+    made.wait(3, NAME, "tea");
+    assert_eq!(listed(&made).opens, [Some(0), Some(0), Some(1)]);
+}
+
 #[test]
 fn what_is_in_the_file_already_does_not_wait() {
     let mut made = shop(50);
@@ -365,11 +403,14 @@ fn what_is_in_the_file_already_does_not_wait() {
     made.outcome.waiting.push(gone);
     assert_eq!(read(&listed(&made).page).len(), 1, "only the question");
 
-    // the same row once more is another one, and the file does not have it
+    // the same row once more is another one, and the file does not have it. And a copy of an old row is a new one
     made.outcome.waiting.push(new_rows(62, 1, written));
+    let old = ["n5", "p5", "s5"];
+    made.outcome.waiting.push(new_rows(63, 1, old));
     let lines = read(&listed(&made).page);
-    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines.len(), 3, "{lines:?}");
     assert!(lines[1].starts_with("62||new row|"), "{lines:?}");
+    assert!(lines[2].starts_with("63||new row|"), "{lines:?}");
 }
 
 /// `row`: its number in Excel. Only empty rows wait together.
@@ -479,6 +520,25 @@ fn a_change_that_was_taken_back_is_a_change() {
     change.old_row = 3;
     made.outcome.changed.push(change);
     assert_eq!(read(&listed(&made).page)[1], "4|n4|new row|–|p4, s4|");
+
+    // the titles were removed, and her answer puts them on top again: the sheet does not have them
+    let mut made = shop(9);
+    made.change(3, PRICE, "1");
+    made.sources[0] = None;
+    made.outcome.lines[0].row = None;
+    made.since.added.push(0);
+    let titles = format!("1||new row|–|Name, Price, Stock|{restored}");
+    assert_eq!(read(&listed(&made).page), [&titles, "3|n3|Price|p3|1|"]);
+}
+
+/// The CSV that was opened does not have this column, so there is nothing to go back to.
+#[test]
+fn a_change_in_a_column_that_was_added_is_an_ordinary_one() {
+    let mut made = shop(9);
+    made.columns[2] = ColName::New("Remark".into());
+    made.added_columns = vec![(2, "Remark".into())];
+    made.change_back(3, Col::New(2), "sold");
+    assert_eq!(read(&listed(&made).page), ["3|n3|Remark|s3|sold"]);
 }
 
 #[test]
@@ -490,14 +550,15 @@ fn rows_and_columns_that_go_are_changes_too() {
     made.since.removed.push(8);
     made.columns[2] = ColName::New("Remark".into());
     made.since.columns_out.push(ColName::New("Remark".into()));
-    made.change(8, PRICE, "1");
+    // the row below has its number now
+    made.change(8, PRICE, "1").row = 6;
     let page = listed(&made).page;
     assert_eq!(
         read(&page),
         [
             "||Remark|s2, s3, s4, s5, s6, s7, s8, s9|–|goes out of the CSV again",
+            "7|n8|Price|p8|1|",
             "7|n7|row removed|p7, s7|–|",
-            "8|n8|Price|p8|1|",
             "|n9|row removed|p9, s9|–|",
         ]
     );
@@ -508,6 +569,18 @@ fn rows_and_columns_that_go_are_changes_too() {
     );
     assert_eq!(page.name, "columns");
     assert_eq!(button(&page), ("&Write 4 changes", true));
+
+    // a column and a row of hers without anything in them
+    let mut made = Made::new("shop.csv", "Name,Price,\nn2,p2,\n,,\n");
+    (made.name, made.sources[2]) = (Some(0), None);
+    made.columns[2] = ColName::New(String::new());
+    made.since.columns_out.push(ColName::New(String::new()));
+    made.since.removed.push(2);
+    let lines = [
+        "||(empty)|(empty)|–|goes out of the CSV again",
+        "||row removed|(empty)|–|",
+    ];
+    assert_eq!(read(&listed(&made).page), lines);
 }
 
 #[test]
@@ -528,6 +601,11 @@ fn without_titles_a_new_column_begins_with_the_first_row() {
     assert_eq!((made.disk.titles, made.disk.head), (false, Some(0)));
     made.add_column(2, "", &[(1, "7"), (2, "8")]);
     assert_eq!(read(&listed(&made).page), ["|C|–|7, 8|new column"]);
+    made.add(5, &["9", "10", "11"], &[]);
+    let new = made.outcome.lines.last_mut().unwrap();
+    new.origins = [Col::Old(0), Col::Old(1), Col::New(2)].into();
+    let lines = ["|C|–|7, 8, 11|new column", "5|new row|–|9, 10, 11|"];
+    assert_eq!(read(&listed(&made).page), lines);
 }
 
 /// An open question lets its row stand as it was opened. What would go back by that alone is not her work, and nothing may be written.
@@ -562,6 +640,13 @@ fn what_goes_back_only_because_of_a_question_is_not_hers() {
     // without that rule all of it is hers
     made.since.takes_back = false;
     assert_eq!(listed(&made).numbers.all(), 6);
+
+    // and it is never written without a click
+    let mut made = shop(9);
+    made.change(3, PRICE, "1");
+    assert!(listed(&made).is_plain);
+    made.since.takes_back = true;
+    assert!(!listed(&made).is_plain);
 }
 
 #[test]
@@ -617,6 +702,17 @@ fn only_the_order_can_be_new() {
         page.small.iter().all(|line| line.link.is_none()),
         "nothing to copy"
     );
+    // beside a change or a question it is only one line more
+    made.change(3, PRICE, "1");
+    let page = listed(&made).page;
+    assert_eq!(unframed(&page.headline), "shop.csv: 1 cell changed");
+    assert_eq!(button(&page), ("&Write 1 change", true));
+    (made.changed, made.since.changed) = (vec![], vec![]);
+    let date = keep_or(3, "5", Choice::Form, "2026-05-14");
+    made.ask(Kind::Date, Some(PRICE), vec![date]);
+    let page = listed(&made).page;
+    assert_eq!(unframed(&page.headline), "shop.csv: 1 question");
+    assert_eq!(button(&page), ("&Write 0 changes", false));
 
     let mut made = shop(9);
     made.added_columns = vec![(3, "b".into()), (4, "a".into())];
@@ -663,6 +759,8 @@ fn a_search_looks_at_whole_cells_and_changes_no_number() {
         made.change(row, PRICE, if row == 7 { &long } else { "9" });
     }
     made.change(41, STOCK, "0").look = vec![LookAt::Zero];
+    let date = |row| keep_or(row, "5", Choice::Form, "2026-05-14");
+    made.ask(Kind::Date, Some(STOCK), vec![date(50), date(60)]);
     let found = |search| {
         let set = Set {
             search,
@@ -670,7 +768,7 @@ fn a_search_looks_at_whole_cells_and_changes_no_number() {
         };
         made_with(&made, EN, set)
     };
-    assert_eq!(read(&found("").page).len(), 42);
+    assert_eq!(read(&found("").page).len(), 45);
     let olive = found(" oLIVE ");
     let lines = read(&olive.page);
     assert_eq!(lines.len(), 2);
@@ -683,6 +781,8 @@ fn a_search_looks_at_whole_cells_and_changes_no_number() {
         "the box must stay"
     );
     assert_eq!(found("olive").copy, found("").copy);
+    // Enter opens the question that stands there now, and not the one that stood there before
+    assert_eq!(found("n60").opens, [None, Some(1)]);
 }
 
 #[test]
