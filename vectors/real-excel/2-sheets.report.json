@@ -1,0 +1,127 @@
+{
+ "result": "changed",
+ "sheet": "Shop's orders",
+ "cells changed": 4,
+ "rows added": 3,
+ "rows removed": 1,
+ "doubtful": 1,
+ "rows in a new order": true,
+ "old sha256": "58937d20a7fed4111542bf829301b6f1c04e4a22375514d1208dafd98410b4ae",
+ "new sha256": "4cd931dbb0ff11fae65c2ad2d31fc36ee150921b9c3d2cbce41d754f2be3e215",
+ "changed": [
+  {
+   "new row": 5,
+   "old row": 3,
+   "column": "price",
+   "old": "0.99",
+   "new": "13.50"
+  },
+  {
+   "new row": 9,
+   "old row": 4,
+   "column": "customer",
+   "old": "ليلى التجريبية",
+   "new": "اسم جديد"
+  },
+  {
+   "new row": 10,
+   "old row": 2,
+   "column": "spare",
+   "old": "",
+   "new": "save 5"
+  },
+  {
+   "new row": 12,
+   "old row": 6,
+   "column": "code",
+   "old": "1E5",
+   "new": "1-3"
+  }
+ ],
+ "added": [
+  {
+   "new row": 2,
+   "cells": [
+    "900002",
+    "",
+    "",
+    "0501234567",
+    "MARCH1",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "new row": 8,
+   "cells": [
+    "900001",
+    "",
+    "",
+    "0501234567",
+    "1-2",
+    "",
+    "20.00",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "new row": 17,
+   "cells": [
+    "900003",
+    "",
+    "",
+    "0501234567",
+    "007",
+    "",
+    "7.50",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  }
+ ],
+ "removed": [
+  {
+   "old row": 10,
+   "cells": [
+    "100009",
+    "2026-09-11",
+    "Test Customer Nine",
+    "01632960109",
+    "TRUE",
+    "4",
+    "0.125",
+    "918456789012347",
+    "8718345678901234567",
+    "@home",
+    "person09@example.com",
+    ""
+   ]
+  }
+ ],
+ "doubtful cells": [
+  {
+   "new row": 14,
+   "old row": 8,
+   "column": "price",
+   "old": "7.25",
+   "new": "46380",
+   "why": "46380 is far from the other numbers. It may be the date 2026-12-24",
+   "written": "7.25"
+  }
+ ],
+ "notes": [
+  "1 other sheet(s) stay only in the workbook"
+ ]
+}

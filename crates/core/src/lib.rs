@@ -1,0 +1,40 @@
+//! The rules of NoMangle: from a CSV to a workbook, and only the changes back.
+//!
+//! Nothing in here knows Windows, a window or a word that a person reads.
+#![forbid(unsafe_code)]
+#![allow(unused)] // START: goes away with the last todo!()
+
+pub mod again;
+pub mod answers;
+pub mod changes;
+pub mod columns;
+pub mod damage;
+pub mod decide;
+pub mod desk;
+pub mod fields;
+pub mod layout;
+pub mod letters;
+pub mod number;
+pub mod refused;
+pub mod review;
+pub mod rows;
+pub mod table;
+pub mod xlsx;
+
+pub use again::*;
+pub use answers::*;
+pub use changes::*;
+pub use columns::*;
+pub use damage::*;
+pub use decide::*;
+pub use desk::*;
+pub use fields::*;
+pub use layout::*;
+pub use letters::*;
+pub use number::*;
+pub use refused::*;
+pub use review::*;
+pub use rows::*;
+pub use table::*;
+pub use xlsx::read::*;
+pub use xlsx::write::*;

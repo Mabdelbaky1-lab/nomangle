@@ -1,0 +1,16 @@
+{
+ "result": "identical",
+ "sheet": "3-windows1256-semicolon-crlf",
+ "cells changed": 0,
+ "rows added": 0,
+ "rows removed": 0,
+ "doubtful": 0,
+ "rows in a new order": false,
+ "old sha256": "43d13fb3da47d79a7141f5ae1a9f7f54f344d28bdc2ae77e33be468cf5157113",
+ "new sha256": "43d13fb3da47d79a7141f5ae1a9f7f54f344d28bdc2ae77e33be468cf5157113",
+ "changed": [],
+ "added": [],
+ "removed": [],
+ "doubtful cells": [],
+ "notes": []
+}

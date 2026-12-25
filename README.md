@@ -1,0 +1,227 @@
+<!--
+Draft of the page for version 1. Not published.
+OWNER    the name of the GitHub account
+REPEAT   a number, a picture or a sentence that must be made or checked again with the finished nomangle.exe.
+         All marks with their reasons: LOOK.md, chapter 6. When no REPEAT is left, delete this comment.
+-->
+
+<p align="center"><img src="docs/pictures/icon.svg" width="88" height="88" alt=""></p>
+
+<h1 align="center">NoMangle</h1>
+
+<p align="center"><b>Edit a CSV in Excel. Only your changes go into the file.</b></p>
+
+<p align="center">English · <a href="README.ar.md">العربية</a></p>
+
+<!-- REPEAT 1: the film (movie/SCRIPT.md) takes the place of this drawing -->
+<p align="center"><img src="docs/pictures/main-en.png" width="820" alt="A price list is open in Excel. In front of it a window of NoMangle says: 2 cells changed, nothing is written yet. The list shows the row, the name, the column, the old and the new value."></p>
+
+With its usual settings, Excel changes a CSV the moment it opens it: the code `0104` becomes `104`, the barcode `2000000001041` becomes `2E+12`, the size `1-2` becomes a date. Press save, and all of that is in your file.
+
+NoMangle opens the file in your own Excel with every value as it is. You work and save as always. Then you see a list of what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
+
+**[Download nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** for Windows 10 and 11. One file, free, nothing to install. It needs Excel or LibreOffice on the PC.
+
+> [!NOTE]
+> The file is not signed yet, so Windows may say "Windows protected your PC" at the first start. Click **More info**, then **Run anyway**. You can [check the file](#check-the-download) before that.
+
+## One price changed
+
+The [sample list](sample/sample-products.csv) of an invented shop has 31 lines. The price of one product goes from 13.50 to 14.
+
+**With NoMangle, 1 line of the file is different. With Excel alone, all 31 are**, and at least 120 other cells have changed by themselves. This is what happens to the product with the new price:
+
+<!-- REPEAT 2: both columns with nomangle.exe 1.0 and a real Excel for Windows; then write its version and the date under the table -->
+
+| | In the file | With NoMangle | With Excel alone |
+|---|---|---|---|
+| SKU | `"0104"` | `"0104"` | `104` |
+| Name | `"Cardamom coffee 250 g"` | `"Cardamom coffee 250 g"` | `Cardamom coffee 250 g` |
+| Barcode | `"2000000001041"` | `"2000000001041"` | `2E+12` |
+| **Price** | `"13.50"` | **`"14.00"`** | `14` |
+| Supplier phone | `"07700900109"` | `"07700900109"` | `7700900109` |
+| Line ends | LF | LF | CRLF |
+
+The files: [with NoMangle](compare/with-nomangle.csv), [with Excel alone](compare/excel-alone.calculated.csv). The last column is calculated for an Excel with usual settings and the region United States, from Microsoft's pages about [zeros and long numbers](https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7), [dates](https://support.microsoft.com/en-us/office/stop-automatically-changing-numbers-to-dates-452bd2db-cc96-47d1-81e4-72cec11c4ed8) and [what goes into a CSV](https://support.microsoft.com/en-us/excel/excel-formatting-and-features-that-are-not-transferred-to-other-file-formats). Try it yourself: open the sample with a double click, type 14 into E5, save, and look at the file in Notepad.
+
+## What you get
+
+### Every change, before it is written
+
+<!-- REPEAT 3: this and the next two pictures from nomangle-pictures.exe, the same file names. No dark windows in 1.0? Then only the light ones, and no "dark" in the list of tests -->
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/changed-300-en-dark.png"><img src="docs/pictures/changed-300-en-light.png" width="720" alt="The window lists 300 changed prices. On top, under Look at these first: a price that is 100 times as high, one that is empty now, one that is 0 now."></picture></p>
+
+What looks wrong comes first: a price that is 100 times as high, a cell that is empty now, a code that exists twice, a change in a hidden row. One line sums up the rest: 298 prices up, most by 5 percent. Nothing goes into the CSV before you say so. For a file you trust, you can switch this window off. It still comes when something is not clear.
+
+### Questions instead of guesses
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ask-en-dark.png"><img src="docs/pictures/ask-en-light.png" width="500" alt="A question: Excel made a date of this number. The answers: keep 14.00, write 2026-05-14, type it again in Excel."></picture></p>
+
+Type `14-5` into a price, and Excel makes a date of it. NoMangle notices and asks. Until you decide, the file keeps its old value.
+
+### Your order, or the order of the file
+
+<!-- REPEAT 9: this part stays only when it is in version 1.0 and has a test -->
+
+Sort and filter in Excel as you like. The rows of the CSV stay where they are, unless you want the new order there too. Shops need this: Shopify [warns](https://help.shopify.com/en/manual/products/import-export/export-products) that a sorted product file can lose the link between a product and its variants or pictures.
+
+### The list looks as you left it
+
+<!-- REPEAT 9: this part stays only when it is in version 1.0 and has a test -->
+
+A CSV cannot store the width of a column. NoMangle remembers it for you, together with hidden columns and the fixed first row, and shows the file like that the next time.
+
+### A way back, always
+
+Before each writing, the old file is kept, and the copy is read to be sure. You can bring back the last 20 versions and the very first one, and take that step back as well. The copies lie in one folder on your PC, and you can delete them for each file.
+
+### What Excel alone would do to your file
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/damage-en-dark.png"><img src="docs/pictures/damage-en-light.png" width="680" alt="A list for one file: zeros in front are lost in 614 cells, zeros at the end in 402, long numbers lose their last digits in 230, codes become dates in 31, codes become powers of ten in 7."></picture></p>
+
+For each CSV you see how many cells at least would have changed by themselves, and which ones. The number is calculated from what Microsoft writes about Excel. What is not certain is not counted.
+
+It is not only shops. A [study from 2016](https://doi.org/10.1186/s13059-016-1044-7) found gene names turned into dates or numbers in about a fifth of the papers that came with lists of genes in Excel, and some genes [got new names](https://blog.genenames.org/newsletters/2020/08/28/Summer_newsletter/) because of that. Try it with a [list of genes](sample/sample-genes.csv).
+
+### English and Arabic
+
+Every window, in both languages and in the right direction. A sheet with Arabic titles starts on the right. Files in the old Arabic alphabet of Windows are read, and written back in the same alphabet.
+
+## How it works
+
+1. NoMangle reads the CSV and makes an Excel file from it, in its own folder. Codes, barcodes and phone numbers become text. Prices and amounts stay numbers, so that sums and filters work.
+2. You work in this Excel file. NoMangle waits until you save.
+3. It compares every cell with the value that it put there. **The old text of a cell is used again only if the Excel file still holds exactly that value.** Anything else is your change, or a question to you.
+4. After your OK it keeps the old file, writes the new one next to it, swaps the two in one step and reads the result again.
+
+## What it changes on your PC
+
+<!-- REPEAT 4: compare with the finished program; tests/windows/first_start.py prints the entries -->
+
+| What | Where | How it goes away |
+|---|---|---|
+| One folder with the Excel files you work in and the earlier versions of your CSV files | `%USERPROFILE%\NoMangle` | delete it |
+| One entry under **Open with**, only for you. The tick for it can be taken out at the first start | `HKEY_CURRENT_USER\Software`: `Classes\NoMangle.csv`, `Classes\Applications\nomangle.exe`, `NoMangle`, and one value each in `Classes\.csv\OpenWithProgids` and `RegisteredApplications` | `nomangle remove` |
+| For the moment of writing: a second file next to your CSV | the folder of the CSV | by itself |
+
+## What it never does
+
+- It never writes without a copy of the old file.
+- It never writes a value that is not clear. It asks.
+- It never writes over the changes of somebody else. If the CSV was changed in the meantime, both versions stay.
+- It never opens half a file.
+- It never goes online. No account, no statistics, no search for updates.
+- It never puts anything into Excel. No add-in, no macro.
+- It never changes which program opens a CSV with a double click.
+- It never asks for administrator rights.
+- It never keeps running when your work is done.
+
+[A test](tests/windows/exe.py) reads which functions of Windows the finished `nomangle.exe` uses. If one of them is for the network, or for reaching into other programs, there is no release.
+
+## What it cannot do
+
+- An Excel sheet ends after 1,048,576 rows and 16,384 columns. A longer CSV is not opened, and neither is one of more than 256 MB.
+- A CSV holds only values. Colours, a second sheet and formulas stay in the Excel file; the CSV gets the result of a formula.
+- A file with a broken quotation mark is not opened. You see the line, so that you can correct it.
+- It adds a short step to your work, and it does not make Excel faster.
+- Some mistakes no program can see, because Excel keeps only what it made of your typing. In a price with two decimals `12:00` becomes 0.50 and `5%` becomes 0.05. A new `0123` in a column of plain numbers loses its zero. And 15.30 in the place of 13.50 looks like any other price. Each of them stands in the list before anything is written.
+- Version 1 is for Windows.
+
+## Tested with
+
+<!-- REPEAT 5: this table, with the finished program. Name only what was really tested -->
+
+| Program | Date | What | Result |
+|---|---|---|---|
+| Excel 16.118.1 for Mac | 24 Dec 2026 | the way of working, with a first version in Python: five files, 152 steps | 152 right |
+| Excel for Windows | | not tested yet | |
+| Folders that OneDrive keeps in step | | not tested yet | |
+
+How the program is tested:
+
+<!-- REPEAT 6: only tests that exist and are green; add the number of tests and of random files -->
+
+- What a real Excel saved is part of the tests, with the CSV and the list of changes that must come out of it.
+- Random files get random changes. The result must be the same as on a simple copy of the table, made in another way.
+- A script saves files in the ways that Excel does, while NoMangle reads them. Excel must never get an error from it.
+- A picture is taken of every window in both languages, light and dark, and every text must fit.
+
+## Other ways
+
+| | Good for | But |
+|---|---|---|
+| Excel, double click | a quick look | saving writes the whole file new. In Microsoft 365 and Excel 2024 you can [switch off some of the conversions](https://support.microsoft.com/en-us/excel/set-automatic-data-conversions); quotation marks still go |
+| Excel, **Data**, **From Text/CSV** | reading: each column can be text | saving as CSV writes the whole file new |
+| LibreOffice Calc | free; asks for alphabet, separator and [the type of each column](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html) | you choose again for each file, and saving writes the whole file new |
+| Google Sheets | working together | the file leaves your PC, and the download is a new file |
+| An extension for VS Code, for example [CSV](https://marketplace.visualstudio.com/items?itemName=ReprEng.csv), which says that it keeps quotation marks and line ends | programmers | it is not Excel |
+| Repair afterwards, for example [csvscar](https://github.com/hassaanop-commits/csvscar) or [Unmangle](https://github.com/Vineet-Tripathi21/Unmangle) | a file that is already damaged | digits that are gone are not in the file any more |
+
+From the pages of these programs, read on 25 Dec 2026. They were not tested for this table.
+
+## For projects in Git
+
+Somebody changes one price of your project in Excel. With NoMangle, `git diff` shows one line:
+
+```diff
+-"0104","Cardamom coffee 250 g","250 g","2000000001041","13.50","120","07700900109"
++"0104","Cardamom coffee 250 g","250 g","2000000001041","14.00","120","07700900109"
+```
+
+`check` shows what Excel alone would do to a file. It only reads:
+
+<!-- REPEAT 7: the real output -->
+
+```
+> nomangle check sample-products.csv
+sample-products.csv: 31 rows, 7 columns, UTF-8, comma, every value in quotation marks, line ends LF
+sample-products.csv: Excel alone would change at least 121 cells
+Zeros in front are lost: 59, for example 0101 -> 101 (row 2, column SKU)
+Zeros at the end are lost: 28, for example 32.00 -> 32 (row 2, column Price)
+Long numbers lose their last digits: 30, for example 2000000001010 -> 2E+12 (row 2, column Barcode)
+Codes become dates: 3, for example 1-2 -> 2-Jan (row 4, column Size)
+Codes become powers of ten: 1, for example 11E2 -> 1.10E+03 (row 31, column SKU)
+Quotation marks are removed: "0101" -> 0101
+The line ends change: LF -> CRLF
+Nothing was written. Open the file with “nomangle sample-products.csv”, and none of this happens.
+```
+
+| Command | |
+|---|---|
+| `nomangle FILE.csv` | open the file in Excel |
+| `nomangle check FILE.csv` | show what Excel alone would change |
+| `nomangle undo FILE.csv` | bring back the version from before the last writing; `--list` shows all versions |
+| `nomangle remove` | delete the entry under **Open with** and the settings |
+
+The output is in English; `--lang ar` switches to Arabic. Exit code 0 means done, 2 means that it was not possible and the file was not touched.
+
+## Check the download
+
+Every release is built on GitHub, from the source on this page. `SHA256SUMS.txt` next to the download holds its fingerprint. This command in PowerShell shows the fingerprint of your file:
+
+```powershell
+(Get-FileHash nomangle.exe).Hash
+```
+
+With the GitHub program, `gh attestation verify nomangle.exe --repo OWNER/nomangle` shows that the file was built here.
+
+## Build it yourself
+
+[![build](https://github.com/OWNER/nomangle/actions/workflows/build.yml/badge.svg)](https://github.com/OWNER/nomangle/actions/workflows/build.yml)
+
+With [Rust](https://rustup.rs) on Windows:
+
+```
+cargo test --workspace
+cargo build --release --bin nomangle
+```
+
+The part that reads, compares and writes files does not depend on Windows. Its tests also run on Linux and macOS.
+
+## Something went wrong?
+
+[Open an issue](https://github.com/OWNER/nomangle/issues/new) and say what you typed and what came out. Please do not attach a file with real names or prices: ten invented lines are enough.
+
+## Licence
+
+[MIT](LICENSE). AI tools helped in the process.

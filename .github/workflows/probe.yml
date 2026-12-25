@@ -1,0 +1,33 @@
+# Questions about Windows that no page answers. Started by hand on the first day, before there is a program: it needs only Python.
+# The answers stand on the page of the run. After that this file is needed only when a new Windows comes.
+name: probe
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    name: ask ${{ matrix.on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      NM_KEEP: ${{ github.workspace }}\logs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask
+        run: python tests/windows/probe.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.on }}
+          path: logs
+          retention-days: 7

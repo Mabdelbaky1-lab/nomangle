@@ -1,0 +1,97 @@
+//! Reads the test files in `vectors/`. No crate of its own: base64 and the random numbers are a few lines here.
+#![allow(dead_code)]
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::PathBuf;
+
+use serde_json::Value;
+
+pub fn place(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../vectors")
+        .join(name)
+}
+
+pub fn bytes(name: &str) -> Vec<u8> {
+    let data = std::fs::read(place(name)).unwrap_or_else(|error| panic!("{name}: {error}"));
+    if !name.ends_with(".gz") {
+        return data;
+    }
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(&data[..])
+        .read_to_end(&mut out)
+        .unwrap();
+    out
+}
+
+/// A `.json` file: the whole object.
+pub fn json(name: &str) -> Value {
+    serde_json::from_slice(&bytes(name)).unwrap_or_else(|error| panic!("{name}: {error}"))
+}
+
+/// A `.jsonl.gz` file: every line behind the first one, which only explains the file.
+pub fn lines(name: &str) -> impl Iterator<Item = Value> {
+    let data = bytes(name);
+    BufReader::new(std::io::Cursor::new(data))
+        .lines()
+        .skip(1)
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+}
+
+pub fn base64(text: &str) -> Vec<u8> {
+    let six = |letter: u8| match letter {
+        b'A'..=b'Z' => letter - b'A',
+        b'a'..=b'z' => letter - b'a' + 26,
+        b'0'..=b'9' => letter - b'0' + 52,
+        b'+' => 62,
+        b'/' => 63,
+        _ => panic!("not base64: {letter}"),
+    };
+    let (mut out, mut have, mut bits) = (Vec::new(), 0u32, 0);
+    for letter in text
+        .bytes()
+        .filter(|letter| *letter != b'=' && !letter.is_ascii_whitespace())
+    {
+        have = have << 6 | u32::from(six(letter));
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((have >> bits) as u8);
+            have &= (1 << bits) - 1;
+        }
+    }
+    out
+}
+
+/// `parts` of a case as a workbook. A name with `|64` holds base64, `null` means: this part is not in the zip.
+pub fn workbook(parts: &Value) -> Vec<u8> {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let how = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (name, text) in parts.as_object().unwrap() {
+        let Some(text) = text.as_str() else { continue };
+        let (name, data) = name.strip_suffix("|64").map_or_else(
+            || (name.as_str(), text.as_bytes().to_vec()),
+            |name| (name, base64(text)),
+        );
+        zip.start_file(name, how).unwrap();
+        zip.write_all(&data).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+/// The same numbers on every system (SplitMix64). For the random trips.
+pub struct Dice(pub u64);
+
+impl Dice {
+    pub fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    pub fn below(&mut self, limit: usize) -> usize {
+        (self.next() % limit as u64) as usize
+    }
+}

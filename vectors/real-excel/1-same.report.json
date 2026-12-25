@@ -1,0 +1,16 @@
+{
+ "result": "identical",
+ "sheet": "1-utf8-bom-comma-crlf",
+ "cells changed": 0,
+ "rows added": 0,
+ "rows removed": 0,
+ "doubtful": 0,
+ "rows in a new order": false,
+ "old sha256": "1958ff3d4d6a12e6b97fc8d6f8cb99d98782103b0530c89ee6a87e4b346ae63e",
+ "new sha256": "1958ff3d4d6a12e6b97fc8d6f8cb99d98782103b0530c89ee6a87e4b346ae63e",
+ "changed": [],
+ "added": [],
+ "removed": [],
+ "doubtful cells": [],
+ "notes": []
+}

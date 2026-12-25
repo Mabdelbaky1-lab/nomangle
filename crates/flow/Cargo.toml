@@ -1,0 +1,13 @@
+[package]
+name = "nomangle-flow"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "What NoMangle does after what, and every word it says. No Windows inside"
+
+[dependencies]
+nomangle-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

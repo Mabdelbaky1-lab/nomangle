@@ -1,0 +1,26 @@
+{
+ "program": "nomangle trial",
+ "sha256": "f0c0d8738ced36fb8a452a677f76dc64c364ef1b9f47d89a1bfad560f80682c5",
+ "bytes": 2033,
+ "encoding": "utf-8",
+ "bom": false,
+ "separator": "\t",
+ "rows": 15,
+ "columns": 12,
+ "forms": [
+  "number, 0 decimals",
+  "text",
+  "text",
+  "text",
+  "text",
+  "number, 0 decimals",
+  "number, 2 decimals",
+  "text",
+  "text",
+  "text",
+  "text",
+  "text"
+ ],
+ "csv": "4-utf8-tab-lf.csv",
+ "workbook": "nomangle-trial-4.xlsx"
+}

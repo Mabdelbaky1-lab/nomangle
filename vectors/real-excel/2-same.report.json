@@ -1,0 +1,16 @@
+{
+ "result": "identical",
+ "sheet": "2-utf8-all-quoted-lf",
+ "cells changed": 0,
+ "rows added": 0,
+ "rows removed": 0,
+ "doubtful": 0,
+ "rows in a new order": false,
+ "old sha256": "58937d20a7fed4111542bf829301b6f1c04e4a22375514d1208dafd98410b4ae",
+ "new sha256": "58937d20a7fed4111542bf829301b6f1c04e4a22375514d1208dafd98410b4ae",
+ "changed": [],
+ "added": [],
+ "removed": [],
+ "doubtful cells": [],
+ "notes": []
+}

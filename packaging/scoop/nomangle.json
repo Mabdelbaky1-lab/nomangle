@@ -1,0 +1,29 @@
+{
+    "version": "VERSION",
+    "description": "Edit a CSV in Excel. Only your changes go into the file.",
+    "homepage": "https://github.com/OWNER/nomangle",
+    "license": "MIT",
+    "notes": "Right-click a CSV file, \"Open with\", NoMangle. For that entry start NoMangle once from the Start menu.",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/OWNER/nomangle/releases/download/vVERSION/nomangle.exe",
+            "hash": "SHA256"
+        }
+    },
+    "bin": "nomangle.exe",
+    "shortcuts": [
+        ["nomangle.exe", "NoMangle"]
+    ],
+    "pre_uninstall": "if ($cmd -eq 'uninstall') { & \"$dir\\nomangle.exe\" remove | Out-Host }",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/OWNER/nomangle/releases/download/v$version/nomangle.exe",
+                "hash": {
+                    "url": "$baseurl/SHA256SUMS.txt"
+                }
+            }
+        }
+    }
+}

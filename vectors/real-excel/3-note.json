@@ -1,0 +1,26 @@
+{
+ "program": "nomangle trial",
+ "sha256": "43d13fb3da47d79a7141f5ae1a9f7f54f344d28bdc2ae77e33be468cf5157113",
+ "bytes": 1946,
+ "encoding": "cp1256",
+ "bom": false,
+ "separator": ";",
+ "rows": 15,
+ "columns": 12,
+ "forms": [
+  "number, 0 decimals",
+  "text",
+  "text",
+  "text",
+  "text",
+  "number, 0 decimals",
+  "number, 2 decimals",
+  "text",
+  "text",
+  "text",
+  "text",
+  "text"
+ ],
+ "csv": "3-windows1256-semicolon-crlf.csv",
+ "workbook": "nomangle-trial-3.xlsx"
+}

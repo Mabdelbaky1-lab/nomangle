@@ -1,0 +1,26 @@
+# cargo deny check: known security notices, licences, where the crates come from, and the promise "no network".
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Zlib", "Unicode-3.0", "Unlicense"]
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+deny = [
+    { crate = "socket2", reason = "NoMangle never uses the network" },
+    { crate = "hyper", reason = "NoMangle never uses the network" },
+    { crate = "ureq", reason = "NoMangle never uses the network" },
+    { crate = "reqwest", reason = "NoMangle never uses the network" },
+    { crate = "curl", reason = "NoMangle never uses the network" },
+    { crate = "native-tls", reason = "NoMangle never uses the network" },
+    { crate = "rustls", reason = "NoMangle never uses the network" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
