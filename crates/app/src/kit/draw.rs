@@ -302,6 +302,8 @@ pub fn draw_icon(dc: HDC, icon: HICON, place: Area, turns: bool) {
 
 #[cfg(test)]
 mod tests {
+    use std::ops::RangeInclusive;
+
     use nomangle_flow::texts::isolated;
 
     use super::*;
@@ -381,10 +383,18 @@ mod tests {
         }
     }
 
+    /// The columns in which two of these pictures are different.
+    fn difference(one: &[u8], other: &[u8]) -> Option<RangeInclusive<usize>> {
+        let dots = one.chunks(4).zip(other.chunks(4)).enumerate();
+        let others = dots.filter(|(_, (one, other))| one != other);
+        let columns: Vec<usize> = others.map(|(at, _)| at % 400).collect();
+        Some(*columns.iter().min()?..=*columns.iter().max()?)
+    }
+
     #[test]
     fn the_sign_that_keeps_the_digits_changes_nothing_else() {
         let ruler = GdiRuler::new(Rc::new(Fonts::new(Scale(96)).unwrap()));
-        let long = "7".repeat(42);
+        let long = "1234567890".repeat(4) + "12";
         for value in [
             "14-5",
             "-0.50",
@@ -399,9 +409,9 @@ mod tests {
                 format!("Row 12, {}, 100%", isolated(value)),
             ] {
                 for direction in [LAYOUT_RTL, DC_LAYOUT(0)] {
-                    let same = dots(&ruler, direction, &digits::kept(&line))
-                        == dots(&ruler, direction, &line);
-                    assert!(same, "{line}");
+                    let kept = dots(&ruler, direction, &digits::kept(&line));
+                    let found = difference(&kept, &dots(&ruler, direction, &line));
+                    assert_eq!(found, None, "{line}, {direction:?}");
                 }
             }
         }

@@ -3,24 +3,21 @@
 /// Nobody sees this sign, and it lets the digits behind it stay what they are until the end of the line.
 const KEEP: char = '\u{206f}';
 
-/// So many digits fit into every line. Windows may break a longer number over two lines, and it begins anew in each.
-const FIT_INTO_A_LINE: usize = 40;
-
 /// The sign in front of every number, because nobody knows where Windows will break a text. It never stands inside of `14-5` or `1,312`: a screen reader has to
-/// find whole numbers there, and so do the rules for texts that run from the right.
+/// find whole numbers there, and so do the rules for texts that run from the right. A number that is longer than a line has only one sign too: a second one
+/// changes the picture of an Arabic line. So its digits in the next line may be those of the PC.
 pub fn kept(text: &str) -> String {
     let mut kept = String::with_capacity(text.len() + 2 * KEEP.len_utf8());
-    let mut before = 0; // how long the number is that began in front of this letter
+    let mut is_inside = false; // of a number
     let mut letters = text.chars().peekable();
     while let Some(letter) = letters.next() {
         let is_digit = letter.is_ascii_digit();
-        if is_digit && (before == 0 || before >= FIT_INTO_A_LINE) {
+        if is_digit && !is_inside {
             kept.push(KEEP);
         }
-        let joins = before > 0
-            && matches!(letter, ',' | '.' | '-' | ':' | '/')
+        let joins = matches!(letter, ',' | '.' | '-' | ':' | '/')
             && letters.peek().is_some_and(char::is_ascii_digit);
-        before = if is_digit || joins { before + 1 } else { 0 };
+        is_inside = is_digit || is_inside && joins;
         kept.push(letter);
     }
     kept
@@ -52,11 +49,9 @@ mod tests {
     }
 
     #[test]
-    fn a_number_that_is_longer_than_a_line_is_kept_in_the_second_one_too() {
-        let digits = "7".repeat(FIT_INTO_A_LINE + 20);
-        let line = seen(&digits);
-        assert_eq!(line.matches('^').count(), 1 + 20);
-        assert!(line.ends_with("^7^7^7"));
+    fn a_long_number_has_one_sign_too() {
+        let digits = "1234567890".repeat(6);
+        assert_eq!(seen(&digits), format!("^{digits}"));
     }
 
     #[test]
