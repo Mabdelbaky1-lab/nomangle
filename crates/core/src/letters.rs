@@ -198,7 +198,7 @@ pub fn read_text(data: &[u8], letters: Letters) -> Result<String, Refused> {
 }
 
 /// How many lines end in `bytes`, with CR LF, LF or CR.
-fn line_ends(bytes: &[u8]) -> usize {
+pub(crate) fn line_ends(bytes: &[u8]) -> usize {
     let behind = bytes.iter().skip(1).map(Some).chain([None]);
     bytes
         .iter()

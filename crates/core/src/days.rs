@@ -46,3 +46,37 @@ fn date_text(day: u64) -> String {
     };
     format!("{:04}-{month:02}-{day:02}", era * 400 + year + next)
 }
+
+/// 2026-12-24: month 1 to 12, day 1 to 31.
+pub(crate) fn is_iso_day(text: &str) -> bool {
+    three_numbers(text).is_some_and(|(sign, parts)| {
+        sign == '-' && parts.map(str::len) == [4, 2, 2] && is_month(parts[1]) && is_day(parts[2])
+    })
+}
+
+/// 24.12.2026, 3/4/2026: two short numbers and a year, with the same sign between them.
+pub(crate) fn is_written_day(text: &str) -> bool {
+    three_numbers(text).is_some_and(|(_, parts)| matches!(parts.map(str::len), [1 | 2, 1 | 2, 4]))
+}
+
+/// Three numbers with the same sign `-`, `.` or `/` between them.
+fn three_numbers(text: &str) -> Option<(char, [&str; 3])> {
+    let sign = text
+        .chars()
+        .find(|sign| !sign.is_ascii_digit())
+        .filter(|sign| "/.-".contains(*sign))?;
+    let mut parts = text.split(sign);
+    let three = [parts.next()?, parts.next()?, parts.next()?];
+    let are_numbers = three.iter().all(|part| crate::forms::only_digits(part));
+    (are_numbers && parts.next().is_none()).then_some((sign, three))
+}
+
+fn is_month(digits: &str) -> bool {
+    digits
+        .parse()
+        .is_ok_and(|month: u8| (1..=12).contains(&month))
+}
+
+fn is_day(digits: &str) -> bool {
+    digits.parse().is_ok_and(|day: u8| (1..=31).contains(&day))
+}

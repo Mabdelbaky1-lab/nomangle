@@ -1,17 +1,52 @@
-//! `CORE.md`, chapter 5. How the columns look
+//! How the columns look: what a person changed about it is there again next time. Chapter 5 of `docs/core.md`.
+//!
+//! A layout never holds or changes a value.
 
+use serde::{Deserialize, Serialize};
+
+use crate::table::fingerprint;
 use crate::*;
 
-#[derive(Clone, PartialEq, Debug, Default)]
+/// Only what is not as we made it.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Layout {
     pub widths: Vec<(usize, f64)>,
     pub hidden: Vec<usize>,
+    /// Columns and rows that stay in place.
     pub frozen: Option<(usize, usize)>,
-} // frozen: columns, rows
-
-pub fn layout_key(table: &Table) -> Option<String> {
-    todo!()
 }
+
+/// The next export has the same titles, but another name and other rows.
+pub fn layout_key(table: &Table) -> Option<String> {
+    let titles: Vec<_> = table.texts(table.head.filter(|_| table.titles)?).collect();
+    Some(fingerprint(titles.join("\u{1f}").as_bytes()))
+}
+
 pub fn layout_of(sheet: &Sheet, now: &[Option<usize>], table: &Table) -> Layout {
     todo!()
+}
+
+/// A column can be as wide as this in Excel.
+pub(crate) fn is_width(width: f64) -> bool {
+    width > 0.0 && width <= 255.0
+}
+
+/// 8 to 45 signs: the longest line in the first 200 rows, and 2 more.
+pub(crate) fn own_widths(table: &Table) -> Vec<f64> {
+    const LINE_ENDS: [char; 10] = [
+        '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
+        '\u{2029}',
+    ];
+    let mut widths = vec![8; table.width];
+    for row in 0..table.rows.len().min(200) {
+        for (width, text) in widths.iter_mut().zip(table.texts(row)) {
+            let longest = text
+                .split(LINE_ENDS)
+                .map(|line| line.chars().take(43).count())
+                .max()
+                .unwrap_or(0);
+            *width = longest.saturating_add(2).max(*width);
+        }
+    }
+    widths.into_iter().map(|width| width as f64).collect()
 }
