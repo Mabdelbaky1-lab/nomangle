@@ -1,12 +1,15 @@
-//! The save after a writing.
+//! The save after a writing. Chapter 10.8 of `docs/core.md`.
 //!
 //! The engine always compares the workbook with the CSV that was *opened*: only that one tells which value we put into which
 //! cell. But once something is written, another CSV stands on the disk. What the person sees, and whether anything may be
 //! written at all, is measured against that one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
+
+use crate::*;
 
 /// A column that is the same one in every version of the file: an old one by its place, a new one by its title.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
@@ -40,16 +43,100 @@ impl ColName {
             ColName::New(name) => name.split('\0').next(),
         }
     }
+
+    fn is_new(&self) -> bool {
+        matches!(self, ColName::New(_))
+    }
 }
 
-/// One row of a CSV that we wrote or would write. Empty fields are left out: a field that is empty and one that is not there say the same.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Standing {
-    /// The row of the opened CSV, or `None` for a row that was added in Excel.
-    pub source: Option<usize>,
-    pub cells: BTreeMap<ColName, String>,
+/// A CSV that we wrote or would write. The rows are looked at where they lie: two copies of a million rows would need two
+/// gigabytes.
+pub enum Standing<'a> {
+    /// The CSV on the disk, or the one that was opened.
+    File {
+        table: &'a Table,
+        /// For every row its row in the opened CSV, or `None` when it was added in Excel.
+        sources: Vec<Option<usize>>,
+        /// One name for each field of the longest row, from left to right.
+        columns: Vec<ColName>,
+    },
+    /// The new CSV, as the engine has it.
+    New {
+        lines: &'a [Line],
+        columns: HashMap<Col, ColName>,
+    },
+}
+
+/// Reads a CSV that we wrote with the letters and the separator of the opened one, to which the note belongs.
+pub fn open_written(data: Vec<u8>, note: &Note, limits: &Limits) -> Result<Table, Refused> {
+    let sha256 = fingerprint(&data);
+    let note = Note {
+        sha256,
+        ..note.clone()
+    };
+    Table::open(data, Open::Again(&note), limits)
+}
+
+/// What stands in a row. Empty fields are left out: a field that is empty and one that is not there say the same.
+type Cells<'a> = BTreeMap<&'a ColName, Cow<'a, str>>;
+
+impl Standing<'_> {
+    fn count(&self) -> usize {
+        match self {
+            Standing::File { table, .. } => table.rows.len(),
+            Standing::New { lines, .. } => lines.len(),
+        }
+    }
+
+    fn source(&self, row: usize) -> Option<usize> {
+        match self {
+            Standing::File { sources, .. } => sources.get(row).copied().flatten(),
+            Standing::New { lines, .. } => lines.get(row)?.source,
+        }
+    }
+
     /// It stands there as it was opened, because a question about it is open.
-    pub waits: bool,
+    fn waits(&self, row: usize) -> bool {
+        match self {
+            Standing::File { .. } => false,
+            Standing::New { lines, .. } => lines.get(row).is_some_and(|line| line.waits),
+        }
+    }
+
+    fn cells(&self, row: usize) -> Cells<'_> {
+        let mut cells: Cells = match self {
+            Standing::File { table, columns, .. } => columns.iter().zip(table.texts(row)).collect(),
+            Standing::New { lines, columns } => {
+                let line = lines.get(row).into_iter();
+                let fields = line.flat_map(|line| line.origins.iter().zip(&line.texts));
+                let named = fields.filter_map(|(column, text)| columns.get(column).zip(Some(text)));
+                named.map(|(name, text)| (name, text.into())).collect()
+            }
+        };
+        cells.retain(|_, text| !text.is_empty());
+        cells
+    }
+
+    /// The rows that came out of the opened CSV, by their number there.
+    fn by_source(&self) -> BTreeMap<usize, usize> {
+        let rows = 0..self.count();
+        rows.filter_map(|row| Some((self.source(row)?, row)))
+            .collect()
+    }
+
+    /// The new columns in which something stands.
+    fn new_columns(&self) -> BTreeSet<ColName> {
+        let has_new_ones = match self {
+            Standing::File { columns, .. } => columns.iter().any(ColName::is_new),
+            Standing::New { columns, .. } => columns.values().any(ColName::is_new),
+        };
+        let rows = 0..if has_new_ones { self.count() } else { 0 };
+        let mut names = BTreeSet::new();
+        for row in rows {
+            names.extend(self.cells(row).into_keys().filter(|name| name.is_new()));
+        }
+        names.into_iter().cloned().collect()
+    }
 }
 
 /// What a new CSV would change in the one that stands on the disk.
@@ -57,9 +144,9 @@ pub struct Standing {
 pub struct Since {
     /// Old row, column, text on the disk, new text.
     pub changed: Vec<(usize, ColName, String, String)>,
-    /// Places in the new list: rows that the disk does not have.
+    /// Rows of the new CSV that the disk does not have.
     pub added: Vec<usize>,
-    /// Places in the list of the disk: rows that the new CSV does not have.
+    /// Rows of the disk that the new CSV does not have.
     pub removed: Vec<usize>,
     pub columns_in: Vec<ColName>,
     pub columns_out: Vec<ColName>,
@@ -78,75 +165,51 @@ impl Since {
     }
 }
 
-/// `disk`: the rows of the CSV on the disk now. `new`: the rows that we would write. `open`: is a question open?
-pub fn since(disk: &[Standing], new: &[Standing], open: bool) -> Since {
-    let by_source = |rows: &[Standing]| -> BTreeMap<usize, usize> {
-        rows.iter()
-            .enumerate()
-            .filter_map(|(at, row)| Some((row.source?, at)))
-            .collect()
-    };
-    let columns = |rows: &[Standing]| -> BTreeSet<ColName> {
-        rows.iter()
-            .flat_map(|row| row.cells.keys())
-            .filter(|name| matches!(name, ColName::New(_)))
-            .cloned()
-            .collect()
-    };
-    let (was, now) = (by_source(disk), by_source(new));
-    let (columns_was, columns_now) = (columns(disk), columns(new));
+/// `disk`: the CSV on the disk now. `new`: the one that we would write. `open`: is a question open?
+pub fn since(disk: &Standing, new: &Standing, open: bool) -> Since {
+    let (was, now) = (disk.by_source(), new.by_source());
+    let (columns_was, columns_now) = (disk.new_columns(), new.new_columns());
     let mut out = Since {
         columns_in: columns_now.difference(&columns_was).cloned().collect(),
         columns_out: columns_was.difference(&columns_now).cloned().collect(),
         ..Since::default()
     };
 
-    for (source, &at) in &was {
-        let Some(&there) = now.get(source) else {
-            out.removed.push(at);
+    for (source, &before) in &was {
+        let Some(&after) = now.get(source) else {
+            out.removed.push(before);
             continue;
         };
-        let (old, row) = (&disk[at].cells, &new[there].cells);
-        let names: BTreeSet<&ColName> = old.keys().chain(row.keys()).collect();
-        for name in names {
-            let (before, after) = (
-                old.get(name).map_or("", String::as_str),
-                row.get(name).map_or("", String::as_str),
-            );
-            if before != after {
-                out.takes_back |= new[there].waits;
-                // A column that comes or goes is one line for the person, not one for each cell
-                if !out.columns_in.contains(name) && !out.columns_out.contains(name) {
-                    out.changed
-                        .push((*source, name.clone(), before.into(), after.into()));
-                }
+        for (name, old, text) in different_cells(&disk.cells(before), &new.cells(after)) {
+            out.takes_back |= new.waits(after);
+            // A column that comes or goes is one line for the person, not one for each cell
+            if !out.columns_in.contains(name) && !out.columns_out.contains(name) {
+                let cell = (*source, name.clone(), old.to_owned(), text.to_owned());
+                out.changed.push(cell);
             }
         }
     }
-    for (source, &at) in &now {
+    for (source, &row) in &now {
         if !was.contains_key(source) {
-            out.added.push(at);
-            out.takes_back |= new[at].waits;
+            out.added.push(row);
+            out.takes_back |= new.waits(row);
         }
     }
 
     // Rows from Excel have no number. Equal contents, equal row
-    let mut free: BTreeMap<&BTreeMap<ColName, String>, Vec<usize>> = BTreeMap::new();
-    for (at, row) in disk
-        .iter()
-        .enumerate()
-        .rev()
-        .filter(|(_, row)| row.source.is_none())
-    {
-        free.entry(&row.cells).or_default().push(at);
+    let from_excel = |standing: &Standing| {
+        let rows = 0..standing.count();
+        let rows = rows.filter(|row| standing.source(*row).is_none());
+        rows.collect::<Vec<usize>>()
+    };
+    let mut free: BTreeMap<Cells, Vec<usize>> = BTreeMap::new();
+    for row in from_excel(disk).into_iter().rev() {
+        free.entry(disk.cells(row)).or_default().push(row);
     }
-    for (at, row) in new
-        .iter()
-        .enumerate()
-        .filter(|(_, row)| row.source.is_none())
-    {
-        if free.get_mut(&row.cells).and_then(Vec::pop).is_none() {
-            out.added.push(at);
+    for row in from_excel(new) {
+        let same = free.get_mut(&new.cells(row)).and_then(Vec::pop);
+        if same.is_none() {
+            out.added.push(row);
         }
     }
     let gone: Vec<usize> = free.into_values().flatten().collect();
@@ -155,4 +218,44 @@ pub fn since(disk: &[Standing], new: &[Standing], open: bool) -> Since {
     out.added.sort_unstable();
     out.removed.sort_unstable();
     out
+}
+
+/// Column, old text, new text.
+fn different_cells<'a>(old: &'a Cells, new: &'a Cells) -> Vec<(&'a ColName, &'a str, &'a str)> {
+    if old == new {
+        return vec![];
+    }
+    let names: BTreeSet<&ColName> = old.keys().chain(new.keys()).copied().collect();
+    let text = |cells: &'a Cells, name| cells.get(name).map_or("", |text| &**text);
+    let cells = names
+        .into_iter()
+        .map(|name| (name, text(old, name), text(new, name)));
+    cells.filter(|(_, old, new)| old != new).collect()
+}
+
+impl Review {
+    /// The new CSV, to be compared with the one on the disk.
+    pub fn standing<'a>(&self, outcome: &'a Outcome) -> Standing<'a> {
+        let old = (0..self.table.width).map(|column| (Col::Old(column), ColName::Old(column)));
+        Standing::New {
+            lines: &outcome.lines,
+            columns: old.chain(self.new_columns()).collect(),
+        }
+    }
+
+    /// The opened CSV: it stands on the disk until something is written.
+    pub fn opened(&self) -> Standing<'_> {
+        Standing::File {
+            table: &self.table,
+            sources: (0..self.table.rows.len()).map(Some).collect(),
+            columns: (0..self.table.width).map(ColName::Old).collect(),
+        }
+    }
+
+    /// Every column that the CSV does not have, from left to right.
+    pub(crate) fn new_columns(&self) -> impl Iterator<Item = (Col, ColName)> {
+        let titles = self.extra.iter().map(|column| column.title.as_str());
+        let places = self.extra.iter().map(|column| Col::New(column.place));
+        places.zip(ColName::new_ones(titles))
+    }
 }

@@ -64,6 +64,6 @@ pub struct Groups {
     pub rest: Listed,
 }
 
-pub fn groups(review: &Review, outcome: &Outcome, disk: &[Standing]) -> Groups {
+pub fn groups(review: &Review, outcome: &Outcome, disk: &Standing) -> Groups {
     todo!()
 }
