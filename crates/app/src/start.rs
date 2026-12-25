@@ -34,10 +34,7 @@ pub fn start(words: impl IntoIterator<Item = OsString>) -> i32 {
     let _ = unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
     let call = command::read(words);
     let (home, voice) = (real::home(), Voice::of(&call));
-    panic::set_hook({
-        let home = home.clone();
-        Box::new(move |mistake| ends_with_a_sentence(mistake, home.as_deref(), voice))
-    });
+    ends_with_a_sentence_after_a_mistake(home.clone(), voice);
     let Some(home) = home else {
         voice.says_that_it_has_to_close();
         return UNEXPECTED;
@@ -79,18 +76,27 @@ impl Voice {
     }
 }
 
-/// A mistake of ours. Nothing is half written: every step on the disk can be cut off at any place. The person gets a sentence, and the log the place in our
-/// source, but never what the mistake says, because a value from a file could stand in it.
-fn ends_with_a_sentence(mistake: &PanicHookInfo, home: Option<&Path>, voice: Voice) {
-    if let (Some(home), Some(place)) = (home, mistake.location()) {
-        let file = Path::new(place.file()).file_name().unwrap_or_default();
-        let place = format!("unexpected at={}:{}", file.to_string_lossy(), place.line());
-        // The log takes only words that stand in the program. This one is made here, once, a moment before the end
-        let place: &'static str = Box::leak(place.into_boxed_str());
-        Home(&Real::new(home.into(), None)).log(Logged::Stopped(place));
-    }
-    voice.says_that_it_has_to_close();
-    std::process::exit(UNEXPECTED);
+/// A mistake of ours. Nothing is half written: every step on the disk can be cut off at any place.
+fn ends_with_a_sentence_after_a_mistake(home: Option<PathBuf>, voice: Voice) {
+    panic::set_hook(Box::new(move |mistake| {
+        if let Some(home) = &home {
+            log(mistake, home);
+        }
+        voice.says_that_it_has_to_close();
+        std::process::exit(UNEXPECTED);
+    }));
+}
+
+/// The place in our source, but never what the mistake says, because a value from a file could stand in it.
+fn log(mistake: &PanicHookInfo, home: &Path) {
+    let Some(place) = mistake.location() else {
+        return;
+    };
+    let file = Path::new(place.file()).file_name().unwrap_or_default();
+    let place = format!("unexpected at={}:{}", file.to_string_lossy(), place.line());
+    // The log takes only words that stand in the program. This one is made here, once, a moment before the end
+    let place: &'static str = Box::leak(place.into_boxed_str());
+    Home(&Real::new(home.into(), None)).log(Logged::Stopped(place));
 }
 
 fn in_the_terminal(home: PathBuf, lang: Lang, command: Command) -> i32 {
@@ -135,7 +141,59 @@ fn keep_the_entry_right(wish: Option<Lang>) {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command as Start;
+    use std::time::Duration;
+    use std::{env, fs, thread};
+
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+
     use super::*;
+    use crate::testing::{Folder, Program, Screen, windows_of, words_in};
+
+    #[test]
+    fn a_mistake_of_ours_ends_with_a_sentence_and_a_line_in_the_log() {
+        let (_screen, home) = (Screen::mine(60), Folder::new("mistake"));
+        let words = [
+            "start::tests::a_program_with_a_mistake",
+            "--exact",
+            "--ignored",
+        ];
+        let program = Start::new(env::current_exe().unwrap())
+            .args(words)
+            .env("HOME_OF_THE_TEST", &home.0)
+            .spawn();
+        let mut program = Program(program.unwrap());
+        let window = loop {
+            match windows_of(program.0.id()).first() {
+                Some(window) => break *window,
+                None => thread::sleep(Duration::from_millis(50)),
+            }
+        };
+        let (said, must) = (words_in(window), Words(Lang::En).t("no.unexpected", &[]));
+        assert!(said.contains(&must), "{said}");
+        // SAFETY: a message without anything in it
+        unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+        assert_eq!(program.0.wait().unwrap().code(), Some(UNEXPECTED));
+        let log = fs::read_to_string(home.0.join("log.txt")).unwrap();
+        assert!(log.contains("unexpected at=start.rs:"), "{log}");
+        assert!(!log.contains("0104"), "{log}");
+    }
+
+    /// It ends the program in which it runs, so it needs one of its own.
+    #[test]
+    #[ignore = "started by the test above"]
+    fn a_program_with_a_mistake() {
+        let voice = Voice {
+            lang: Lang::En,
+            has_a_window: true,
+        };
+        ends_with_a_sentence_after_a_mistake(
+            env::var_os("HOME_OF_THE_TEST").map(PathBuf::from),
+            voice,
+        );
+        let _ = thread::spawn(|| panic!("0104 is a value from a file")).join();
+    }
 
     fn voice(words: &[&str]) -> (Lang, bool) {
         let voice = Voice::of(&command::read(words.iter().map(OsString::from)));

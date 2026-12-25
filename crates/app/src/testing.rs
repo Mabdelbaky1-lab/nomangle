@@ -51,7 +51,9 @@ impl Screen {
         thread::spawn(move || {
             let time = Duration::from_secs(seconds);
             if end.recv_timeout(time) == Err(RecvTimeoutError::Timeout) {
-                let open = open_windows().join("\n");
+                let open = windows_of(std::process::id()).into_iter().map(words_in);
+                let open: Vec<String> = open.collect();
+                let open = open.join("\n");
                 // `eprintln` would hand it to the test, and a test that hangs shows nothing any more
                 let _ = writeln!(
                     stderr(),
@@ -67,8 +69,8 @@ impl Screen {
     }
 }
 
-/// The words in every window of these tests that can be seen.
-fn open_windows() -> Vec<String> {
+/// The windows of a program that can be seen.
+pub fn windows_of(program: u32) -> Vec<HWND> {
     let mut found = Vec::new();
     first_window(|window| {
         let mut owner = 0;
@@ -77,21 +79,26 @@ fn open_windows() -> Vec<String> {
             GetWindowThreadProcessId(window, Some(&mut owner));
             IsWindowVisible(window).as_bool()
         };
-        if is_seen && owner == std::process::id() {
-            let next = |handle, which| {
-                // SAFETY: asks for a handle
-                unsafe { GetWindow(handle, which) }.ok()
-            };
-            let parts = successors(next(window, GW_CHILD), |part| next(*part, GW_HWNDNEXT));
-            let words: Vec<String> = parts.map(words_of).collect();
-            found.push(format!("{}: {}", words_of(window), words.join(" | ")));
+        if is_seen && owner == program {
+            found.push(window);
         }
         false
     });
     found
 }
 
-/// Without a message to the thread of the window, because this is the one that hangs.
+/// The title of a window, and the words of everything that stands in it.
+pub fn words_in(window: HWND) -> String {
+    let next = |handle, which| {
+        // SAFETY: asks for a handle
+        unsafe { GetWindow(handle, which) }.ok()
+    };
+    let parts = successors(next(window, GW_CHILD), |part| next(*part, GW_HWNDNEXT));
+    let words: Vec<String> = parts.map(words_of).collect();
+    format!("{}: {}", words_of(window), words.join(" | "))
+}
+
+/// Without a message to the thread of the window, because it may be one that hangs.
 fn words_of(window: HWND) -> String {
     let mut letters = [0; 300];
     // SAFETY: Windows writes at most as many letters as there is room for
@@ -99,8 +106,18 @@ fn words_of(window: HWND) -> String {
     String::from_utf16_lossy(letters.get(..count.max(0) as usize).unwrap_or_default())
 }
 
-/// Another program that has a file open as Excel has it: the others may read, but neither write nor rename it. It ends when it is dropped.
-pub struct Editor(Child);
+/// It ends at the latest when it is dropped.
+pub struct Program(pub Child);
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Another program that has a file open as Excel has it: the others may read, but neither write nor rename it.
+pub struct Editor(#[expect(dead_code, reason = "its end is what counts")] Program);
 
 impl Editor {
     pub fn open(file: &Path) -> Editor {
@@ -108,23 +125,16 @@ impl Editor {
             "$file = [IO.File]::Open('{}', 'Open', 'ReadWrite', 'Read'); 'open'; [Console]::In.ReadLine()",
             file.display()
         );
-        let mut program = Command::new("powershell")
+        let started = Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", &line])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
+            .spawn();
+        let mut program = Program(started.unwrap());
         let mut answer = String::new();
-        let output = program.stdout.take().unwrap();
+        let output = program.0.stdout.take().unwrap();
         BufReader::new(output).read_line(&mut answer).unwrap();
         assert_eq!(answer.trim(), "open");
         Editor(program)
-    }
-}
-
-impl Drop for Editor {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
     }
 }
