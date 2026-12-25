@@ -298,7 +298,6 @@ impl Work {
                 // the CSV does not depend on it: without this note she is asked again after the next save
                 let _ = self.folder.keep_answers(world, &save.memory());
                 self.above = (next.at < save.open()).then_some(Above::Ask(next));
-                self.list = InTheList::default();
                 self.show_when_nothing_is_new(world);
                 Step::Show(vec![])
             }

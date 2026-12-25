@@ -310,22 +310,27 @@ fn an_old_value_is_only_offered_for_its_own_row() {
     assert_eq!(office.window.page.main, None, "nothing is blue");
 }
 
-/// Everything is answered with "Keep", and nothing else is new. Then there is nothing to write, and the window says so.
+/// Everything is answered with "Keep", and nothing else is new. Then there is nothing to write, and the window says so. She has decided, so nobody asks again.
 #[test]
 fn when_everything_is_kept_nothing_is_new() {
-    let mut office = Office::open(&pc_with(PRICES), CSV);
-    office.types(&[(2, 3, date("46145"))]);
-    office.window.press(id::DECIDE);
-    office.window.press(id::ANSWER);
-    assert_eq!(office.name(), "same");
+    let kept = || {
+        let mut office = Office::open(&pc_with(PRICES), CSV);
+        office.types(&[(2, 3, date("46145"))]);
+        office.window.press(id::DECIDE);
+        office.window.press(id::ANSWER);
+        assert_eq!(office.name(), "same");
+        office
+    };
+    let mut office = kept();
     office.window.press(id::MINIMISE);
     assert_eq!(office.window.acts, [Act::Minimise]);
     office.closes_excel();
-    assert_eq!(
-        office.window.end,
-        Some(0),
-        "she has decided, so nobody asks again"
-    );
+    assert_eq!(office.window.end, Some(0));
+
+    // she closes our window first
+    let mut office = kept();
+    office.closes_early();
+    assert_eq!(office.window.end, Some(0));
 }
 
 /// She closes Excel in the middle of the questions. They stay, and afterwards the window asks once about what is not written.

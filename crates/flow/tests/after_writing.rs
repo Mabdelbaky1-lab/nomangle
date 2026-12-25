@@ -235,6 +235,38 @@ fn an_answer_goes_with_its_question() {
     assert_eq!(office.name(), "unclear");
 }
 
+/// The values of a new column all wait for an answer, and the rest is written: so the file has an empty column now. Our note about her answers gets lost, she is
+/// asked about the column once more, and this time it shall stay out. The list says that, although not one value goes with it.
+#[test]
+fn an_empty_new_column_does_not_go_out_in_silence() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let cells = [
+        (1, 4, json!(["s", "day"])),
+        (2, 4, a_date()),
+        (3, 4, a_date()),
+        (4, 3, price("6")),
+    ];
+    office.types(&cells);
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER + 1);
+    office.window.press(id::HARMLESS);
+    office.writes();
+    let with_the_column = "no,name,price,day\r\n0417,Olive oil,3.00,\r\n\
+        0418,Oat milk,4.00,\r\n0419,Rye bread,6.00,\r\n";
+    assert_eq!(office.text(CSV), with_the_column);
+
+    office.pc.delete(folder_of(CSV).join("answers.json"));
+    office.types(&cells);
+    assert_eq!(office.name(), "back");
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER);
+    let headline = "products.csv: 1 column removed";
+    assert_eq!(office.window.headline(), headline);
+    assert_eq!(office.text(CSV), with_the_column);
+    office.writes();
+    assert_eq!(office.text(CSV), SHOP.replace("5.00", "6.00"));
+}
+
 // ---- whose CSV is it?
 
 /// A row is removed and written. Then she begins anew from the CSV, and brings back the very first version. Nobody knows any more which of its rows is which
