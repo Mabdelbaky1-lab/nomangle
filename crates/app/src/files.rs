@@ -25,6 +25,7 @@ use crate::trouble::{
     ACCESS_DENIED, FILE_NOT_FOUND, Loss, PATH_NOT_FOUND, UNABLE_TO_MOVE_REPLACEMENT_2, is_held,
     is_in_the_way, patiently,
 };
+use crate::watch::Outline;
 
 pub fn read(file: &Path) -> io::Result<Vec<u8>> {
     patiently(is_held, || fs::read(file))
@@ -178,6 +179,22 @@ fn facts_of(file: &Path) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
     Ok(facts)
 }
 
+/// How a workbook looks from the outside.
+pub fn outline(file: &Path) -> io::Result<Outline> {
+    let facts = facts_of(file)?;
+    let time = facts.ftLastWriteTime;
+    Ok(Outline {
+        size: both(facts.nFileSizeHigh, facts.nFileSizeLow),
+        changed: both(time.dwHighDateTime, time.dwLowDateTime),
+        number: both(facts.nFileIndexHigh, facts.nFileIndexLow).into(),
+    })
+}
+
+/// Windows gives many long numbers in two halves.
+fn both(high: u32, low: u32) -> u64 {
+    u64::from(high) << 32 | u64::from(low)
+}
+
 pub fn is_write_protected(file: &Path) -> bool {
     facts_of(file).is_ok_and(|facts| facts.dwFileAttributes & FILE_ATTRIBUTE_READONLY.0 != 0)
 }
@@ -259,8 +276,8 @@ fn number_of(file: &Path) -> Option<(u64, u128)> {
         (long.VolumeSerialNumber, number)
     } else {
         let facts = facts_of(file).ok()?; // older servers know only the short one
-        let number = u128::from(facts.nFileIndexHigh) << 32 | u128::from(facts.nFileIndexLow);
-        (facts.dwVolumeSerialNumber.into(), number)
+        let number = both(facts.nFileIndexHigh, facts.nFileIndexLow);
+        (facts.dwVolumeSerialNumber.into(), number.into())
     };
     (number != 0 && number != u128::MAX).then_some((drive, number))
 }

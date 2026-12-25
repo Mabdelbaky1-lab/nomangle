@@ -256,5 +256,7 @@ impl Open {
     }
 }
 
+#[cfg(windows)]
+pub mod on_disk;
 #[cfg(test)]
 mod tests;
