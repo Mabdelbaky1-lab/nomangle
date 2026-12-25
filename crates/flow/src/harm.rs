@@ -1,9 +1,63 @@
-//! What Excel alone would do to the file as a whole, with an example for each: what stands there now, and what would stand there then.
+//! What Excel alone would do to a CSV, for the window `damage` and for `check`: the order and the words, and an example of what it does to the file as a
+//! whole. What it does to values comes with examples from the engine.
 
-use nomangle_core::{Alphabet, FileHarm, LineEnd, Region, Table, decode, encode, text_of};
+use std::cmp::Reverse;
+
+use nomangle_core::{
+    Alphabet, Damage, FileHarm, Harm, HarmAt, LineEnd, Region, Table, decode, encode, text_of,
+};
 
 use crate::shape::{name_of, separator_name};
-use crate::texts::Words;
+use crate::texts::{Words, counted, isolated};
+
+/// `products.csv: Excel alone would change at least 1,579 cells`
+pub fn headline(w: Words, file: &str, found: &Damage) -> String {
+    let shown = isolated(file);
+    match found.cells.values().map(|(count, _)| count).sum() {
+        0 => w.t("damage.none", &[("file", &shown)]),
+        all => counted("damage.head", all, w.0, &[("file", &shown)]),
+    }
+}
+
+/// What happens to values, the most frequent kind first: how many cells, and the first one of them. The engine gives an example for every kind.
+pub fn most_first(found: &Damage) -> Vec<(Harm, usize, &HarmAt)> {
+    let kinds = found.cells.iter();
+    let kinds =
+        kinds.filter_map(|(harm, (count, examples))| Some((*harm, *count, examples.first()?)));
+    let mut kinds: Vec<_> = kinds.collect();
+    kinds.sort_by_key(|(_, count, _)| Reverse(*count)); // stable: else in the order of the engine
+    kinds
+}
+
+pub fn key(harm: Harm) -> &'static str {
+    match harm {
+        Harm::Zeros => "damage.zeros",
+        Harm::Plus => "damage.plus",
+        Harm::Long => "damage.long",
+        Harm::Date => "damage.date",
+        Harm::Power => "damage.power",
+        Harm::Trail => "damage.trail",
+        Harm::Formula => "damage.formula",
+        Harm::Spaces => "damage.spaces",
+    }
+}
+
+/// What a value becomes when that depends on the day or on other cells, so it can only be named.
+pub fn key_afterwards(harm: Harm) -> &'static str {
+    match harm {
+        Harm::Date => "damage.date.after",
+        _ => "damage.formula.after",
+    }
+}
+
+pub fn key_for_the_file(harm: FileHarm) -> &'static str {
+    match harm {
+        FileHarm::Letters => "damage.letters",
+        FileHarm::Separator => "damage.sep",
+        FileHarm::Quotes => "damage.quotes",
+        FileHarm::Lines => "damage.lines",
+    }
+}
 
 /// `found`: from the engine. A kind without an example in this file is still told, with nothing beside it.
 pub fn examples(
@@ -33,8 +87,10 @@ pub fn examples(
         .collect()
 }
 
+/// The values first and then the titles: a person knows her own values best.
 fn fields(table: &Table) -> impl Iterator<Item = &str> {
-    let fields = table.rows.iter().flat_map(|row| &row.fields);
+    let (titles, values) = table.rows.split_at(table.first().min(table.rows.len()));
+    let fields = values.iter().chain(titles).flat_map(|row| &row.fields);
     fields.filter_map(|field| table.text.get(field.clone()))
 }
 
@@ -107,7 +163,7 @@ mod tests {
         assert_eq!(
             found(data.as_bytes(), &region(',', 1252)),
             [
-                (FileHarm::Quotes, pair("\"no\"", "no")),
+                (FileHarm::Quotes, pair("\"1\"", "1")),
                 (FileHarm::Separator, pair("semicolon", "comma")),
                 (FileHarm::Lines, pair("LF", "CRLF")),
                 (FileHarm::Letters, pair("Café", "CafÃ©")),

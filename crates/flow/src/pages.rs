@@ -6,6 +6,7 @@
 use nomangle_core::{Damage, FileHarm, Harm, HarmAt};
 
 use crate::excerpt::Reading;
+use crate::harm;
 use crate::numbers::{About, Did, Numbers};
 use crate::page::{
     Answer, Button, Cell, Choice, Column, ColumnKind, Excerpt, Form, List, Page, Row, RowKind,
@@ -622,34 +623,28 @@ pub fn stopped(w: Words, headline: String, why: Vec<String>) -> Page {
 
 /// `examples`: for everything that would happen to the file as a whole, what stands there now and what would stand there then.
 pub fn damage(w: Words, file: &str, found: &Damage, examples: &[(FileHarm, [String; 2])]) -> Page {
-    let mut cells: Vec<(&Harm, &(usize, Vec<HarmAt>))> = found.cells.iter().collect();
-    cells.sort_by_key(|(_, (count, _))| std::cmp::Reverse(*count)); // stable: else in the order of the engine
-    let all: usize = cells.iter().map(|(_, (count, _))| count).sum();
+    let cells = harm::most_first(found);
     let mut rows = vec![];
     if !cells.is_empty() {
         rows.push(heading(w, "damage.group.values"));
-        rows.extend(cells.iter().map(|(harm, found)| harmed(w, **harm, found)));
+        rows.extend(cells.into_iter().map(|cells| harmed(w, cells)));
     }
     if !examples.is_empty() {
         rows.push(heading(w, "damage.group.file"));
         let example = |(harm, [now, then]): &(FileHarm, [String; 2])| {
-            let what = Cell::value(w.t(file_harm_key(*harm), &[]));
+            let what = Cell::value(w.t(harm::key_for_the_file(*harm), &[]));
             let whole = Cell::ours(w.t("damage.whole", &[]));
             let [now, then] = Cell::pair(now, then);
             Row::new(RowKind::Plain, vec![what, whole, now, then])
         };
         rows.extend(examples.iter().map(example));
     }
-    let shown = isolated(file);
     let column = |key, share, kind| Column::new(w.t(key, &[]), share, kind);
     Page {
         name: "damage",
         width: 700,
         title: w.t("damage.title", &[]),
-        headline: match all {
-            0 => w.t("damage.none", &[("file", &shown)]),
-            _ => counted("damage.head", all, w.0, &[("file", &shown)]),
-        },
+        headline: harm::headline(w, file, found),
         lines: vec![w.s("damage.body", &[])],
         list: Some(List {
             columns: vec![
@@ -678,48 +673,19 @@ fn heading(w: Words, key: &str) -> Row {
 }
 
 /// One kind of damage with its count and its first example.
-fn harmed(w: Words, harm: Harm, (count, examples): &(usize, Vec<HarmAt>)) -> Row {
-    let what = Cell::value(w.t(harm_key(harm), &[]));
-    let mut cells = vec![what, Cell::value(number(*count))];
-    match examples.first() {
-        None => cells.extend([Cell::value(""), Cell::value("")]),
-        Some(HarmAt {
-            before,
-            after: Some(after),
-            ..
-        }) => cells.extend(Cell::pair(before, after)),
-        // What it becomes depends on the day or on other cells, so it is only named
-        Some(HarmAt { before, .. }) => {
-            let after = match harm {
-                Harm::Date => "damage.date.after",
-                _ => "damage.formula.after",
-            };
-            cells.extend([Cell::shown(before), Cell::ours(w.t(after, &[]))]);
-        }
-    }
-    Row::new(RowKind::Plain, cells)
-}
-
-pub fn harm_key(harm: Harm) -> &'static str {
-    match harm {
-        Harm::Zeros => "damage.zeros",
-        Harm::Plus => "damage.plus",
-        Harm::Long => "damage.long",
-        Harm::Date => "damage.date",
-        Harm::Power => "damage.power",
-        Harm::Trail => "damage.trail",
-        Harm::Formula => "damage.formula",
-        Harm::Spaces => "damage.spaces",
-    }
-}
-
-pub fn file_harm_key(harm: FileHarm) -> &'static str {
-    match harm {
-        FileHarm::Letters => "damage.letters",
-        FileHarm::Separator => "damage.sep",
-        FileHarm::Quotes => "damage.quotes",
-        FileHarm::Lines => "damage.lines",
-    }
+fn harmed(w: Words, (harm, count, at): (Harm, usize, &HarmAt)) -> Row {
+    let what = Cell::value(w.t(harm::key(harm), &[]));
+    let [old, new] = match &at.after {
+        Some(after) => Cell::pair(&at.before, after),
+        None => [
+            Cell::shown(&at.before),
+            Cell::ours(w.t(harm::key_afterwards(harm), &[])),
+        ],
+    };
+    Row::new(
+        RowKind::Plain,
+        vec![what, Cell::value(number(count)), old, new],
+    )
 }
 
 // ---- our own traces ----
