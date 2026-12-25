@@ -50,7 +50,11 @@ pub fn place(temp: &Path, path: &Path) -> io::Result<()> {
 /// `temp` gets the name `path`, whatever was there.
 pub fn over(temp: &Path, path: &Path) -> io::Result<()> {
     let how = MOVEFILE_WRITE_THROUGH | MOVEFILE_REPLACE_EXISTING;
-    rename(temp, path, how)
+    rename(temp, path, how).map_err(|error| match error.raw_os_error() {
+        // Here Windows says "access denied" also when another program has the file. Whoever asks for the right alone gets the true answer
+        Some(ACCESS_DENIED) => open_only_for(DELETE, path).err().unwrap_or(error),
+        _ => error,
+    })
 }
 
 fn rename(from: &Path, to: &Path, how: MOVE_FILE_FLAGS) -> io::Result<()> {
