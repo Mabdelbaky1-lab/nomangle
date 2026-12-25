@@ -23,6 +23,8 @@ const STATE: &str = "state.json";
 pub(crate) const ORIGINAL: &str = "original.csv";
 pub(crate) const NOTE: &str = "note.json";
 pub(crate) const ANSWERS: &str = "answers.json";
+/// Without its workbook nobody needs them.
+const FOR_THE_WORKBOOK: [&str; 3] = [ORIGINAL, NOTE, ANSWERS];
 /// The CSV as it should be, while it cannot be written into its place. A folder of its own, because the name of a CSV can be one of ours.
 const FINISHED: &str = "finished";
 
@@ -286,17 +288,26 @@ impl Folder {
     pub(crate) fn holds_only_notes<W: World>(&self, world: &W) -> Result<bool, NotKept> {
         let is_note = |name: &String| {
             let name = name.trim_end_matches(".tmp");
-            [CARD, STATE, ORIGINAL, NOTE, ANSWERS].contains(&name) || name.starts_with("rows-")
+            [CARD, STATE].contains(&name)
+                || FOR_THE_WORKBOOK.contains(&name)
+                || name.starts_with("rows-")
         };
         Ok(Own(world).names(&self.path)?.iter().all(is_note))
     }
 
-    /// There is a version, or a workbook that somebody has saved. When nobody can say it at the moment: yes.
-    pub(crate) fn is_worth_keeping<W: World>(&self, world: &W) -> bool {
-        let workbook = self.workbook(world).map(|path| world.read(&path));
-        let is_untouched =
-            workbook.is_none_or(|data| data.is_ok_and(|workbook| self.made(&workbook)));
-        !(is_untouched && self.holds_only_notes(world) == Ok(true))
+    /// How much "Remove" leaves of it when the versions stay. `None`: there is no version and no workbook that somebody has saved. When nobody can say it at
+    /// the moment, there is something.
+    pub(crate) fn size_to_keep<W: World>(&self, world: &W) -> Option<u64> {
+        let size = |path: &Path| world.stamp(path).map_or(0, |file| file.size);
+        let is_untouched = |path: &Path| world.read(path).is_ok_and(|data| self.made(&data));
+        let saved = self.workbook(world).filter(|path| !is_untouched(path));
+        if saved.is_none() && self.holds_only_notes(world) == Ok(true) {
+            return None;
+        }
+        let gone = FOR_THE_WORKBOOK.map(|name| size(&self.path.join(name)));
+        let folder = world.size_of(&self.path);
+        let folder = folder.saturating_sub(gone.into_iter().sum());
+        Some(folder + saved.map_or(0, |path| size(&path)))
     }
 
     /// Here lies the version with this number.
@@ -445,7 +456,7 @@ impl Folder {
         self.card.workbook = None;
         // An error changes nothing: a workbook that is not there counts as none, and one that has gone over belongs to the folder with the higher `turn`
         let _ = self.save(world);
-        for name in [ORIGINAL, NOTE, ANSWERS] {
+        for name in FOR_THE_WORKBOOK {
             let _ = Own(world).remove(&self.path.join(name));
         }
     }

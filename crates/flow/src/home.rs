@@ -417,9 +417,10 @@ impl<W: World> Home<'_, W> {
 
     /// How much of it "Remove" keeps when the box is ticked. `None`: nothing, so there is nothing to ask.
     pub fn size_of_versions(&self) -> Option<u64> {
-        let folders = self.folders().unwrap_or_default().into_iter();
-        let kept = folders.filter(|folder| folder.is_worth_keeping(self.0));
-        let sizes = kept.map(|folder| self.size_of(&folder));
+        let folders = self.folders().unwrap_or_default();
+        let sizes = folders
+            .iter()
+            .filter_map(|folder| folder.size_to_keep(self.0));
         sizes.reduce(|all, size| all + size)
     }
 

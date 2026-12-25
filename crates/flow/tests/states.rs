@@ -14,10 +14,10 @@ use std::path::Path;
 use fake::{Break, EXCEL, HOME, Hold, Pc};
 use nomangle_flow::folder::Place;
 use nomangle_flow::home::Home;
-use nomangle_flow::page::id;
+use nomangle_flow::page::{Tone, id};
 use nomangle_flow::session::{Act, Event};
 use nomangle_flow::start::{Next, Start};
-use nomangle_flow::texts::{Words, unframed};
+use nomangle_flow::texts::{Words, size, unframed};
 use nomangle_flow::world::{Lang, Stands, Trouble};
 use window::Window;
 use work::*;
@@ -492,6 +492,7 @@ fn undo_says_in_the_same_window_why_it_was_not_possible() {
     assert_eq!(window.page.name, "undo");
     let reason = "Microsoft Excel has the CSV open. Close it there and try again.";
     assert_eq!(window.lines()[1..], [reason]);
+    assert_eq!(window.page.lines[1].tone, Tone::Warning);
     assert_eq!(pc.read(CSV).unwrap(), THREE);
     pc.close(CSV);
     window.press(id::MAIN);
@@ -673,6 +674,8 @@ fn the_question_says_what_would_be_lost() {
     let gone = "The file is not there any more.";
     assert_eq!(window.lines()[1..2], [pending]);
     assert!(window.lines()[2].starts_with(gone), "{:?}", window.lines());
+    let mut warnings = window.page.lines[1..].iter();
+    assert!(warnings.all(|line| line.tone == Tone::Warning));
     assert_eq!(window.page.main, Some(id::HARMLESS));
 }
 
@@ -834,11 +837,14 @@ fn remove_asks_about_the_versions_only_when_there_are_some() {
         saved.write(WORKBOOK, SAVED);
         take(&world, CSV).unwrap().seen(&world, SAVED, true);
     });
+    let new_day = pc_with_versions(); // with a new workbook
+    new_day.run(|world| start(&world, CSV).unwrap());
     let only_opened = pc_with_a_csv();
     only_opened.run(|world| start(&world, CSV).unwrap());
     for (pc, has_some) in [
         (versions, true),
         (saved, true),
+        (new_day, true),
         (only_opened, false),
         (Pc::new(), false),
     ] {
@@ -852,6 +858,33 @@ fn remove_asks_about_the_versions_only_when_there_are_some() {
         assert_eq!(window.page.name, "removed");
         assert_eq!(pc.has_folder(HOME), has_some);
     }
+}
+
+/// Two files with a version each. One of them has a workbook that nobody has saved, and that one goes.
+#[test]
+fn the_box_says_how_much_stays() {
+    let pc = pc_with_two_files();
+    let long = |price: u32| format!("no,price\r\n1,{price}\r\n{}", "2,1.00\r\n".repeat(2_000));
+    pc.write(NORTH, long(5));
+    pc.run(|world| {
+        let (mut folder, _) = start(&world, NORTH).unwrap();
+        write(&world, &mut folder, long(6).as_bytes()).unwrap();
+    });
+    let mut window = Window::start(&pc);
+    window.press(id::WHAT_CHANGES);
+    window.press(id::REMOVE);
+    let kept = pc.run(|world| Home(&world).size_of_versions()).unwrap();
+    let kept = kept.unwrap();
+    let said = unframed(&window.page.tick.as_ref().unwrap().text);
+    assert!(said.contains(&unframed(&size(kept))), "{said}");
+    window.press(id::MAIN);
+    let files = pc.list(HOME).into_iter();
+    let sizes = files.map(|name| pc.read(Path::new(HOME).join(name)).unwrap().len());
+    let stayed = sizes.sum::<usize>() as u64;
+    assert!(
+        kept.abs_diff(stayed) < 1_000,
+        "{kept} bytes, and {stayed} stayed"
+    );
 }
 
 #[test]
