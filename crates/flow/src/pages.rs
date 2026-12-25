@@ -213,13 +213,17 @@ pub fn comparing(w: Words, file: &str) -> Page {
 
 /// The page on which somebody has pressed "Write" or "Undo", as long as that takes: the person sees what is being written, and can press nothing twice.
 pub fn writing(w: Words, file: &str, now: &Page) -> Page {
-    let grey = |button: &Button| button.clone().when(false);
+    let grey = |buttons: &[Button]| -> Vec<Button> {
+        let buttons = buttons.iter().cloned();
+        buttons.map(|button| button.when(false)).collect()
+    };
     Page {
         lines: vec![w.s("busy.write", &[("file", &isolated(file))])],
         small: vec![],
         tick: None,
         answers: vec![],
-        buttons: now.buttons.iter().map(grey).collect(),
+        foot: grey(&now.foot),
+        buttons: grey(&now.buttons),
         ..now.clone()
     }
 }

@@ -115,6 +115,9 @@ impl<W: World> Session<W> {
         if !self.is_possible(&event) {
             return vec![];
         }
+        if let Some(busy) = self.busy(&event) {
+            self.page = busy; // whether it was shown or not, now each page that follows is another one
+        }
         let mut acts = vec![];
         match event {
             Event::Moved(place) => self.place = Some(place),
@@ -142,15 +145,20 @@ impl<W: World> Session<W> {
     }
 
     /// What the window shows when this event needs longer than one second. Asked before `on`, which may take half a minute.
+    ///
+    /// Behind such an event `on` shows a page in any case, or it ends: else this one would stay. And its turn is its own, so no click on it counts for the
+    /// page before or behind it.
     pub fn busy(&self, event: &Event) -> Option<Page> {
         if !self.is_possible(event) {
             return None;
         }
-        match (&self.stage, event) {
+        let page = match (&self.stage, event) {
             (_, Event::Open(csv)) => Some(pages::opening(self.w, &name_of(csv), false)),
             (Stage::Start(start), event) => start.busy(self.w, &self.page, event),
             (Stage::New, _) => None,
-        }
+        };
+        let turn = self.page.turn + 1;
+        page.map(|page| Page { turn, ..page })
     }
 
     /// What the window shows now.

@@ -14,7 +14,7 @@ use std::path::Path;
 use fake::{Break, EXCEL, HOME, Hold, Pc};
 use nomangle_flow::folder::Place;
 use nomangle_flow::home::Home;
-use nomangle_flow::page::{Tone, id};
+use nomangle_flow::page::{Page, Tone, id};
 use nomangle_flow::session::{Act, Event};
 use nomangle_flow::start::{Next, Start};
 use nomangle_flow::texts::{Words, size, unframed};
@@ -448,7 +448,7 @@ fn who_says_cancel_has_changed_nothing() {
         window.press(question);
         assert_ne!(window.page.name, "home");
         window.close();
-        let page = nomangle_flow::page::Page {
+        let page = Page {
             turn: home.turn,
             ..window.page.clone()
         };
@@ -569,6 +569,27 @@ fn the_same_version_is_meant_when_she_tries_again() {
     }
     window.press(id::MAIN);
     assert_eq!(pc.read(CSV).unwrap(), ONE);
+}
+
+/// While the CSV is being written another page can stand there. So a new one comes also when nothing else has changed, or that one would stay for ever.
+#[test]
+fn a_second_try_with_the_same_end_shows_its_page_again() {
+    let pc = pc_with_versions();
+    let mut window = Window::start(&pc);
+    window.press(id::UNDO);
+    pc.open(CSV, EXCEL, Hold::Firm);
+    window.press(id::MAIN);
+    let first = window.page.clone();
+    window.press(id::MAIN);
+    let second = window.page.clone();
+    assert_ne!(second.turn, first.turn);
+    assert_eq!(
+        Page {
+            turn: first.turn,
+            ..second
+        },
+        first
+    );
 }
 
 /// Somebody has damaged one of the versions. The others can still be chosen.
