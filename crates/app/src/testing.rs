@@ -1,14 +1,19 @@
 //! What several tests need on a real Windows.
 
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write, stderr};
+use std::iter::successors;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::Duration;
 
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
 use crate::files::resolved;
+use crate::kit::win32::first_window;
 
 /// A folder for one test. It goes away with everything in it.
 pub struct Folder(pub PathBuf);
@@ -37,12 +42,49 @@ impl Patience {
         thread::spawn(move || {
             let time = Duration::from_secs(seconds);
             if end.recv_timeout(time) == Err(RecvTimeoutError::Timeout) {
-                eprintln!("{name} still waits after {seconds} seconds");
+                let open = open_windows().join("\n");
+                // `eprintln` would hand it to the test, and a test that hangs shows nothing any more
+                let _ = writeln!(
+                    stderr(),
+                    "{name} still waits after {seconds} seconds. Open:\n{open}"
+                );
                 std::process::exit(101);
             }
         });
         Patience(test)
     }
+}
+
+/// The words in every window of these tests that can be seen.
+fn open_windows() -> Vec<String> {
+    let mut found = Vec::new();
+    first_window(|window| {
+        let mut owner = 0;
+        // SAFETY: asks for numbers
+        let is_seen = unsafe {
+            GetWindowThreadProcessId(window, Some(&mut owner));
+            IsWindowVisible(window).as_bool()
+        };
+        if is_seen && owner == std::process::id() {
+            let next = |handle, which| {
+                // SAFETY: asks for a handle
+                unsafe { GetWindow(handle, which) }.ok()
+            };
+            let parts = successors(next(window, GW_CHILD), |part| next(*part, GW_HWNDNEXT));
+            let words: Vec<String> = parts.map(words_of).collect();
+            found.push(format!("{}: {}", words_of(window), words.join(" | ")));
+        }
+        false
+    });
+    found
+}
+
+/// Without a message to the thread of the window, because this is the one that hangs.
+fn words_of(window: HWND) -> String {
+    let mut letters = [0; 300];
+    // SAFETY: Windows writes at most as many letters as there is room for
+    let count = unsafe { InternalGetWindowText(window, &mut letters) };
+    String::from_utf16_lossy(letters.get(..count.max(0) as usize).unwrap_or_default())
 }
 
 /// Another program that has a file open as Excel has it: the others may read, but neither write nor rename it. It ends when it is dropped.
