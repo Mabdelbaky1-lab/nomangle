@@ -226,7 +226,7 @@ def numbers():
         'look_of: form -> [look, places]': [[f, core.look_of(f)] for f in forms],
         'built in: number of the form -> [look, places]': [[n, core._built_in.get(n, ('other', None))] for n in range(0, 82)],
         'plain_text: text in the XML -> text': [[t, core.plain_text(t)] for t in ('a', '_x0041_', '_x005F_x0041_', '_x005f_x0041_', '_x41_', '_xD83D__xDE00_', '_xD83D_', 'x_x000D_\ny', '_X0041_')],
-        'xml_text: text -> text in the XML': [[t, core.xml_text(t)] for t in ('a&b<c>"d"', '_x0041_', 'x\x01y', 'a\tb\nc', '\ufffe', '_x005F_', '_x0041__x0042_')],
+        'xml_text: text -> text in the XML': [[t, core.xml_text(t)] for t in ('a&b<c>"d"', '_x0041_', 'x\x01y', 'a\tb\nc', '\ufffe', '_x005F_', '_x0041__x0042_', '_x0041\r')],
         'column_letters: number from 1 -> letters': [[n, core.column_letters(n)] for n in (1, 26, 27, 52, 53, 702, 703, 16384)]}
     text = '{"proves": "The small functions. Every group: its name says what goes in and what comes out.",\n "rules": %d,\n "groups": {\n%s\n}}\n' % (
         core.RULES, ',\n'.join('%s: [\n%s\n]' % (json.dumps(k), ',\n'.join(map(line, v))) for k, v in out.items()))

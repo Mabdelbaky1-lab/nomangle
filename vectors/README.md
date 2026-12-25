@@ -13,7 +13,7 @@ They were made by a first version of the rules in Python, always with the same b
 | `1-letters.json` | 32 | bytes to text: marks, UTF-8, UTF-16, ten old alphabets with all 256 letters each, and files that must be refused |
 | `2-fields.json` | 46 | text to raw fields: separators, quotes, line breaks in fields, mixed line ends, empty lines, `sep=;` |
 | `3-cells.json` | 55 | field to cell: number or text, why, the form of each cell, files without titles, right to left, names of sheets, the note |
-| `4-numbers.json` | 1,181 | the small functions: number to text and back, rounding, days, forms of cells, texts in XML |
+| `4-numbers.json` | 1,182 | the small functions: number to text and back, rounding, days, forms of cells, texts in XML |
 | `5-decide.json` | 3,317 in 67 blocks | what a changed cell becomes: 31 kinds of columns against 50 kinds of cells |
 | `6-rows.json` | 435 | which new row is which old row: sorted, deleted, added, equal rows |
 | `7-reader.json` | 131 | workbooks that no Excel writes: broken XML, bombs, cells in the wrong place. Read right or refused, never guessed |

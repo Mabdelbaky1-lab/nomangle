@@ -412,6 +412,7 @@ _mark = re.compile('_nm_(?:([0-9a-f]{8})_)?c([0-9]{5})\\Z', re.I)
 _letters = re.compile('[A-Za-z]')
 _arabic = re.compile('[\u0600-\u06ff]')
 _control = re.compile('[\x00-\x08\x0b-\x1f\ufffe\uffff]')
+_like_a_number = re.compile('(?=_x[0-9A-Fa-f]{4}(?:_|%s))' % _control.pattern)   # the _ at its end can also be the first sign of _x000D_
 _known_forms = {'General': 0, '0': 1, '0.00': 2, '@': 49}           # Excel knows these by number
 Out = collections.namedtuple('Out', 'row column value form bold')   # one cell of the new workbook. form: 0, 0.00, @ ...
 
@@ -427,7 +428,7 @@ def column_letters(number):
 
 def xml_text(text):
     """Characters that XML does not allow are written as _x000D_, a real _x000D_ as _x005F_x000D_"""
-    text = re.sub('(?=_x[0-9A-Fa-f]{4}_)', '_x005F', text)
+    text = _like_a_number.sub('_x005F', text)
     text = _control.sub(lambda m: '_x%04X_' % ord(m.group(0)), text)
     return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 

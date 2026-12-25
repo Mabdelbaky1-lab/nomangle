@@ -2,7 +2,9 @@
 """test_reference.py: what proves the reference itself.     python3 test_reference.py"""
 import collections
 import gzip
+import html
 import io
+import itertools
 import json
 import os
 import random
@@ -407,6 +409,15 @@ class Reference(unittest.TestCase):
         self.assertEqual(changes.show_pair(old, old.replace('blue', 'green')), ['...degrees, white with blue stripes', '...degrees, white with green stripes'])
         self.assertEqual(changes.show_pair(old, 'a towel'), ['Soft cotton towel, 500 g for each square metre, washable ...', 'a towel'])
         self.assertEqual(changes.show_pair(old, old + ' '), ['...te with blue stripes', '...te with blue stripes·'])
+
+    def test_every_text_comes_back_from_the_xml(self):
+        """Also a text that only looks like the number of a sign together with the sign behind it"""
+        pieces = ['_', 'x', '_x', '0041', '_x0041', '_x005F_', '\r', '\x01', '\uffff', '&', '<', 'a']
+        texts = [''.join(three) for three in itertools.product(pieces, repeat=3)]
+        for text in texts:
+            written = core.xml_text(text)
+            self.assertNotRegex(written, '[\r\x01\uffff]')
+            self.assertEqual(core.plain_text(html.unescape(written)), text)
 
     def test_the_text_and_the_vectors_belong_together(self):
         """Every message, question and attack stands in docs/core.md, and the numbers in the README of the vectors are right"""
