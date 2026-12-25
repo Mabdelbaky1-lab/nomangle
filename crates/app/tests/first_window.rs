@@ -6,6 +6,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
+use nomangle_app::kit::draw::as_a_sentence;
 use nomangle_app::kit::win32::first_window;
 use nomangle_flow::page::id;
 use nomangle_flow::samples;
@@ -112,7 +113,7 @@ fn send(window: HWND, message: u32, number: u16) {
 #[test]
 fn the_first_window_comes_and_leaves_nothing_behind() {
     for (lang, word) in [(Lang::En, "en"), (Lang::Ar, "ar")] {
-        let headline = |name| samples::page(name, lang).unwrap().headline;
+        let headline = |name| as_a_sentence(&samples::page(name, lang).unwrap().headline, lang);
         let mut program = Program::start(word);
         let window = program.says(&headline("first"));
         send(window, WM_COMMAND, id::WHAT_CHANGES);

@@ -149,6 +149,7 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
 
     use super::*;
+    use crate::kit::draw::as_a_sentence;
     use crate::testing::{Folder, Program, Screen, windows_of, words_in};
 
     #[test]
@@ -170,7 +171,8 @@ mod tests {
                 None => thread::sleep(Duration::from_millis(50)),
             }
         };
-        let (said, must) = (words_in(window), Words(Lang::En).t("no.unexpected", &[]));
+        let must = as_a_sentence(&Words(Lang::En).t("no.unexpected", &[]), Lang::En);
+        let said = words_in(window);
         assert!(said.contains(&must), "{said}");
         // SAFETY: a message without anything in it
         unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
