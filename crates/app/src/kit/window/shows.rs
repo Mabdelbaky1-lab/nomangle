@@ -3,7 +3,8 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use nomangle_flow::page::{Form, Page};
+use nomangle_flow::page::{Form, Page, id};
+use nomangle_flow::session::Event;
 use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -55,10 +56,22 @@ impl Window {
         }
         self.focus_the_right_control(is_new_page);
         self.marks_the_main_button();
+        self.asks_for_the_same_lines(&page);
         if self.is_visible() && (is_new_page || old.said() != page.said()) {
             speech::say(self.handle, self.headline(), &page.said());
         }
         Ok(())
+    }
+
+    /// The list of a new save comes with all its lines, and what the person has typed still stands in the field. So it is said once more.
+    fn asks_for_the_same_lines(&self, page: &Page) {
+        let controls = self.controls.borrow();
+        let field = controls.iter().find(|control| control.is(id::SEARCH));
+        let has_all = (page.list.as_ref()).is_some_and(|list| list.searched.is_empty());
+        let typed = field.map(|field| controls::typed(field.handle));
+        if let Some(typed) = typed.filter(|typed| has_all && !typed.is_empty()) {
+            self.say(Event::Search(page.turn, typed));
+        }
     }
 
     pub(super) fn speak(&self, lang: Lang) {
