@@ -1,7 +1,7 @@
 //! A page as the plain window can show it: a headline, a text, round choices, one box to tick, and buttons one below the other. Everything that can be read or
 //! pressed on the page is here too. A link is a button of its own, because Windows would take a `<a` in the name of a file for a link as well.
 
-use nomangle_flow::page::{Cell, Excerpt, List, Page, Row, RowKind, Text, Tick};
+use nomangle_flow::page::{Cell, Excerpt, List, Page, Row, RowKind, Text, Tick, Tone};
 use nomangle_flow::texts::{Words, isolated};
 use nomangle_flow::world::Lang;
 
@@ -9,6 +9,7 @@ use nomangle_flow::world::Lang;
 const LINES: usize = 12;
 /// Between two values of a line.
 const BAR: &str = "  |  ";
+const WARNING: char = '\u{26a0}';
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Sheet {
@@ -42,46 +43,53 @@ pub enum Does {
 impl Sheet {
     /// `from`: the first row of the list that can be seen.
     pub fn of(page: &Page, lang: Lang, from: usize) -> Sheet {
-        let words = Words(lang);
         let rows = page.list.iter().flat_map(|list| &list.rows);
         let part: Vec<&Row> = rows.skip(from).take(LINES).collect();
-        let one_of_them = page.list.as_ref().and_then(|list| list.selected);
-        let is_a_choice =
-            one_of_them.is_some() && part.iter().all(|row| row.kind != RowKind::Group);
-        let lines = part.iter().map(|row| line_of(row));
-        let mut text: Vec<String> = page.lines.iter().map(|line| line.text.clone()).collect();
-        text.extend(page.excerpt.iter().map(|line| excerpt(line, lang)));
-        text.extend(page.list.iter().map(titles_of));
-        let (choices, chosen): (Vec<String>, _) = match is_a_choice {
-            true => (
-                lines.collect(),
-                one_of_them.and_then(|row| row.checked_sub(from)),
-            ),
-            false => {
-                text.extend(lines);
-                let choices = page.choices.iter();
-                let choices = choices.map(|choice| below(&choice.text, &choice.note, "  "));
-                (choices.collect(), Some(page.chosen))
-            }
+        let selected = page.list.as_ref().and_then(|list| list.selected);
+        let is_a_choice = selected.is_some() && part.iter().all(|row| row.kind != RowKind::Group);
+        let titles = page.list.iter().map(titles_of);
+        let rows = part.into_iter().map(line_of);
+        let (table, choices, chosen): (Vec<String>, Vec<String>, _) = if is_a_choice {
+            let chosen = selected.and_then(|row| row.checked_sub(from));
+            (titles.collect(), rows.collect(), chosen)
+        } else {
+            let choices = page.choices.iter();
+            let choices = choices.map(|one| below(&one.text, &one.note, "  "));
+            (
+                titles.chain(rows).collect(),
+                choices.collect(),
+                Some(page.chosen),
+            )
         };
-        let help = page.tick.iter().map(|tick| &tick.help);
-        let small = page.small.iter().map(|line| &line.text).chain(help);
-        let small: Vec<&str> = small
-            .map(String::as_str)
-            .filter(|line| !line.is_empty())
-            .collect();
+        let help = page.tick.iter().map(|tick| tick.help.clone());
         Sheet {
-            text: text.join("\n"),
-            small: small.join("\n"),
+            text: text_of(page, lang, table),
+            small: in_lines(page.small.iter().map(sentence).chain(help), "\n"),
             chosen: chosen.filter(|chosen| *chosen < choices.len()),
             choices,
             tick: page
                 .tick
                 .as_ref()
                 .map(|Tick { text, on, .. }| (text.clone(), *on)),
-            buttons: buttons(page, words, from),
+            buttons: buttons(page, Words(lang), from),
         }
     }
+}
+
+/// The sentences and the list. The lines of the file stand above the last sentence, as in our own window.
+fn text_of(page: &Page, lang: Lang, table: Vec<String>) -> String {
+    let (last, above) = match page.lines.split_last() {
+        Some((last, above)) if !page.excerpt.is_empty() => (Some(last), above),
+        _ => (None, page.lines.as_slice()),
+    };
+    let excerpt = page.excerpt.iter().map(|line| excerpt(line, lang));
+    let parts = [
+        in_lines(above.iter().map(sentence), "\n"),
+        in_lines(excerpt, "\n"),
+        last.map(sentence).unwrap_or_default(),
+        in_lines(table, "\n"),
+    ];
+    in_lines(parts, "\n\n")
 }
 
 fn buttons(page: &Page, words: Words, from: usize) -> Vec<Push> {
@@ -139,17 +147,38 @@ fn link_of(line: &Text) -> Option<(u16, &str)> {
     Some((id, line.text.get(place)?))
 }
 
+/// The words of a link stand on its button. Only a sentence that goes on behind them keeps them too.
+fn sentence(line: &Text) -> String {
+    let link = line.link.as_ref().map(|(_, place)| place);
+    let words = link
+        .filter(|place| place.end == line.text.len())
+        .and_then(|place| line.text.get(..place.start))
+        .map_or(&*line.text, str::trim_end);
+    match line.tone {
+        Tone::Warning if !words.is_empty() => format!("{WARNING} {words}"),
+        _ => words.into(),
+    }
+}
+
+/// One below the other, without the empty ones.
+fn in_lines(texts: impl IntoIterator<Item = String>, end: &str) -> String {
+    let texts = texts.into_iter().filter(|text| !text.is_empty());
+    texts.collect::<Vec<_>>().join(end)
+}
+
 fn titles_of(list: &List) -> String {
     let titles: Vec<&str> = list.columns.iter().map(|column| &*column.title).collect();
     titles.join(BAR)
 }
 
 fn line_of(row: &Row) -> String {
-    let cells: Vec<String> = row.cells.iter().map(shown).collect();
+    let last = row.cells.iter().rposition(|cell| !cell.text.is_empty());
+    let cells = row.cells.iter().take(last.map_or(0, |last| last + 1));
+    let cells: Vec<String> = cells.map(shown).collect();
     let line = cells.join(BAR);
     match row.kind {
         RowKind::Group => format!("\n{line}"),
-        RowKind::Unclear => format!("\u{26a0} {line}"),
+        RowKind::Unclear => format!("{WARNING} {line}"),
         RowKind::Look | RowKind::Plain | RowKind::Summary => line,
     }
 }
@@ -208,6 +237,13 @@ mod tests {
         })
     }
 
+    /// Before its link, in it, and behind it.
+    fn words_of(line: &Text) -> [&str; 3] {
+        let link = line.link.clone().map_or(0..0, |(_, place)| place);
+        let (before, behind) = (&line.text[..link.start], &line.text[link.end..]);
+        [before.trim_end(), &line.text[link], behind]
+    }
+
     /// Everything that can be read in the box, in all parts of its list.
     fn read(page: &Page, lang: Lang) -> String {
         let count = page.list.as_ref().map_or(1, |list| list.rows.len().max(1));
@@ -229,7 +265,7 @@ mod tests {
         for (page, lang) in all_pages() {
             let read = read(&page, lang);
             let mut wanted: Vec<&str> = Vec::new();
-            wanted.extend(page.lines.iter().chain(&page.small).map(|line| &*line.text));
+            wanted.extend(page.lines.iter().chain(&page.small).flat_map(words_of));
             wanted.extend(page.excerpt.iter().map(|line| &*line.text));
             wanted.extend(page.choices.iter().flat_map(|one| [&*one.text, &one.note]));
             wanted.extend(page.answers.iter().flat_map(|one| [&*one.text, &one.note]));
@@ -243,6 +279,83 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_link_stands_there_only_once() {
+        for (page, lang) in all_pages() {
+            let sheet = Sheet::of(&page, lang, 0);
+            let buttons = sheet.buttons.iter().map(|button| button.text.as_str());
+            let all: Vec<&str> = [&*sheet.text, &sheet.small]
+                .into_iter()
+                .chain(buttons)
+                .collect();
+            for line in page.lines.iter().chain(&page.small) {
+                let [_, link, _] = words_of(line);
+                if !link.is_empty() {
+                    let count = all.join("\n").matches(link).count();
+                    assert_eq!(count, 1, "{} {lang:?}: {link}", page.name);
+                }
+            }
+        }
+        let mut page = pages::comparing(Words(Lang::En), "list.csv");
+        let (text, link) = ("Read this first.".to_string(), Some((40, 5..9)));
+        page.small = vec![Text {
+            text,
+            link,
+            ..Text::default()
+        }];
+        let small = Sheet::of(&page, Lang::En, 0).small;
+        assert_eq!(small, "Read this first.", "nobody reads half a sentence");
+    }
+
+    /// The part of the text below the last empty line.
+    fn table(sheet: &Sheet) -> Vec<&str> {
+        let table = sheet.text.rsplit("\n\n").next().unwrap();
+        table.lines().collect()
+    }
+
+    #[test]
+    fn an_empty_line_parts_the_sentences_from_what_stands_below_them() {
+        for (name, count) in [("changed-3", 4), ("home", 1)] {
+            for lang in Lang::ALL {
+                let page = samples::page(name, lang).unwrap();
+                let sheet = Sheet::of(&page, lang, 0);
+                assert_eq!(
+                    table(&sheet).len(),
+                    count,
+                    "{name} {lang:?}: {}",
+                    sheet.text
+                );
+            }
+        }
+        for (page, lang) in all_pages() {
+            let text = Sheet::of(&page, lang, 0).text;
+            assert!(
+                !text.contains("\n\n\n") && !text.starts_with('\n'),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_lines_of_the_file_stand_above_the_last_sentence() {
+        for lang in Lang::ALL {
+            let page = samples::page("cannot-quote", lang).unwrap();
+            let text = Sheet::of(&page, lang, 0).text;
+            let parts: Vec<&str> = text.split("\n\n").collect();
+            let last = page.lines.last().map(|line| line.text.as_str());
+            assert_eq!((parts.len(), parts.last().copied()), (3, last), "{text}");
+            assert!(parts[1].contains(&page.excerpt[0].text), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_sentence_that_warns_has_its_sign() {
+        let mut page = samples::page("same", Lang::En).unwrap();
+        page.lines[0].tone = Tone::Warning;
+        let text = Sheet::of(&page, Lang::En, 0).text;
+        assert_eq!(text, format!("\u{26a0} {}", page.lines[0].text));
+    }
+
     /// Without them nobody knows which of two values is the new one.
     #[test]
     fn the_titles_stand_above_every_part_of_a_list() {
@@ -250,16 +363,13 @@ mod tests {
         let list = page.list.as_mut().unwrap();
         list.rows = list.rows.iter().cloned().cycle().take(30).collect();
         for from in [0, 12, 24] {
-            let text = Sheet::of(&page, Lang::En, from).text;
-            let titles = text.lines().nth(page.lines.len());
-            assert_eq!(
-                titles,
-                Some("Row  |  Name  |  Column  |  In the file  |  New")
-            );
+            let sheet = Sheet::of(&page, Lang::En, from);
+            let titles = "Row  |  Name  |  Column  |  In the file  |  New";
+            assert_eq!(table(&sheet).first(), Some(&titles));
         }
         let home = samples::page("home", Lang::Ar).unwrap();
-        let titles = Sheet::of(&home, Lang::Ar, 0).text;
-        let titles = titles.lines().last().unwrap().split(BAR);
+        let sheet = Sheet::of(&home, Lang::Ar, 0);
+        let titles = table(&sheet)[0].split(BAR);
         let columns = &home.list.as_ref().unwrap().columns;
         assert!(titles.eq(columns.iter().map(|column| &*column.title)));
     }
@@ -312,10 +422,7 @@ mod tests {
         assert_eq!(does(parts(24)), [Does::GoTo(12)]);
         assert!(parts(0)[0].text.contains("13\u{2013}24 / 30"));
         assert!(parts(12)[1].text.contains("25\u{2013}30 / 30"));
-        let lines = |from| {
-            let text = Sheet::of(&page, Lang::En, from).text;
-            text.lines().count() - page.lines.len() - 1 // the titles
-        };
+        let lines = |from| table(&Sheet::of(&page, Lang::En, from)).len() - 1; // the titles
         assert_eq!((lines(0), lines(24)), (12, 6));
         page.list.as_mut().unwrap().rows.truncate(24);
         assert_eq!(
@@ -364,6 +471,13 @@ mod tests {
         assert_eq!(line(RowKind::Plain), usual);
         assert_eq!(line(RowKind::Unclear), format!("\u{26a0} {usual}"));
         assert_ne!(isolated("14-5"), "14-5", "this test cannot fail");
+    }
+
+    #[test]
+    fn a_line_ends_with_the_last_cell_that_says_something() {
+        let cells = ["", "5", "", "14.00", "", ""].map(Cell::ours).into();
+        let line = line_of(&Row::new(RowKind::Plain, cells));
+        assert_eq!(line, "  |  5  |    |  14.00");
     }
 
     #[test]
