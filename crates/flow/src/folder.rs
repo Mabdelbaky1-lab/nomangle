@@ -9,7 +9,7 @@ use std::io;
 use std::mem;
 use std::path::{Path, PathBuf};
 
-use nomangle_core::{Alphabet, Backup, ColName, Desk, Disk, Note, RULES, Remembered, State, Stop};
+use nomangle_core::{Alphabet, ColName, Desk, Disk, Note, RULES, Remembered, State, Stop};
 use serde::{Deserialize, Serialize};
 
 use crate::names::{name_of, sha256};
@@ -160,19 +160,16 @@ impl Folder {
                 Ok(is_known)
             }
             Err(stop) => {
-                self.state = self.saved_state(world); // `put_back` needs it
+                self.state = Own(world).json_or_nothing(&self.path.join(STATE)); // `put_back` needs it
                 Err(disk.why(stop))
             }
         }
     }
 
-    /// "I am writing now" stands in it, so the last writing broke off.
-    pub(crate) fn is_unfinished<W: World>(&self, world: &W) -> bool {
-        self.saved_state(world).next.is_some()
-    }
-
-    fn saved_state<W: World>(&self, world: &W) -> State {
-        Own(world).json_or_nothing(&self.path.join(STATE))
+    /// "I am writing now" stands in `state.json`, so the last writing broke off.
+    pub(crate) fn is_unfinished<W: World>(&self, world: &W) -> Result<bool, NotKept> {
+        let state: Option<State> = Own(world).read_json(&self.path.join(STATE))?;
+        Ok(state.is_some_and(|state| state.next.is_some()))
     }
 
     /// The CSV is opened, and `data` stands in it now. Its earlier versions stay, so `load` has to come first.
@@ -267,14 +264,22 @@ impl Folder {
             state: self.state.clone(),
         };
         let numbers = desk.versions().into_iter();
-        let backups = numbers.filter_map(|number| Some((number, self.state.backups.get(number)?)));
-        let version = |(number, backup): (usize, &Backup)| {
-            let copy = world.stamp(&self.path.join(&backup.file));
-            let copied = copy.map_or(world.now(), |copy| copy.changed);
-            let about = About::read(backup.about.as_deref());
-            (number, Version::of(about, number == 0, copied))
-        };
-        backups.map(version).collect()
+        let versions = numbers.filter_map(|number| Some((number, self.version(world, number)?)));
+        versions.collect()
+    }
+
+    fn version<W: World>(&self, world: &W, number: usize) -> Option<Version> {
+        let backup = self.state.backups.get(number)?;
+        let copy = world.stamp(&self.path.join(&backup.file));
+        let copied = copy.map_or(world.now(), |copy| copy.changed);
+        let about = About::read(backup.about.as_deref());
+        Some(Version::of(about, number == 0, copied))
+    }
+
+    /// What stood in the CSV before the last writing, also when that one broke off, and where it lies. `put_back` brings this one.
+    pub fn newest<W: World>(&self, world: &W) -> Option<(Version, PathBuf)> {
+        let number = self.state.backups.len().checked_sub(1)?;
+        Some((self.version(world, number)?, self.version_at(number)?))
     }
 
     /// No version, no workbook that somebody has saved, nothing that a person has put there. By the names of the files, for `state.json` can be damaged.
@@ -286,10 +291,24 @@ impl Folder {
         Ok(Own(world).names(&self.path)?.iter().all(is_note))
     }
 
+    /// There is a version, or a workbook that somebody has saved. When nobody can say it at the moment: yes.
+    pub(crate) fn is_worth_keeping<W: World>(&self, world: &W) -> bool {
+        let workbook = self.workbook(world).map(|path| world.read(&path));
+        let is_untouched =
+            workbook.is_none_or(|data| data.is_ok_and(|workbook| self.made(&workbook)));
+        !(is_untouched && self.holds_only_notes(world) == Ok(true))
+    }
+
     /// Here lies the version with this number.
     pub fn version_at(&self, number: usize) -> Option<PathBuf> {
         let backup = self.state.backups.get(number)?;
         Some(self.path.join(&backup.file))
+    }
+
+    /// The program that has the CSV open, when that was the reason and Windows tells its name.
+    pub fn holder<W: World>(&self, world: &W, why: Stopped) -> Option<String> {
+        let is_open = why.why == Some(Trouble::InUse);
+        is_open.then(|| world.holder(&self.card.csv)).flatten()
     }
 
     pub(crate) fn keep_rows<W: World>(&self, world: &W, rows: &Rows) -> Result<(), NotKept> {

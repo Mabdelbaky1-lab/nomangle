@@ -547,11 +547,10 @@ fn undo_can_break_off_at_every_step() {
 
 fn pc_with_settings(pc: Pc) -> Pc {
     pc.set(|settings| settings.open_with = true);
-    let settings = Settings {
-        language: Some(Lang::Ar),
-        place: None,
-    };
-    pc.run(|world| Home(&world).keep_settings(&settings).unwrap());
+    pc.run(|world| {
+        let chosen = |settings: &mut Settings| settings.language = Some(Lang::Ar);
+        Home(&world).change_settings(chosen).unwrap();
+    });
     pc
 }
 

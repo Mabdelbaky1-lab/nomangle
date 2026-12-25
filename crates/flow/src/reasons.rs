@@ -8,6 +8,7 @@ use nomangle_core::{OtherFile, Refused, Stop, column_letters};
 use crate::folder::{Folder, Stopped};
 use crate::home::NotRemoved;
 use crate::names::name_of;
+use crate::own::NotKept;
 use crate::shape::alphabet_name;
 use crate::texts::{Words, isolated, number};
 use crate::world::Trouble;
@@ -149,6 +150,14 @@ pub fn not_undone(
     lines
 }
 
+/// The window says already that the CSV is lost or not right. Why did the old file not come back either?
+pub fn not_put_back(w: Words, why: Stopped, holder: Option<&str>, kept: &Path) -> Vec<String> {
+    match why.why {
+        Some(trouble) => cannot_write(w, trouble, holder, kept),
+        None => vec![w.t("no.cannot-write", &[])],
+    }
+}
+
 /// So a person can take one out of the folder herself.
 fn versions_are_in(w: Words, folder: &Path) -> String {
     w.t("undo.where", &[("path", &path(folder))])
@@ -193,15 +202,20 @@ pub fn not_removed(w: Words, why: &NotRemoved) -> Vec<String> {
             lines.push(versions_are_in(w, folder));
             lines
         }
-        NotRemoved::Entry(trouble) => with_more(w, w.t("no.entry", &[]), Some(*trouble)),
-        NotRemoved::NotKept(why) => own_folder(w, why.trouble, &why.path),
+        NotRemoved::Entry(trouble) => no_entry(w, *trouble),
+        NotRemoved::NotKept(why) => own_folder(w, why),
     }
 }
 
+/// The entry under "Open with" could not be made or taken away.
+pub fn no_entry(w: Words, trouble: Trouble) -> Vec<String> {
+    with_more(w, w.t("no.entry", &[]), Some(trouble))
+}
+
 /// Our own folder cannot be written: nothing works without it.
-pub fn own_folder(w: Words, trouble: Trouble, folder: &Path) -> Vec<String> {
-    let reason = w.t("no.own-folder", &[("path", &path(folder))]);
-    with_more(w, reason, Some(trouble))
+pub fn own_folder(w: Words, why: &NotKept) -> Vec<String> {
+    let reason = w.t("no.own-folder", &[("path", &path(&why.path))]);
+    with_more(w, reason, Some(why.trouble))
 }
 
 /// A sentence of ours for what is not possible, and what Windows says about it when that says more.
