@@ -3,7 +3,8 @@
 use std::thread;
 
 use nomangle_flow::page::{NAMES, id};
-use nomangle_flow::samples;
+use nomangle_flow::texts::Words;
+use nomangle_flow::{pages, samples};
 
 use super::*;
 use crate::kit::controls;
@@ -426,6 +427,20 @@ fn a_page_with_nothing_but_links_waits_for_tab() {
         let first = links.find(|one| one.kind == Kind::Link).unwrap();
         assert_eq!(focus(), stage.control(first.number));
     }
+}
+
+/// Windows sends no key to a grey button. If the keyboard stayed there, Esc and Tab would be dead as long as the CSV is written.
+#[test]
+fn a_button_that_turns_grey_gives_the_keyboard_away() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-3");
+    controls::focus(stage.window.handle, stage.control(id::MAIN));
+    stage.window.waits_for_the_keyboard.set(false);
+    stage.shows_page(pages::writing(Words(Lang::En), "list.csv", &page));
+    // SAFETY: asks for a handle
+    let is_at_the_list = unsafe { GetFocus() } == stage.control(id::LIST);
+    let will_be_there = stage.window.waits_for_the_keyboard.get(); // when another program is in front
+    assert!(is_at_the_list || will_be_there);
 }
 
 #[test]

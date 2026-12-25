@@ -186,7 +186,7 @@ impl Window {
             .controls
             .borrow()
             .iter()
-            .any(|control| control.handle == now);
+            .any(|control| control.handle == now && control.wanted.enabled); // a grey one hears no key
         if is_there && !is_new_page {
             return; // the person is in the middle of something
         }
