@@ -59,14 +59,9 @@ impl Facts<'_> {
 
     /// The same for the columns that were added in Excel. The others can stand in one order only.
     fn moves_columns(&self) -> bool {
-        let is_new = |name: &&ColName| matches!(name, ColName::New(_));
-        let new: Vec<ColName> = self
-            .known
-            .new_columns()
-            .into_iter()
-            .map(|(_, name)| name)
-            .collect();
-        !is_same_order(self.disk.columns().iter().filter(is_new), new.iter())
+        let new = self.known.new_columns().into_iter();
+        let new: Vec<ColName> = new.map(|(_, name)| name).collect();
+        !is_same_order(self.disk.columns().iter(), new.iter())
     }
 
     /// `None`: everything stands where it stood.

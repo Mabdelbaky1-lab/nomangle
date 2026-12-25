@@ -186,10 +186,11 @@ impl Made {
         self.added_columns.push((place, title.into()));
         self.since.columns_in.push(self.column_name(column));
         self.outcome.columns_in.push(place);
+        let titles = self.disk.head.filter(|_| self.disk.titles);
         for line in &mut self.outcome.lines {
             let text = texts.iter().find(|(row, _)| line.row == Some(row - 1));
             let text = match line.source {
-                Some(0) => title,
+                Some(row) if titles == Some(row) => title,
                 _ => text.map_or("", |(_, text)| *text),
             };
             line.texts.push(text.into());

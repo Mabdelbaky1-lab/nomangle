@@ -521,6 +521,15 @@ fn a_new_column_is_one_line() {
     assert_eq!(page.list.unwrap().rows[0].kind, RowKind::Summary);
 }
 
+/// This file has no titles, and its first row is empty. What is typed beside the empty row goes into the file, so the list has to say it.
+#[test]
+fn without_titles_a_new_column_begins_with_the_first_row() {
+    let mut made = Made::new("rows.csv", ",\n1,2\n3,4\n5,6\n");
+    assert_eq!((made.disk.titles, made.disk.head), (false, Some(0)));
+    made.add_column(2, "", &[(1, "7"), (2, "8")]);
+    assert_eq!(read(&listed(&made).page), ["|C|–|7, 8|new column"]);
+}
+
 /// An open question lets its row stand as it was opened. What would go back by that alone is not her work, and nothing may be written.
 #[test]
 fn what_goes_back_only_because_of_a_question_is_not_hers() {
