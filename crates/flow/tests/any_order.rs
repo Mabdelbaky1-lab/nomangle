@@ -384,11 +384,9 @@ impl Play {
         let old = old.map_or(&[][..], |old| old);
         match (page.name, pressed) {
             ("undo" | "lost" | "check-after", Some(id::MAIN)) if was_there => Ok(()),
-            ("close-unwritten", Some(id::MAIN)) => self.is_typed(old, new),
-            (name, Some(id::MAIN)) if name.starts_with("cannot-") => self.is_typed(old, new),
-            (name, Some(id::ANSWER)) if name == "conflict" || name.starts_with("cannot-") => {
-                self.is_her_version(new)
-            }
+            // "Try again" stands in other windows too, and there it never writes
+            ("close-unwritten" | "cannot-locked", Some(id::MAIN)) => self.is_typed(old, new),
+            ("conflict" | "cannot-locked", Some(id::ANSWER)) => self.is_her_version(new),
             ("changed-3" | "changed-300" | "unclear" | "sorted" | "columns", Some(id::MAIN)) => {
                 self.is_in_the_list(old, new, page)?;
                 self.is_typed(old, new)

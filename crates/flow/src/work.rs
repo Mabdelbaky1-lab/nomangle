@@ -34,7 +34,8 @@ use write::SecondFile;
 
 /// What the session does after an event.
 pub enum Step {
-    /// Everything is as before, so no page has to be made: a list can have 300,000 lines.
+    /// Everything is as before, so no page is made: a list can have 300,000 lines. Only for the two events that come all the time. Behind every other one the page
+    /// is made anew, so an old one never stays with buttons that mean something else by now.
     Quiet,
     /// The page as it is now, and then these.
     Show(Vec<Act>),
@@ -295,7 +296,7 @@ impl Work {
                 }
                 Step::Show(vec![])
             }
-            _ => Step::Quiet,
+            _ => Step::Show(vec![]),
         }
     }
 
@@ -325,6 +326,10 @@ impl Work {
                 Step::Show(vec![Act::OpenInExcel(self.workbook.clone())])
             }
             (Above::NotStarted(_), id::HARMLESS) => {
+                self.excel = Excel::Closed;
+                if self.waits_for_her() {
+                    return Step::Show(vec![]); // it is not written yet, and nobody needs Excel for that
+                }
                 self.folder.close(world);
                 world.release(&self.folder.card.csv);
                 Step::Left
@@ -386,7 +391,7 @@ impl Work {
                 Step::Show(path.map(Act::ShowInFolder).into_iter().collect())
             }
             id::MINIMISE => Step::Show(vec![Act::Minimise]),
-            _ => Step::Quiet,
+            _ => Step::Show(vec![]),
         }
     }
 
@@ -397,10 +402,10 @@ impl Work {
             Below::Stuck(stuck) => match stuck.again {
                 Again::Write => self.write(world, w),
                 Again::Compare => self.compare_again(world, w),
-                Again::No => Step::Quiet,
+                Again::No => Step::Show(vec![]),
             },
             Below::Rescue(what) => self.put_back(world, w, *what),
-            _ => Step::Quiet,
+            _ => Step::Show(vec![]),
         }
     }
 
@@ -453,12 +458,12 @@ impl Work {
         if is_open {
             self.excel = Excel::Open;
         }
-        let was_silent = is_open && matches!(self.above, Some(Above::Silent));
-        if was_silent {
+        let has_come = is_open && matches!(self.above, Some(Above::Silent | Above::NotStarted(_)));
+        if has_come {
             self.above = None;
         }
         self.look_at_the_csv(world);
-        match was_silent || before != self.facts {
+        match has_come || before != self.facts {
             true => Step::Show(vec![]),
             false => Step::Quiet,
         }

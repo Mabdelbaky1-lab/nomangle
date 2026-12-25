@@ -58,7 +58,7 @@ impl Work {
         self.excel = Excel::Open;
         if let Below::Rescue(_) = self.below {
             self.is_behind = true;
-            return Step::Quiet;
+            return Step::Show(vec![]);
         }
         self.compare(world, w, workbook);
         self.appear()
@@ -271,7 +271,7 @@ impl Work {
 
     pub(super) fn open_line(&mut self) -> Step {
         let Below::List(save) = &self.below else {
-            return Step::Quiet;
+            return Step::Show(vec![]);
         };
         let InTheList { search, selected } = &self.list;
         match save.listing().question(search, *selected) {
@@ -279,7 +279,7 @@ impl Work {
                 at,
                 ..Place::default()
             })),
-            None => Step::Quiet,
+            None => Step::Show(vec![]),
         }
     }
 
@@ -317,7 +317,7 @@ impl Work {
             | Below::List(save) => save,
             other => {
                 self.below = other;
-                return Step::Quiet;
+                return Step::Show(vec![]);
             }
         };
         self.list = InTheList::default();

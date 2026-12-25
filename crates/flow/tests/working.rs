@@ -273,12 +273,14 @@ fn what_is_not_written_is_asked_about_when_excel_closes() {
     assert_eq!(office.window.end, Some(0));
 }
 
-/// The last save and the closing came so fast that nobody has told us of the save.
+/// The last save and the closing came so fast that nobody has told us of the save. Such a look can take long, and the window says what it does.
 #[test]
 fn the_bytes_are_looked_at_once_more_when_excel_closes() {
     let mut office = shop();
     let workbook = typed(&office.table(), &[(2, 3, price("3.5"))]);
     office.saves_unheard(&workbook);
+    let busy = office.window.session.busy(&Event::Closed);
+    assert_eq!(busy.map(|page| page.name), Some("comparing"));
     office.closes_excel();
     assert_eq!(office.name(), "close-unwritten");
     office.window.press(id::HARMLESS);

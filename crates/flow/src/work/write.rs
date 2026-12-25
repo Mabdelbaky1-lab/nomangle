@@ -145,7 +145,7 @@ impl Work {
             save: Some(save), ..
         })) = &self.below
         else {
-            return Step::Quiet;
+            return Step::Show(vec![]);
         };
         let Some(new) = save.second_csv() else {
             return self.stay(vec![w.without_link("changed.back", &[]).text]);

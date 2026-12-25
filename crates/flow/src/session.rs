@@ -126,9 +126,7 @@ impl<W: World> Session<W> {
         if !self.is_possible(&event) {
             return vec![];
         }
-        let busy = self.busy(&event);
-        let was_busy = busy.is_some();
-        if let Some(busy) = busy {
+        if let Some(busy) = self.busy(&event) {
             self.set(busy); // whether it was shown or not, now each page that follows is another one
         }
         match event {
@@ -139,14 +137,14 @@ impl<W: World> Session<W> {
             Event::Language(lang) if lang != self.w.0 => {
                 self.w = Words(lang);
                 let mut acts = vec![Act::Language(lang)];
-                acts.extend(self.hand_on(&event, was_busy));
+                acts.extend(self.hand_on(&event));
                 acts
             }
-            event => self.hand_on(&event, was_busy),
+            event => self.hand_on(&event),
         }
     }
 
-    fn hand_on(&mut self, event: &Event, was_busy: bool) -> Vec<Act> {
+    fn hand_on(&mut self, event: &Event) -> Vec<Act> {
         match (mem::replace(&mut self.stage, Stage::New), event) {
             (Stage::New, Event::Open(csv)) => {
                 let mut acts = self.begin();
@@ -172,8 +170,6 @@ impl<W: World> Session<W> {
                 let step = work.on(&self.world, self.w, event);
                 self.stage = Stage::Work(work);
                 match step {
-                    // the page of `busy` must not stay
-                    Step::Quiet if was_busy => self.show_and(vec![]),
                     Step::Quiet => vec![],
                     Step::Show(acts) => self.show_and(acts),
                     Step::Left => {

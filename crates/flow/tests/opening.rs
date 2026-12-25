@@ -497,6 +497,52 @@ fn when_excel_cannot_be_started_windows_says_why() {
     assert_eq!(pc.read(WORKBOOK), None, "nobody has saved in it");
 }
 
+/// She goes on with old work, and Windows cannot start Excel.
+fn old_work_without_excel(pc: &Pc) -> Window {
+    let mut window = open(pc);
+    window.press(id::ANSWER);
+    window.on(Event::NotOpened(1155));
+    assert_eq!(window.headline(), "products.csv was not opened");
+    window
+}
+
+/// What is not written stands behind that window, and nobody needs Excel to write it.
+#[test]
+fn old_work_does_not_go_with_a_window_that_speaks_of_excel() {
+    let pc = pc_with_an_unwritten_price();
+    let mut window = old_work_without_excel(&pc);
+    window.close();
+    assert_eq!((window.page.name, window.end), ("changed-3", None));
+    window.close();
+    assert_eq!(window.page.name, "close-unwritten");
+    window.press(id::MAIN);
+    assert_eq!(window.page.name, "written");
+    let dearer = SHOP.replace("3.00", "3.50");
+    assert_eq!(pc.read(CSV).unwrap(), dearer.as_bytes());
+    window.close();
+    assert_eq!(window.end, Some(0));
+}
+
+#[test]
+fn a_workbook_that_she_opens_by_hand_is_open() {
+    let pc = pc_with_an_unwritten_price();
+    let mut window = old_work_without_excel(&pc);
+    pc.open(WORKBOOK, EXCEL, Hold::Firm);
+    window.on(Event::Look);
+    assert_eq!(window.page.name, "changed-3");
+}
+
+/// She has opened it by hand and closed it again before our window has looked. The click for "Try again" does not mean the list behind it.
+#[test]
+fn a_click_on_try_again_never_writes() {
+    let pc = pc_with_an_unwritten_price();
+    let mut window = old_work_without_excel(&pc);
+    let turn = window.page.turn;
+    window.on(Event::Closed);
+    window.on(Event::Press(turn, id::MAIN));
+    assert_eq!(pc.read(CSV).unwrap(), SHOP.as_bytes());
+}
+
 // ---- from the first window
 
 #[test]

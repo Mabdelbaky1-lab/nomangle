@@ -31,12 +31,10 @@ impl Work {
     /// Nobody holds the workbook for three seconds.
     pub(super) fn closed<W: World>(&mut self, world: &W, w: Words) -> Step {
         self.excel = Excel::Closed;
-        if let Some(Above::CloseEarly | Above::Silent | Above::NotStarted(_)) = self.above {
-            self.above = None; // that is settled
+        if !self.goes_with_excel() {
+            return Step::Show(vec![]); // when she is done with what she has before her, this is asked again
         }
-        if self.above.is_some() || !self.is_free_to_leave() {
-            return Step::Quiet; // the person has something before her, and when she is done with it, this is asked again
-        }
+        self.above = None;
         match self.leave(world, w) {
             Step::Show(mut acts) => {
                 acts.push(Act::Appear);
@@ -46,13 +44,25 @@ impl Work {
         }
     }
 
-    /// Excel is closed, and nothing stands in the window that waits for the person.
+    /// Nothing in the window outlives Excel: a question about Excel itself is settled when that is closed.
+    pub(super) fn goes_with_excel(&self) -> bool {
+        let is_settled = matches!(
+            self.above,
+            None | Some(Above::CloseEarly | Above::Silent | Above::NotStarted(_))
+        );
+        is_settled && !self.waits_for_her()
+    }
+
     pub(super) fn is_free_to_leave(&self) -> bool {
-        let waits = matches!(
+        self.excel == Excel::Closed && !self.waits_for_her()
+    }
+
+    /// There is something that only the person can decide.
+    pub(super) fn waits_for_her(&self) -> bool {
+        matches!(
             self.below,
             Below::List(_) | Below::Stuck(_) | Below::Conflict { .. } | Below::Rescue(_)
-        );
-        self.excel == Excel::Closed && !waits
+        )
     }
 
     /// People save and close in one go. So the workbook is looked at once more, and only when everything in it stands in the CSV, the window goes.

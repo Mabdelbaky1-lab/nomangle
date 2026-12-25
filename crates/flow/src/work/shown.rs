@@ -89,7 +89,7 @@ impl Work {
         let Event::Press(_, id) = event else {
             let is_compared = match event {
                 Event::Saved(_) => !matches!(self.below, Below::Rescue(_)),
-                Event::Closed => self.is_free_to_leave(),
+                Event::Closed => self.goes_with_excel(),
                 _ => false,
             };
             return is_compared.then(compares).flatten();
