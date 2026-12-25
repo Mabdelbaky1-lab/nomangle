@@ -22,6 +22,7 @@ home.sample,Try it with a sample,تجربة على ملف جاهز,"first start,
 home.sample.note,The price list of an invented shop. None of your files is touched.,قائمة أسعار لمتجر غير حقيقي، ولن تُمس ملفاتك.,"first start, under the big button"
 home.openwith,Show {app} under “Open with” when I right-click a CSV file,إظهار {app} ضمن «فتح باستخدام» عند النقر بالزر الأيمن على ملف CSV,"first start, box"
 home.downloads,"{app} is still in your Downloads folder. Move it to a place where it can stay and start it there, or “Open with” stops working when you tidy up.",ما زال {app} في مجلد التنزيلات. انقله إلى مكان دائم وشغّله من هناك، وإلا فسيتوقف «فتح باستخدام» عندما تنظّف هذا المجلد.,"first start, small line under the box, only when the program stands in the folder Downloads or in a temporary folder"
+home.temporary,{app} runs out of a .zip file or a temporary folder at the moment. Unpack it to a place where it can stay and start it there. Then it can stand under “Open with”.,يعمل {app} الآن من داخل ملف مضغوط أو مجلد مؤقت. فُك الضغط إلى مكان دائم وشغّله من هناك، وبعدها يمكن إظهاره ضمن «فتح باستخدام».,"first start, small line in the place of the box, when the program stands in a temporary folder"
 home.language,Language,اللغة,"first start and later starts, beside the field"
 home.pc,What {app} changes on this PC,ما الذي يغيّره {app} في هذا الجهاز؟,"first start, link"
 home.remove,Remove {app},إزالة {app},"window ""What {app} changes"", link"
@@ -35,6 +36,7 @@ home.recent.asks,Before writing,قبل الحفظ,"later starts, column"
 home.recent.asks.yes,asks,يسأل,"later starts, column ""Before writing"""
 home.recent.asks.no,does not ask,لا يسأل,"later starts, column ""Before writing"""
 home.recent.never,not yet,لم يُحفظ بعد,"later starts, column ""Last written"""
+home.recent.back,earlier version brought back,استُعيدت نسخة سابقة,"later starts, column ""Changes"", when the last writing was an Undo"
 home.forget,<a>Delete the copies of this file…</a>,<a>حذف نُسخ هذا الملف…</a>,"later starts, link under the list, for the selected file"
 wait.head,{file} is open in Excel,الملف {file} مفتوح في إكسل,"while Excel is open, headline"
 wait.body,"Change what you want and save in Excel, as always. Your changes then appear here. Nothing goes into the CSV before you say so.",غيّر ما تريد واحفظ في إكسل كالمعتاد، وستظهر تغييراتك هنا. ولن يُحفظ شيء في ملف CSV قبل موافقتك.,while Excel is open
@@ -77,6 +79,11 @@ part.columns.two,,أُضيف عمودان,a part of the headline
 part.columns.few,,أُضيفت {n} أعمدة,a part of the headline
 part.columns.many,,أُضيف {n} عمودًا,a part of the headline
 part.columns.other,{n} columns added,أُضيف {n} عمود,a part of the headline
+part.columns-out.one,1 column removed,حُذف عمود واحد,a part of the headline: a column that was added at an earlier writing and is not in the sheet any more
+part.columns-out.two,,حُذف عمودان,a part of the headline
+part.columns-out.few,,حُذفت {n} أعمدة,a part of the headline
+part.columns-out.many,,حُذف {n} عمودًا,a part of the headline
+part.columns-out.other,{n} columns removed,حُذف {n} عمود,a part of the headline
 changed.body,Nothing is written yet. Everything else in the file stays exactly as it is.,لم يُحفظ شيء في ملف CSV بعد. وكل ما عدا هذه التغييرات يبقى فيه كما هو تمامًا.,"list of changes, under the headline"
 changed.asks,Nothing is written yet. What is not clear stays as it was until you decide. <a>Decide now</a>,لم يُحفظ شيء في ملف CSV بعد. وما لم يتضح يبقى كما كان حتى تقرّر. <a>قرّر الآن</a>,"list of changes, under the headline, when there are questions"
 changed.sorted,You sorted the list by {col}. The file keeps its old order. <a>Write the new order too</a>,رتّبت القائمة حسب {col}، لكن الملف يبقى بترتيبه القديم. <a>حفظ الترتيب الجديد أيضًا</a>,list of changes; extra 1
@@ -136,9 +143,11 @@ form.join,", ",، ,"between two parts of ""Stays as it is""; ""_"" stands for a 
 form.sep.comma,comma,فاصلة,"part of ""Stays as it is"""
 form.sep.semicolon,semicolon,فاصلة منقوطة,"part of ""Stays as it is"""
 form.sep.tab,tab,علامة جدولة,"part of ""Stays as it is"""
+form.sep.bar,vertical bar,خط عمودي,"part of ""Stays as it is"""
 form.quotes.all,every value in quotation marks,كل القيم بين علامتي اقتباس,"part of ""Stays as it is"""
 form.quotes.some,quotation marks where they are now,علامات الاقتباس في مواضعها,"part of ""Stays as it is"""
 form.lines,line ends {kind},نهايات الأسطر {kind},"part of ""Stays as it is""; {kind} is CRLF or LF"
+form.lines.mixed,the end of every line as it is now,نهاية كل سطر كما هي,"part of ""Stays as it is"", when not all lines end in the same way"
 why.empty,is empty now,أصبحت فارغة,"note in the group ""Look at these first"""
 why.zero,is 0 now,أصبحت 0,"note in the group ""Look at these first"""
 why.sign,the sign changed,تغيّرت الإشارة,"note in the group ""Look at these first"""
@@ -276,6 +285,7 @@ q.shifted-row.new.note,Only if the values really belong below these titles.,فق
 ask.count,Question {i} of {n},السؤال {i} من {n},"question, title bar"
 ask.where,"Row {row}, {name}, column {col}",الصف {row}، {name}، العمود {col},"question, first line"
 ask.where.new,"New row {row}, column {col}",الصف الجديد {row}، العمود {col},"question, first line, in a row that the CSV does not have"
+ask.where.plain,"Row {row}, column {col}",الصف {row}، العمود {col},"question, first line, in a file without a column of names"
 ask.old,In the file: {old},في الملف: {old},question
 ask.new,In Excel now: {new},في إكسل الآن: {new},question
 ask.same,Same answer for the others in this column ({n}),الجواب نفسه لبقية الحالات في هذا العمود ({n}),"question, box"
@@ -311,6 +321,7 @@ conflict.head,{file} was changed in the meantime,تغيّر الملف {file} ف
 conflict.body,"Another person or program wrote into the CSV at {clock}. {app} has written nothing, so both versions are still there.",عدّل شخص أو برنامج آخر ملف CSV عند الساعة {clock}. لم يحفظ {app} شيئًا فيه، فالنسختان موجودتان.,somebody else changed the file
 conflict.second,Save my version as a second file,حفظ نسختي في ملف ثانٍ,first answer
 conflict.second.note,"{newfile}, in the same folder",{newfile}، في المجلد نفسه,first answer
+conflict.second.ours,"{newfile}, in the folder of {app}. The folder of the CSV is not there any more.",{newfile}، في مجلد {app}، فلم يعد مجلد ملف CSV موجودًا.,"first answer, when the folder of the CSV is gone too"
 conflict.later,Decide later,سأقرّر لاحقًا,second answer
 conflict.later.note,Your changes stay in the Excel file.,تبقى تغييراتك محفوظة في ملف إكسل.,second answer
 conflict.newname,{name} (my changes){ext},{name} (تعديلاتي){ext},name of the second file
@@ -324,9 +335,12 @@ undo.item.few,,{time}، قبل {n} تغييرات,"undo, one line for each versi
 undo.item.many,,{time}، قبل {n} تغييرًا,"undo, one line for each version"
 undo.item.other,"{time}, before {n} changes",{time}، قبل {n} تغيير,"undo, one line for each version"
 undo.item.first,"{time}, the file as you opened it the first time",{time}، الملف كما فتحته أول مرة,"undo, last line"
+undo.item.order,"{time}, before the new order",{time}، قبل حفظ الترتيب الجديد,"undo, a version from before a writing in which nothing but the order was new"
+undo.item.back,"{time}, before an earlier version was brought back",{time}، قبل استعادة نسخة سابقة,"undo, a version from before another Undo"
 undo.do,&Bring back,ا&ستعادة,"undo, button"
 undo.done,{file} is as it was {time},عاد الملف {file} إلى ما كان عليه {time},"undo, headline afterwards"
 undo.done.body,The version from before this step is kept. The open Excel file still shows your changes.,النسخة التي سبقت هذه الخطوة محفوظة. وما زال ملف إكسل المفتوح يعرض تغييراتك.,"undo, afterwards"
+undo.done.kept,The version from before this step is kept.,النسخة التي سبقت هذه الخطوة محفوظة.,"undo, afterwards, when no Excel file is open"
 undo.newer,"{file} was changed after {app} wrote it, so nothing was brought back. The earlier versions are here: {path}",تغيّر الملف {file} بعد أن حفظه {app}، لذلك لم تُستعد أي نسخة. النسخ السابقة هنا: {path},"undo, window and terminal: somebody else wrote the file after us, so the engine stops"
 no.open,{file} was not opened,لم يُفتح الملف {file},"the file cannot be opened, headline"
 no.open.safe,The file was not touched.,لم يُمس الملف.,"the file cannot be opened, last line"
@@ -353,7 +367,11 @@ no.inuse.by,{program} has the file open and does not let others read it. Close i
 no.gone,The file is not there any more.,لم يعد الملف في مكانه.,the file cannot be opened; from Windows
 no.access,Windows does not let you read this file.,لا يسمح لك ويندوز بقراءة هذا الملف.,the file cannot be opened; from Windows
 no.cloud,The file is only in the cloud at the moment and could not be fetched.,الملف في السحابة فقط الآن، وتعذّر تنزيله.,the file cannot be opened; from Windows
+no.name,The name of this file or of one of its folders holds signs that are no text. Rename it and try again.,في اسم هذا الملف أو في اسم أحد مجلداته رموز ليست نصًا. غيّر الاسم ثم حاول مرة أخرى.,the file cannot be opened; from Windows
 no.noexcel,Windows knows no program for Excel files (.xlsx) on this PC. {app} needs one.,لا يوجد في هذا الجهاز برنامج يفتح ملفات إكسل (xlsx)، و{app} يحتاج إليه.,the file cannot be opened; from Windows
+no.own-folder,{app} cannot write into its own folder: {path},لا يستطيع {app} الكتابة في مجلده الخاص: {path},"the file cannot be opened, or something of ours cannot be deleted"
+no.windows,Windows says: {message} ({number}),رسالة ويندوز: {message} ({number}),opening or writing was not possible for a reason that has no sentence of its own; the words and the number come from Windows
+no.unexpected,"Something went wrong in {app} itself, and it has to close. Your CSV is whole, and your work is still in the Excel file. Open the CSV again to go on.",حدث خطأ في {app} نفسه ولا بد من إغلاقه. ملف CSV سليم، وعملك ما زال محفوظًا في ملف إكسل. افتح ملف CSV من جديد لتتابع.,a mistake in the program; it ends with 3 after this sentence
 again.head,You already worked on {file},سبق أن عدّلت على {file},"a working copy exists, headline"
 again.body,The Excel file you worked in ({time}) holds changes that are not in the CSV.,في ملف إكسل الذي عملت عليه ({time}) تغييرات لم تُحفظ في ملف CSV.,a working copy exists
 again.go,Go on with it,متابعة العمل عليه,first answer
@@ -382,6 +400,8 @@ no.csv-lost.head,{file} is not in its place at the moment,الملف {file} لي
 no.csv-lost,"Writing broke off, and {app} could not put the old file back. Is the drive or the network gone? The complete old file is in the backup, and your work is in the Excel file.",انقطع الحفظ، ولم يتمكن {app} من إعادة الملف القديم إلى مكانه. هل انقطع الاتصال بالقرص أو الشبكة؟ الملف القديم كاملًا في النسخة الاحتياطية، وعملك محفوظ في ملف إكسل.,the rarest case; never followed by no.write.safe
 no.csv-lost.do,&Put the old file back,&إعادة الملف القديم إلى مكانه,"the rarest case, first button; the second one is ""Show in folder"" and shows the backup"
 no.cannot-write,The new file could not be written into the folder of the CSV.,تعذّر حفظ الملف الجديد في مجلد ملف CSV.,writing was not possible; no.readonly or no.full stands here instead when Windows says why
+no.own-rights,"This CSV has permissions of its own in the network folder, and a new file would not get them. So {app} does not replace it.",لهذا الملف أذونات خاصة به في مجلد الشبكة، ولن يحصل عليها ملف جديد، لذلك لا يستبدله {app}.,"writing was not possible; the answer ""Save my version as a second file"" follows"
+no.second-name,"This CSV has a second name in another place (a hard link), and the old content would stay there. So {app} does not replace it.",لهذا الملف اسم ثانٍ في مكان آخر (hard link)، وسيبقى فيه المحتوى القديم، لذلك لا يستبدله {app}.,"writing was not possible; the answer ""Save my version as a second file"" follows"
 no.nothing-to-undo,There is no earlier version of {file}.,لا توجد نسخة سابقة من {file}.,undo
 no.check-after.head,{file} does not hold what was written,محتوى الملف {file} ليس ما حُفظ فيه,"the worst case, headline: the check after writing failed"
 no.check-after,"{app} read the file again after writing, and it is different. Another program or the disk can be the reason. The version from before is safe.",أعاد {app} قراءة الملف بعد الحفظ فوجده مختلفًا. قد يكون السبب برنامجًا آخر أو القرص. والنسخة السابقة محفوظة.,the worst case; never followed by no.write.safe
@@ -410,9 +430,11 @@ damage.zeros,Zeros in front are lost,تضيع الأصفار من أول الر�
 damage.plus,The plus in front is lost,تضيع علامة الجمع من أول الرقم,list of the damage
 damage.long,Long numbers lose their last digits,تفقد الأرقام الطويلة خاناتها الأخيرة,list of the damage
 damage.date,Codes become dates,تتحوّل الرموز إلى تواريخ,list of the damage
+damage.date.after,a date,تاريخ,"list of the damage, column ""After Excel"", when the year of today decides which one"
 damage.power,Codes become powers of ten,تتحوّل الرموز إلى أرقام بصيغة علمية,list of the damage
 damage.trail,Zeros at the end are lost,تضيع الأصفار من آخر الرقم,list of the damage
 damage.formula,Text becomes a formula,يتحوّل النص إلى معادلة,list of the damage
+damage.formula.after,its result,نتيجتها,"list of the damage, column ""After Excel"": nobody can say which value comes out"
 damage.spaces,Spaces around numbers are lost,تضيع المسافات حول الأرقام,list of the damage
 damage.quotes,Quotation marks are removed,تُحذف علامات الاقتباس,list of the damage
 damage.letters,Letters can become strange signs,قد تتحوّل الحروف إلى رموز غريبة,list of the damage
@@ -445,6 +467,20 @@ time.today,today at {clock},اليوم {clock},"time of a version, inside a sent
 time.yesterday,yesterday at {clock},أمس {clock},"time of a version, inside a sentence"
 time.today.start,Today at {clock},اليوم {clock},"time of a version, at the start of a line in a list"
 time.yesterday.start,Yesterday at {clock},أمس {clock},"time of a version, at the start of a line in a list"
+time.date,on {day} {month} {year} at {clock},في {day} {month} {year}، {clock},"time of a version that is older than yesterday, inside a sentence"
+time.date.start,"{day} {month} {year}, {clock}",{day} {month} {year}، {clock},"time of a version that is older than yesterday, at the start of a line in a list"
+month.1,Jan,يناير,month in the time of a version
+month.2,Feb,فبراير,month in the time of a version
+month.3,Mar,مارس,month in the time of a version
+month.4,Apr,أبريل,month in the time of a version
+month.5,May,مايو,month in the time of a version
+month.6,Jun,يونيو,month in the time of a version
+month.7,Jul,يوليو,month in the time of a version
+month.8,Aug,أغسطس,month in the time of a version
+month.9,Sep,سبتمبر,month in the time of a version
+month.10,Oct,أكتوبر,month in the time of a version
+month.11,Nov,نوفمبر,month in the time of a version
+month.12,Dec,ديسمبر,month in the time of a version
 shell.openwith,{app},{app},"name in the list ""Open with"""
 sample.file,sample-products.csv,sample-products.csv,name of the invented sample file
 shell.dialog,Which CSV file do you want to open?,أي ملف CSV تريد فتحه؟,title of the file dialog
@@ -458,12 +494,15 @@ cli.help.undo,{exe} undo FILE.csv       bring back the version from before the l
 cli.help.undo.list,{exe} undo FILE.csv --list    list the earlier versions,{exe} undo FILE.csv --list    عرض النسخ السابقة,"terminal, help"
 cli.help.remove,{exe} remove              delete the entry under “Open with” and the settings,{exe} remove              حذف المدخل من «فتح باستخدام» مع الإعدادات,"terminal, help"
 cli.help.lang,--lang en or --lang ar    language of the output,--lang en أو --lang ar    لغة المخرجات,"terminal, help"
+cli.help.version,{exe} --version           the number of this version,{exe} --version           رقم هذا الإصدار,"terminal, help"
+cli.help.wait,"A terminal does not wait for a program with a window. In a script: start /wait {exe} check FILE.csv, and in PowerShell: {exe} check FILE.csv | Out-Host",لا تنتظر نافذة الأوامر برنامجًا له نافذة. في ملف أوامر: start /wait {exe} check FILE.csv، وفي PowerShell: {exe} check FILE.csv | Out-Host,"terminal, help, last line"
 cli.check.form,"{file}: {rows} rows, {columns} columns, {form}",{file}: الصفوف {rows}، الأعمدة {columns}، {form},"terminal, check, first line"
 cli.check.none,Nothing was found that Excel alone would change in this file.,لم يُعثر على شيء كان إكسل وحده سيغيّره في هذا الملف.,takes the place of the old text
 cli.check.line,"{what}: {n}, for example {old} -> {new} (row {row}, column {col})",{what}: {n}، مثال: {old} ← {new} (الصف {row}، العمود {col}),"terminal, check, after the headline damage.head"
 cli.check.file,{what}: {old} -> {new},{what}: {old} ← {new},"terminal, check, for the form of the file"
 cli.check.end,"Nothing was written. Open the file with “{exe} {file}”, and none of this happens.",لم يُعدَّل شيء. افتح الملف بالأمر «{exe} {file}» ولن يحدث شيء من هذا.,"terminal, check, last line"
-cli.undo.done,{file} is back to the version of {time}. The version from before is kept: {path},عاد الملف {file} إلى نسخة {time}. والنسخة التي قبلها محفوظة: {path},"terminal, undo"
+cli.check.letters,{file} does not say in which alphabet it was written. Open it with “{exe} {file}” and choose the alphabet there.,لا يذكر الملف {file} الترميز الذي كُتب به. افتحه بالأمر «{exe} {file}» واختر الترميز هناك.,"terminal, check: nothing is asked in a terminal, it ends with 2"
+cli.undo.done,{file} is as it was {time}. The version from before this step is kept: {path},عاد الملف {file} إلى ما كان عليه {time}. والنسخة التي سبقت هذه الخطوة محفوظة: {path},"terminal, undo"
 cli.undo.line,{id}  {time}  {parts},{id}  {time}  {parts},"terminal, undo --list"
 cli.remove.done,Removed: the entry under “Open with” and the settings. Kept: {path},حُذف المدخل من «فتح باستخدام» مع الإعدادات. وبقي المجلد: {path},"terminal, remove"
 cli.remove.none,There was nothing to remove.,لم يكن هناك ما يُزال.,"terminal, remove"
