@@ -1,5 +1,7 @@
 //! What the person does with the mouse and the keyboard.
 
+use std::time::Instant;
+
 use nomangle_flow::page::id;
 use nomangle_flow::session::Event;
 use nomangle_flow::world::Lang;
@@ -178,24 +180,34 @@ impl Window {
             return false;
         }
         let key = VIRTUAL_KEY(message.wParam.0 as u16);
-        if key == VK_RETURN || key == VK_SPACE {
-            return self.is_too_early(); // it was meant for the table in Excel, or for the page before this one
+        if self.is_the_search_field(message.hwnd) {
+            return key == VK_RETURN && self.goes_to_the_lines();
         }
-        message.message == WM_KEYDOWN
-            && key == VK_C
-            && is_held(VK_CONTROL)
-            && self.copy(message.hwnd)
+        if key == VK_RETURN || key == VK_SPACE {
+            return self.is_too_early() || is_held_down(message); // it was meant for the table in Excel, or for the page before this one
+        }
+        message.message == WM_KEYDOWN && key == VK_C && is_held(VK_CONTROL) && self.copy()
     }
 
-    /// The marked lines of the list, or all of them. In the search box Ctrl+C keeps its usual meaning.
-    fn copy(&self, from: HWND) -> bool {
+    fn is_the_search_field(&self, control: HWND) -> bool {
         let controls = self.controls.borrow();
-        let is_a_field = |control: &&controls::Control| {
-            control.wanted.kind == Kind::Search && control.handle == from
-        };
-        if controls.iter().any(|control| is_a_field(&control)) {
-            return false;
+        let is_it =
+            |one: &controls::Control| one.wanted.kind == Kind::Search && one.handle == control;
+        controls.iter().any(is_it)
+    }
+
+    /// Whoever types a word and presses Enter wants to see what was found. So here Enter does not press the main button, and the next one has to wait as on a new page.
+    fn goes_to_the_lines(&self) -> bool {
+        if let Some(list) = list::shown() {
+            controls::focus(self.handle, list.handle);
         }
+        self.shown_at.set(Instant::now());
+        true
+    }
+
+    /// The marked lines of the list, or all of them.
+    fn copy(&self) -> bool {
+        let controls = self.controls.borrow();
         let Some(list) = list::shown().filter(|_| self.page().list.is_some()) else {
             return false;
         };
@@ -220,6 +232,11 @@ impl Window {
         }
         answer.0
     }
+}
+
+/// The key sends itself again and again, until the person lets it go.
+fn is_held_down(message: &MSG) -> bool {
+    message.lParam.0 & (1 << 30) != 0
 }
 
 fn is_held(key: VIRTUAL_KEY) -> bool {

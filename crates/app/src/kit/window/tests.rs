@@ -12,6 +12,12 @@ use crate::kit::win32::{send_text, send_to, style_of, text_of, window_area};
 use crate::testing::Patience;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
+/// How Windows sends a key: pressed now, or held down since the last time.
+const ONCE: LPARAM = LPARAM(1);
+const HELD_DOWN: LPARAM = LPARAM(1 | 1 << 30);
+
+const NOTHING: [u16; 0] = [];
+
 /// One window, and what the person does in it.
 struct Stage {
     window: Rc<Window>,
@@ -87,9 +93,25 @@ impl Stage {
     }
 
     fn key(&self, key: VIRTUAL_KEY) {
-        let place = self.window.first_control().unwrap_or(self.window.handle);
+        self.key_in(
+            self.window.first_control().unwrap_or(self.window.handle),
+            key,
+            ONCE,
+        );
+    }
+
+    fn key_in(&self, place: HWND, key: VIRTUAL_KEY, how: LPARAM) {
         // SAFETY: a message for a window of ours, as the keyboard sends it
-        unsafe { PostMessageW(Some(place), WM_KEYDOWN, WPARAM(key.0.into()), LPARAM(1)) }.unwrap();
+        unsafe { PostMessageW(Some(place), WM_KEYDOWN, WPARAM(key.0.into()), how) }.unwrap();
+    }
+
+    /// Which buttons it takes for pressed since the last time.
+    fn pressed(&self) -> Vec<u16> {
+        let button = |event| match event {
+            Event::Press(_, button) => Some(button),
+            _ => None,
+        };
+        self.said().into_iter().filter_map(button).collect()
     }
 }
 
@@ -236,6 +258,33 @@ fn a_letter_in_the_search_field_changes_only_the_lines() {
     stage.shows("written");
     stage.shows_page(Page::clone(&page));
     assert_eq!(text_of(stage.control(id::SEARCH)), "");
+}
+
+/// Somebody who has typed a word and presses Enter wants to see the lines that were found, and not to write 300 changes.
+#[test]
+fn enter_in_the_search_field_goes_to_the_lines_and_writes_nothing() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-300");
+    let (field, list) = (stage.control(id::SEARCH), stage.control(id::LIST));
+    stage.key_in(field, VK_SPACE, ONCE);
+    let search = Event::Search(page.turn, " ".into());
+    assert!(
+        stage.said().contains(&search),
+        "also in the first half second"
+    );
+
+    thread::sleep(HALF_A_SECOND);
+    stage.key_in(field, VK_RETURN, ONCE);
+    assert_eq!(stage.pressed(), NOTHING);
+    // SAFETY: asks for a handle
+    assert_eq!(unsafe { GetFocus() }, list);
+    stage.key_in(list, VK_RETURN, ONCE);
+    assert_eq!(stage.pressed(), NOTHING, "twice in a row is one Enter");
+    thread::sleep(HALF_A_SECOND);
+    stage.key_in(list, VK_RETURN, HELD_DOWN);
+    assert_eq!(stage.pressed(), NOTHING);
+    stage.key_in(list, VK_RETURN, ONCE);
+    assert_eq!(stage.pressed(), [id::MAIN]);
 }
 
 #[test]
