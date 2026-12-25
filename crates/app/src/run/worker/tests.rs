@@ -63,6 +63,8 @@ impl Mind for Play {
 struct Pc {
     saved: Vec<u8>,
     saves: u128,
+    /// So long it takes only to read it.
+    reading: Duration,
     done: Vec<String>,
     tell: Option<Box<dyn Fn() + Send>>,
     /// So long the program for the workbook needs, and what comes of it.
@@ -78,6 +80,7 @@ impl Shared {
         Shared(Arc::new(Mutex::new(Pc {
             saved: OURS.into(),
             saves: 0,
+            reading: Duration::ZERO,
             done: vec![],
             tell: None,
             opening: None,
@@ -107,7 +110,12 @@ impl Eyes for Shared {
         })
     }
     fn read(&self) -> io::Result<Vec<u8>> {
-        Ok(self.0.lock().unwrap().saved.clone())
+        let (saved, time) = {
+            let pc = self.0.lock().unwrap();
+            (pc.saved.clone(), pc.reading)
+        };
+        sleep(time);
+        Ok(saved)
     }
     fn is_whole(&self, _: &[u8]) -> bool {
         true
@@ -275,6 +283,22 @@ fn only_work_that_takes_long_is_named() {
         assert_eq!(running.all(), expected, "{time} ms");
         assert_eq!(running.heard(), [Event::Open("resolved/list.csv".into())]);
     }
+}
+
+#[test]
+fn whoever_waits_for_a_large_workbook_does_not_care_what_takes_so_long() {
+    let running = Running::new(Shared::new(), Some("list.csv"), |event| match event {
+        Event::Open(_) => vec![Act::Watch("list.csv.xlsx".into())],
+        Event::Saved(_) => {
+            sleep(milliseconds(50)); // alone this would not be worth a word
+            vec![page("changed-3", 1), Act::End(0)]
+        }
+        _ => vec![],
+    });
+    sleep(milliseconds(100));
+    running.pc.0.lock().unwrap().reading = milliseconds(150);
+    running.pc.save("new");
+    assert_eq!(running.all(), ["busy comparing", "changed-3", "End(0)"]);
 }
 
 /// Excel has the file, and a comparison takes long.
