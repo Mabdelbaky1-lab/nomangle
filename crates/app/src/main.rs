@@ -3,13 +3,6 @@
 #![allow(unused)] // START: goes away with the first window
 
 #[cfg(windows)]
-mod files;
-#[cfg(windows)]
-mod kit;
-#[cfg(windows)]
-mod shell;
-
-#[cfg(windows)]
 fn main() {}
 
 #[cfg(not(windows))]

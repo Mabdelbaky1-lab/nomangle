@@ -1,4 +1,4 @@
-//! One function draws every `Page`. Windows' own controls, nothing of our own.
+//! The window comes in front, and the keyboard stays where it is.
 
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::WindowsAndMessaging::*;

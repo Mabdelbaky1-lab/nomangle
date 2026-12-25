@@ -6,6 +6,11 @@ rust-version.workspace = true
 license.workspace = true
 description.workspace = true
 
+# Everything that knows Windows. A library, so that the program and the pictures of its windows are made of the same parts
+[lib]
+name = "nomangle_app"
+path = "src/lib.rs"
+
 [[bin]]
 name = "nomangle"
 path = "src/main.rs"
