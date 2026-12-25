@@ -1,14 +1,17 @@
 //! One file, from the first click to the end. Events go in, acts come out. No clock, no thread, no window: so every way can be played in a test.
 
+use std::mem;
 use std::path::{Path, PathBuf};
 
 use crate::folder::Place;
 use crate::home::Home;
 use crate::names::name_of;
+use crate::opening::{self, Opened, Opening};
 use crate::page::{Page, Tick};
 use crate::pages;
 use crate::start::{Next, Start};
 use crate::texts::Words;
+use crate::work::{Step, Work};
 use crate::world::{Lang, World};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -76,15 +79,23 @@ pub struct Session<W: World> {
     stage: Stage,
     /// The last one that was shown, or that of `busy`, which is shown only when the work takes long.
     page: Page,
+    /// Since this turn every page had the name of the one that stands there now, and so the search box is the same too.
+    same_since: u32,
     /// Where the window stands, as far as we know.
     place: Option<Place>,
+    /// The program was started without a CSV. So it goes back to its first window when one cannot be opened.
+    has_start: bool,
 }
 
 enum Stage {
-    /// Nothing has happened yet, and there is no window.
+    /// Nothing has happened yet, and there is no window. Also for the moment in which an event takes the stage apart.
     New,
     /// No CSV is open.
     Start(Start),
+    /// One is on its way into Excel, and the person has to say something before.
+    Opening(Box<Opening>),
+    /// One is open.
+    Work(Box<Work>),
 }
 
 impl<W: World> Session<W> {
@@ -96,7 +107,9 @@ impl<W: World> Session<W> {
             w: Words(lang.unwrap_or_else(|| world.language())),
             stage: Stage::New,
             page: Page::default(),
+            same_since: 0,
             place: settings.place,
+            has_start: false,
             world,
         }
     }
@@ -104,9 +117,7 @@ impl<W: World> Session<W> {
     /// The first window, when no file was given.
     pub fn start(&mut self) -> Vec<Act> {
         let mut acts = self.begin();
-        let start = Start::new(&self.world, self.w);
-        acts.extend(self.show(start.page(&self.world, self.w)));
-        self.stage = Stage::Start(start);
+        acts.extend(self.back_to_start());
         acts
     }
 
@@ -115,33 +126,65 @@ impl<W: World> Session<W> {
         if !self.is_possible(&event) {
             return vec![];
         }
-        if let Some(busy) = self.busy(&event) {
-            self.page = busy; // whether it was shown or not, now each page that follows is another one
+        let busy = self.busy(&event);
+        let was_busy = busy.is_some();
+        if let Some(busy) = busy {
+            self.set(busy); // whether it was shown or not, now each page that follows is another one
         }
-        let mut acts = vec![];
         match event {
-            Event::Moved(place) => self.place = Some(place),
+            Event::Moved(place) => {
+                self.place = Some(place);
+                vec![]
+            }
             Event::Language(lang) if lang != self.w.0 => {
                 self.w = Words(lang);
-                acts.push(Act::Language(lang));
+                let mut acts = vec![Act::Language(lang)];
+                acts.extend(self.hand_on(&event, was_busy));
+                acts
             }
-            _ => {}
+            event => self.hand_on(&event, was_busy),
         }
-        let next = match (&mut self.stage, &event) {
-            (Stage::Start(start), event) => start.on(&self.world, self.w, event),
+    }
+
+    fn hand_on(&mut self, event: &Event, was_busy: bool) -> Vec<Act> {
+        match (mem::replace(&mut self.stage, Stage::New), event) {
             (Stage::New, Event::Open(csv)) => {
-                acts.extend(self.begin());
-                Next::Open(csv.clone())
+                let mut acts = self.begin();
+                acts.extend(self.open(csv));
+                acts
             }
-            (Stage::New, _) => return acts,
-        };
-        acts.extend(match next {
-            Next::Open(csv) => self.open(&csv),
-            Next::Do(Act::End(code)) => self.end(code),
-            Next::Do(act) => self.show_what_is_so().into_iter().chain([act]).collect(),
-            Next::Nothing => self.show_what_is_so().into_iter().collect(),
-        });
-        acts
+            (Stage::New, _) => vec![],
+            (Stage::Start(mut start), event) => {
+                let next = start.on(&self.world, self.w, event);
+                self.stage = Stage::Start(start);
+                match next {
+                    Next::Open(csv) => self.open(&csv),
+                    Next::Do(Act::End(code)) => self.end(code),
+                    Next::Do(act) => self.show_and(vec![act]),
+                    Next::Nothing => self.show_and(vec![]),
+                }
+            }
+            (Stage::Opening(opening), event) => {
+                let opened = opening.on(&self.world, self.w, event);
+                self.has_opened(opened)
+            }
+            (Stage::Work(mut work), event) => {
+                let step = work.on(&self.world, self.w, event);
+                self.stage = Stage::Work(work);
+                match step {
+                    // the page of `busy` must not stay
+                    Step::Quiet if was_busy => self.show_and(vec![]),
+                    Step::Quiet => vec![],
+                    Step::Show(acts) => self.show_and(acts),
+                    Step::Left => {
+                        let mut acts = vec![Act::Forget];
+                        acts.extend(self.leave());
+                        acts
+                    }
+                    Step::End(code) => self.end(code),
+                }
+            }
+        }
     }
 
     /// What the window shows when this event needs longer than one second. Asked before `on`, which may take half a minute.
@@ -153,6 +196,8 @@ impl<W: World> Session<W> {
             return None;
         }
         let page = match (&self.stage, event) {
+            (Stage::Work(work), event) => work.busy(self.w, &self.page, event),
+            (Stage::Opening(opening), event) => opening.busy(self.w, &self.page, event),
             (_, Event::Open(csv)) => Some(pages::opening(self.w, &name_of(csv), false)),
             (Stage::Start(start), event) => start.busy(self.w, &self.page, event),
             (Stage::New, _) => None,
@@ -173,14 +218,18 @@ impl<W: World> Session<W> {
         match event {
             Event::Press(turn, id) => *turn == page.turn && page.offers(*id),
             Event::Tick(turn, _) => *turn == page.turn && page.tick.is_some(),
+            // Whoever types is faster than a long list. Each letter brings the whole text, so nothing gets mixed up
             Event::Search(turn, _) => {
-                *turn == page.turn && list.is_some_and(|list| list.search.is_some())
+                let is_this_box = (self.same_since..=page.turn).contains(turn);
+                is_this_box && list.is_some_and(|list| list.search.is_some())
             }
             Event::Select(turn, line) => {
                 *turn == page.turn && list.is_some_and(|list| *line < list.rows.len())
             }
             Event::Choose(turn, line) => *turn == page.turn && *line < page.choices.len(),
             Event::Language(_) => page.language.is_some(),
+            // one window has one CSV
+            Event::Open(_) => matches!(self.stage, Stage::New | Stage::Start(_)),
             _ => true,
         }
     }
@@ -207,9 +256,15 @@ impl<W: World> Session<W> {
 
     // ---- the window
 
+    fn show_and(&mut self, acts: Vec<Act>) -> Vec<Act> {
+        self.show_what_is_so().into_iter().chain(acts).collect()
+    }
+
     fn show_what_is_so(&mut self) -> Option<Act> {
         let page = match &self.stage {
             Stage::Start(start) => start.page(&self.world, self.w),
+            Stage::Opening(opening) => opening.page(&self.world, self.w),
+            Stage::Work(work) => work.page(&self.world, self.w),
             Stage::New => return None,
         };
         self.show(page)
@@ -223,17 +278,63 @@ impl<W: World> Session<W> {
             return None;
         }
         let is_new = !is_only_marked(&self.page, &page);
-        self.page = Page {
+        self.set(Page {
             turn: turn + u32::from(is_new),
             ..page
-        };
+        });
         Some(Act::Show(Box::new(self.page.clone())))
+    }
+
+    fn set(&mut self, page: Page) {
+        if page.name != self.page.name {
+            self.same_since = page.turn;
+        }
+        self.page = page;
     }
 
     // ---- a CSV
 
     fn open(&mut self, csv: &Path) -> Vec<Act> {
-        todo!("the work on {}: package 2, step 5", csv.display())
+        let opened = opening::open(&self.world, self.w, csv);
+        self.has_opened(opened)
+    }
+
+    fn has_opened(&mut self, opened: Opened) -> Vec<Act> {
+        match opened {
+            Opened::Work(work, acts) => {
+                self.stage = Stage::Work(work);
+                self.show_and(acts)
+            }
+            Opened::Asks(opening, acts) => {
+                self.stage = Stage::Opening(opening);
+                self.show_and(acts)
+            }
+            Opened::Elsewhere(csv) if self.has_start => {
+                let mut acts = self.back_to_start();
+                acts.push(Act::GoTo(csv));
+                acts
+            }
+            Opened::Elsewhere(csv) => {
+                let mut acts = vec![Act::GoTo(csv)];
+                acts.extend(self.end(0));
+                acts
+            }
+            Opened::Left => self.leave(),
+        }
+    }
+
+    /// No CSV was opened. She may have picked the wrong one, and then the first window is still of use.
+    fn leave(&mut self) -> Vec<Act> {
+        match self.has_start {
+            true => self.back_to_start(),
+            false => self.end(2),
+        }
+    }
+
+    fn back_to_start(&mut self) -> Vec<Act> {
+        self.has_start = true;
+        self.stage = Stage::Start(Start::new(&self.world, self.w));
+        self.show_and(vec![])
     }
 }
 

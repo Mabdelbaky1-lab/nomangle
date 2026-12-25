@@ -10,9 +10,10 @@
 //! - [`own`], [`folder`], [`shared`], [`home`]: what we keep on the PC. The earlier versions of a CSV, its workbook, and what is the same for all files.
 //! - [`csv`], [`shape`], [`excerpt`], [`harm`]: a CSV as it lies on the disk. How it is written, with which alphabet, and what Excel alone would do to it.
 //! - [`compared`], [`facts`], [`names`], [`order`], [`numbers`]: how the CSV on the disk and the workbook differ, as the engine says it.
-//! - [`asking`], [`lines`], [`listing`]: the questions, and the list of changes.
+//! - [`save`], [`asking`], [`lines`], [`listing`]: one save of the workbook. The questions, and the list of changes.
 //! - [`pages`], [`reasons`]: all other windows, and the sentences for everything that can go wrong.
 //! - [`start`], [`copies`]: what a person can do before a CSV is open.
+//! - [`opening`], [`work`]: from its path to the workbook in Excel, and then the window beside Excel until both are closed.
 #![forbid(unsafe_code)]
 
 pub mod asking;
@@ -28,16 +29,19 @@ pub mod lines;
 pub mod listing;
 pub mod names;
 pub mod numbers;
+pub mod opening;
 pub mod order;
 pub mod own;
 pub mod page;
 pub mod pages;
 pub mod reasons;
 pub mod samples;
+pub mod save;
 pub mod session;
 pub mod shape;
 pub mod shared;
 pub mod start;
 pub mod terminal;
 pub mod texts;
+pub mod work;
 pub mod world;

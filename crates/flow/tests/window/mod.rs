@@ -2,6 +2,9 @@
 //!
 //! It looks at everything that a session says: each page is complete, no page comes twice, none stays only because the work is over, and nothing comes behind
 //! the end.
+#![allow(dead_code)] // every test file uses other parts of it
+
+use std::path::Path;
 
 use nomangle_flow::page::{Page, id};
 use nomangle_flow::session::{Act, Event, Session};
@@ -33,18 +36,37 @@ impl Window {
     }
 
     pub fn of(world: Program, wish: Option<Lang>) -> Window {
-        let mut window = Window {
+        let mut window = Window::new(world, wish);
+        let acts = window.session.start();
+        window.begin(acts);
+        window
+    }
+
+    /// A double click on this CSV, or "Open with". Then it is the first thing that the session hears.
+    pub fn open(world: Program, csv: impl AsRef<Path>, wish: Option<Lang>) -> Window {
+        let mut window = Window::new(world, wish);
+        let event = Event::Open(csv.as_ref().into());
+        let busy = window.session.busy(&event).expect("it can take long");
+        let acts = window.session.on(event);
+        window.begin(acts);
+        window.comes_behind(&busy, 0);
+        window
+    }
+
+    fn new(world: Program, wish: Option<Lang>) -> Window {
+        Window {
             session: Session::new(world, wish),
             page: Page::default(),
             lang: None,
             acts: vec![],
             end: None,
-        };
-        let acts = window.session.start();
+        }
+    }
+
+    fn begin(&mut self, acts: Vec<Act>) {
         let is_right = matches!(acts.first(), Some(Act::Language(_)));
         assert!(is_right, "a window has to know its side first: {acts:?}");
-        window.take(acts);
-        window
+        self.take(acts);
     }
 
     pub fn on(&mut self, event: Event) {
