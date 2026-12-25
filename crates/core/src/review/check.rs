@@ -1,5 +1,5 @@
 //! The last look before anything is written: nothing of the workbook may be missing, whatever is another one now stands in the list of
-//! changes, and the new file, read again, says what the workbook holds. Chapter 10.6 of `docs/core.md`.
+//! changes, and the new file, read again, says what the workbook holds. Chapter 10.5 of `docs/core.md`.
 //!
 //! It uses no rule of the modules that have made the file, or the same mistake would be made twice: the columns are counted again, the
 //! days are counted the other way round, and the texts come from the bytes that will stand on the disk.
