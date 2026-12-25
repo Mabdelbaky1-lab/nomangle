@@ -1,37 +1,37 @@
-//! `CORE.md`, chapter 4. Number or text
+//! A CSV in memory, and the value that each of its fields gets in the workbook. Chapters 3 and 4 of `docs/core.md`.
 
+use std::borrow::Cow;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::forms::find_forms;
 use crate::*;
 
+/// Goes up when a rule changes. A note from a newer version is not understood, so it is refused.
+pub const RULES: u32 = 1;
+
+const MOST_COLUMNS: usize = 16_384;
+const MOST_LETTERS: usize = 32_767;
+const MOST_BREAKS: usize = 253;
+
+/// The value of a cell as we put it into the workbook.
 #[derive(Clone, PartialEq, Debug)]
-pub enum Put {
+pub enum Put<'a> {
     Empty,
     Number(f64),
-    Text(String),
+    Text(Cow<'a, str>),
 }
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Why {
-    Plain,
-    Mixed,
-    Zeros,
-    Long,
-    Digits,
-    Words,
-    Empty,
-    Spelling,
-}
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Form {
-    pub number: bool,
-    pub decimals: usize,
-    pub why: Why,
-    pub row: usize,
-} // row: the first text that decided, or 0. `spelling`: the first of the numbers with a 0 at the end that have the most decimals
-#[derive(Clone, PartialEq, Debug)]
+
+/// What the way back must know. It is kept beside the untouched CSV. The forms are frozen in it, so a version with better
+/// rules still understands an old workbook.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Note {
     pub rules: u32,
     pub sha256: String,
     pub bytes: u64,
     pub letters: Alphabet,
+    #[serde(with = "hex")]
     pub mark: Vec<u8>,
     pub separator: char,
     pub rows: usize,
@@ -39,7 +39,9 @@ pub struct Note {
     pub titles: bool,
     pub forms: Vec<Form>,
 }
+
 pub enum Open<'a> {
+    /// `system`: the old alphabet of this Windows. The other two are there when the person has chosen them.
     First {
         system: Option<Alphabet>,
         letters: Option<Alphabet>,
@@ -47,28 +49,240 @@ pub enum Open<'a> {
     },
     Again(&'a Note),
 }
+
 pub struct Table {
     pub data: Vec<u8>,
     pub sha256: String,
     pub letters: Letters,
+    /// The line `sep=;` with its end. Excel wants it, no other program does: it is kept and not shown.
     pub prefix: String,
     pub separator: char,
+    /// Everything behind the mark and the prefix.
     pub text: String,
     pub rows: Vec<RawRow>,
     pub width: usize,
+    /// False: the first row holds data already.
     pub titles: bool,
+    /// The row with the titles. Without titles the row before the first data, if there is one.
     pub head: Option<usize>,
     pub forms: Vec<Form>,
-    pub put: Vec<Vec<Put>>,
 }
+
 impl Table {
     pub fn open(data: Vec<u8>, how: Open<'_>, limits: &Limits) -> Result<Table, Refused> {
-        todo!()
+        if data.len() as u64 > limits.csv_bytes {
+            return Err(Refused::TooBig);
+        }
+        find_kind(&data)?;
+        let letters = letters_of(&data, &how)?;
+        let mut text = read_text(&data, letters)?;
+        let said = excel_line(&text);
+        let prefix: String = said.map_or("", |(line, _)| line).to_owned();
+        let said = said.map(|(_, separator)| separator);
+        text.drain(..prefix.len());
+        let separator = match how {
+            Open::First { separator, .. } => separator.or(said),
+            Open::Again(note) => Some(note.separator),
+        };
+        let separator = separator.unwrap_or_else(|| find_separator(&text));
+        let rows = read_rows(&text, separator, 1 + usize::from(said.is_some()), None)?;
+        let width = rows.iter().map(|row| row.fields.len()).max().unwrap_or(0);
+        if width > MOST_COLUMNS {
+            return Err(Refused::TooManyColumns(width));
+        }
+        let mut table = Table {
+            sha256: fingerprint(&data),
+            data,
+            letters,
+            prefix,
+            separator,
+            text,
+            rows,
+            width,
+            titles: true,
+            head: None,
+            forms: vec![],
+        };
+        let is_filled = |row: &usize| table.texts(*row).any(|text| !text.is_empty());
+        let first = (0..table.rows.len()).find(is_filled).unwrap_or(0);
+        (table.titles, table.forms) = match how {
+            Open::Again(note) if note.forms.len() == width => (note.titles, note.forms.clone()),
+            _ => find_forms(&table, first),
+        };
+        table.head = if table.titles {
+            Some(first)
+        } else {
+            first.checked_sub(1)
+        };
+        table.fits_into_cells()?;
+        Ok(table)
     }
+
+    fn fits_into_cells(&self) -> Result<(), Refused> {
+        for (row, fields) in self.rows.iter().enumerate() {
+            for (column, field) in fields.fields.iter().enumerate() {
+                if field.len() > MOST_BREAKS
+                    && let Put::Text(text) = self.put(row, column)
+                    && (text.matches('\n').count() > MOST_BREAKS
+                        || text.encode_utf16().count() > MOST_LETTERS)
+                {
+                    let (row, column) = (row + 1, column + 1);
+                    return Err(Refused::TextTooLong { row, column });
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn note(&self) -> Note {
-        todo!()
+        Note {
+            rules: RULES,
+            sha256: self.sha256.clone(),
+            bytes: self.data.len() as u64,
+            letters: self.letters.alphabet,
+            mark: self.letters.mark.to_vec(),
+            separator: self.separator,
+            rows: self.rows.len(),
+            columns: self.width,
+            titles: self.titles,
+            forms: self.forms.clone(),
+        }
     }
+
+    /// The field as it stands in the file, with its quotes. A row that is too short has nothing there.
+    pub fn raw(&self, row: usize, column: usize) -> &str {
+        let field = self.rows.get(row).and_then(|row| row.fields.get(column));
+        field.map_or("", |field| &self.text[field.clone()])
+    }
+
+    /// What the field says.
+    pub fn text_at(&self, row: usize, column: usize) -> Cow<'_, str> {
+        text_of(self.raw(row, column))
+    }
+
+    pub fn texts(&self, row: usize) -> impl Iterator<Item = Cow<'_, str>> {
+        let fields = self.rows.get(row).map_or(&[][..], |row| &row.fields);
+        fields
+            .iter()
+            .map(|field| text_of(&self.text[field.clone()]))
+    }
+
+    pub fn put(&self, row: usize, column: usize) -> Put<'_> {
+        let text = self.text_at(row, column);
+        if text.is_empty() {
+            return Put::Empty;
+        }
+        let in_numbers = self.forms.get(column).is_some_and(|form| form.number);
+        match as_number(&text).filter(|_| in_numbers) {
+            Some((value, _)) => Put::Number(value),
+            None if text.contains("\r\n") => Put::Text(text.replace("\r\n", "\n").into()), // Excel's own line break in a cell
+            None => Put::Text(text),
+        }
+    }
+
+    /// What a person calls this column: its title, or its letter when the title is empty, only white space, or there twice.
     pub fn title(&self, column: usize) -> String {
-        todo!()
-    } // the title, or the letter of the column when it is empty, only white space, or stands there twice
+        let titles = self.head.filter(|_| self.titles);
+        let title = titles.map_or("".into(), |head| self.text_at(head, column));
+        let count = titles
+            .into_iter()
+            .flat_map(|head| self.texts(head))
+            .filter(|other| *other == title)
+            .count();
+        if count == 1 && !title.trim().is_empty() {
+            title.into_owned()
+        } else {
+            column_letters(column)
+        }
+    }
+
+    /// A field with this text needs quotes, or the next program reads something else.
+    pub(crate) fn needs_quotes(&self, text: &str) -> bool {
+        // a file with one column has no separator, so each of the four would make two columns of it
+        let separates = |sign| {
+            if self.width > 1 {
+                sign == self.separator
+            } else {
+                SEPARATORS.contains(&sign)
+            }
+        };
+        text.contains(|sign| separates(sign) || matches!(sign, '"' | '\r' | '\n'))
+            || text.starts_with(' ')
+            || text.ends_with(' ')
+            || starts_with_sep(text)
+    }
+}
+
+fn letters_of(data: &[u8], how: &Open<'_>) -> Result<Letters, Refused> {
+    let (alphabet, how) = match how {
+        Open::First {
+            letters: None,
+            system,
+            ..
+        } => return find_letters(data, *system),
+        Open::First {
+            letters: Some(chosen),
+            ..
+        } => (*chosen, How::Chosen),
+        Open::Again(note) => (note.letters, How::Note),
+    };
+    let mark = alphabet.mark();
+    Ok(Letters {
+        alphabet,
+        mark: if data.starts_with(mark) { mark } else { b"" },
+        how,
+    })
+}
+
+pub(crate) fn starts_with_sep(text: &str) -> bool {
+    text.get(..4)
+        .is_some_and(|begin| begin.eq_ignore_ascii_case("sep="))
+}
+
+/// The first line `sep=;` with its end, and the separator that it names.
+fn excel_line(text: &str) -> Option<(&str, char)> {
+    let behind = text.get(4..).filter(|_| starts_with_sep(text))?;
+    let separator = behind
+        .chars()
+        .next()
+        .filter(|sign| SEPARATORS.contains(sign))?;
+    let end = match behind.as_bytes() {
+        [_, b'\r', b'\n', ..] => 7,
+        [_, b'\r' | b'\n', ..] => 6,
+        [_] => 5,
+        _ => return None,
+    };
+    Some((&text[..end], separator))
+}
+
+pub(crate) fn fingerprint(data: &[u8]) -> String {
+    hex::text(&Sha256::digest(data))
+}
+
+/// Bytes as `efbbbf`.
+mod hex {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub(crate) fn text(bytes: &[u8]) -> String {
+        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&text(bytes))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        let bytes = text.as_bytes().chunks(2).map(|pair| {
+            let digits = std::str::from_utf8(pair)
+                .ok()
+                .filter(|digits| digits.len() == 2);
+            digits.and_then(|digits| u8::from_str_radix(digits, 16).ok())
+        });
+        bytes
+            .collect::<Option<_>>()
+            .ok_or_else(|| D::Error::custom("not a line of hexadecimal numbers"))
+    }
 }

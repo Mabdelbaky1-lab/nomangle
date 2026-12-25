@@ -10,15 +10,6 @@ pub enum Value {
     Error(Option<String>),
     Date(String),
 } // Error(None): a formula without a result
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Look {
-    Plain,
-    Date,
-    Percent,
-    Pad,
-    Other,
-    Mark,
-}
 #[derive(Clone, PartialEq, Debug)]
 pub struct Cell {
     pub value: Value,
@@ -57,6 +48,18 @@ pub struct Limits {
     pub cells: usize,
 } // tests make them small
 
+impl Default for Limits {
+    fn default() -> Limits {
+        Limits {
+            csv_bytes: 256 << 20,
+            parts: 10_000,
+            unpacked: 2 << 30,
+            string: 1 << 20,
+            cells: 30_000_000,
+        }
+    }
+}
+
 impl Workbook {
     pub fn open(data: &[u8], limits: &Limits) -> Result<Workbook, Refused> {
         todo!()
@@ -64,10 +67,4 @@ impl Workbook {
     pub fn sheet(&self, number: usize) -> Result<Sheet, Refused> {
         todo!()
     }
-}
-pub fn look_of(form: &str) -> (Look, Option<usize>) {
-    todo!()
-}
-pub fn plain_text(text: &str) -> String {
-    todo!()
 }

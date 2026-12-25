@@ -4,7 +4,8 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
-use serde_json::Value;
+use nomangle_core::*;
+use serde_json::{Value, json};
 
 pub fn place(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -94,4 +95,112 @@ impl Dice {
     pub fn below(&mut self, limit: usize) -> usize {
         (self.next() % limit as u64) as usize
     }
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// A refusal in the form of the test files: its code, and what fills the names in its sentence.
+pub fn refusal(refused: &Refused) -> Value {
+    let facts = match refused {
+        Refused::NotCsv(OtherFile::Packed) => {
+            json!({"what": "an Excel workbook or another packed file"})
+        }
+        Refused::NotCsv(OtherFile::Pdf) => json!({"what": "a PDF"}),
+        Refused::NotCsv(OtherFile::Web) => json!({"what": "a web page or an XML file"}),
+        Refused::LettersBroken { letters, line } => json!({"letters": letters, "line": line}),
+        Refused::LettersMixed { line } | Refused::OpenQuote { line } => json!({"line": line}),
+        Refused::LettersNotExact(letters) => json!({"letters": letters}),
+        Refused::TooManyRows(rows) => json!({"rows": rows}),
+        Refused::TooManyColumns(columns) => json!({"columns": columns}),
+        Refused::TooManyCells(cells) => json!({"cells": cells}),
+        Refused::TextTooLong { row, column } => json!({"row": row, "column": column}),
+        _ => json!({}),
+    };
+    json!({"refused": refused.code(), "facts": facts})
+}
+
+/// Everything in `case` but the names in `but` must be in `got`, and nothing else.
+pub fn same(case: &Value, got: &Value, but: &[&str]) {
+    let mut want = case.clone();
+    for name in but {
+        want.as_object_mut().unwrap().remove(*name);
+    }
+    assert_eq!(&want, got, "{}", case["name"]);
+}
+
+/// How the test files name what a cell shows.
+pub fn look_name(look: Look) -> &'static str {
+    match look {
+        Look::Plain => "",
+        Look::Date => "date",
+        Look::Percent => "percent",
+        Look::Pad => "pad",
+        Look::Other => "other",
+        Look::Mark => "mark",
+    }
+}
+
+/// A CSV that is opened for the first time, on a Windows that says nothing.
+pub fn table(data: &[u8]) -> Result<Table, Refused> {
+    let how = Open::First {
+        system: None,
+        letters: None,
+        separator: None,
+    };
+    Table::open(data.to_vec(), how, &Limits::default())
+}
+
+pub fn line_end(end: LineEnd) -> &'static str {
+    match end {
+        LineEnd::None => "",
+        LineEnd::Lf => "\n",
+        LineEnd::Cr => "\r",
+        LineEnd::CrLf => "\r\n",
+    }
+}
+
+/// Every field with the sign behind it: together they are the file again.
+pub fn raw_rows(table: &Table) -> Vec<Vec<String>> {
+    let separator = table.separator.to_string();
+    let row = |(number, row): (usize, &RawRow)| {
+        let last = row.fields.len() - 1;
+        let behind = |column| {
+            if column == last {
+                line_end(row.end)
+            } else {
+                &separator
+            }
+        };
+        (0..=last)
+            .map(|column| table.raw(number, column).to_owned() + behind(column))
+            .collect()
+    };
+    table.rows.iter().enumerate().map(row).collect()
+}
+
+/// What file 2 and the first lines of file 10 say about a CSV.
+pub fn fields(table: &Table) -> Value {
+    let rows = 0..table.rows.len();
+    let raw: Vec<Vec<&str>> = rows
+        .clone()
+        .map(|row| {
+            (0..table.rows[row].fields.len())
+                .map(|column| table.raw(row, column))
+                .collect()
+        })
+        .collect();
+    let texts: Vec<Vec<_>> = rows.map(|row| table.texts(row).collect()).collect();
+    let mut fields = json!({
+        "separator": table.separator,
+        "prefix": table.prefix,
+        "head": table.head.map_or(-1, |head| head as i64),
+        "raw": raw,
+        "ends": table.rows.iter().map(|row| line_end(row.end)).collect::<Vec<_>>(),
+    });
+    if json!(texts) != json!(raw) {
+        fields["texts"] = json!(texts);
+    }
+    fields
 }

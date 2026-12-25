@@ -1,107 +1,119 @@
-//! `CORE.md`, chapter 4. The number functions. They have run against `4-numbers.json`
+//! The 15 digits that Excel keeps of a number, and what it shows of them. Chapter 4 of `docs/core.md`.
 
-/// 15 digits, as Excel keeps them: (minus, digits without zeros at the end, power). 0.30000000000000004 -> (false, "3", -1)
-fn fifteen(value: f64) -> (bool, String, i32) {
-    let text = format!("{:.14e}", value.abs());
-    let (digits, power) = text.split_once('e').unwrap();
-    let digits = digits.replace('.', "");
-    let digits = digits.trim_end_matches('0');
-    if digits.is_empty() {
-        (false, "0".into(), 0)
-    } else {
-        (value < 0.0, digits.into(), power.parse().unwrap())
-    }
+/// The value is `digits` with the point `decimals` places from the right: 13.5 is 135 and 1. No zeros at the end.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Fifteen {
+    minus: bool,
+    digits: u64,
+    decimals: i32,
 }
 
-/// The digits before and behind the point
-fn halves(digits: &str, power: i32) -> (String, String) {
-    let at = power + 1;
-    if at <= 0 {
-        return ("0".into(), "0".repeat(-at as usize) + digits);
-    }
-    let at = at as usize;
-    if digits.len() <= at {
-        (
-            digits.to_owned() + &"0".repeat(at - digits.len()),
-            String::new(),
-        )
-    } else {
-        (digits[..at].into(), digits[at..].into())
-    }
-}
-
-fn joined(minus: bool, whole: &str, rest: &str) -> String {
-    format!(
-        "{}{}{}{}",
-        if minus { "-" } else { "" },
-        whole,
-        if rest.is_empty() { "" } else { "." },
-        rest
-    )
-}
-
-/// At least `decimals` digits behind the point, and never fewer than the number has. 13.5, 2 -> 13.50. 13.456, 2 -> 13.456
-pub fn number_text(value: f64, decimals: usize) -> String {
-    let (minus, digits, power) = fifteen(value);
-    let (whole, mut rest) = halves(&digits, power);
-    if digits == "0" {
-        rest.clear();
-    }
-    while rest.len() < decimals {
-        rest.push('0');
-    }
-    joined(minus, &whole, &rest)
-}
-
-/// As Excel shows it: half goes away from zero, counted in the 15 digits. 1.005, 2 -> 1.01, and format!("{:.2}") says 1.00
-pub fn rounded(value: f64, decimals: usize) -> String {
-    let (minus, digits, power) = fifteen(value);
-    let (whole, rest) = halves(&digits, power);
-    let up = rest.as_bytes().get(decimals).is_some_and(|d| *d >= b'5');
-    let mut all: Vec<u8> = whole
-        .bytes()
-        .chain(rest.bytes().chain(std::iter::repeat(b'0')).take(decimals))
-        .collect();
-    if up {
-        let mut at = all.len();
-        loop {
-            if at == 0 {
-                all.insert(0, b'1');
-                break;
-            }
-            at -= 1;
-            if all[at] == b'9' {
-                all[at] = b'0'
-            } else {
-                all[at] += 1;
-                break;
-            }
+impl Fifteen {
+    /// 0.30000000000000004 becomes 0.3. An exact half goes to the even digit here, as in C and Python.
+    pub(crate) fn of(value: f64) -> Fifteen {
+        let text = format!("{:.14e}", value.abs());
+        let (digits, power) = text.split_once('e').unwrap_or((&text, "0"));
+        let mut digits: u64 = digits.replace('.', "").parse().unwrap_or(0);
+        let mut decimals = 14 - power.parse().unwrap_or(0);
+        if digits == 0 {
+            return Fifteen {
+                minus: false,
+                digits,
+                decimals: 0,
+            };
+        }
+        while digits.is_multiple_of(10) {
+            digits /= 10;
+            decimals -= 1;
+        }
+        Fifteen {
+            minus: value < 0.0,
+            digits,
+            decimals,
         }
     }
-    let minus = minus && all.iter().any(|d| *d != b'0'); // never -0.00
-    let all = String::from_utf8(all).unwrap();
-    let point = all.len() - decimals;
-    joined(minus, &all[..point], &all[point..])
+
+    pub(crate) fn places(self) -> usize {
+        usize::try_from(self.decimals).unwrap_or(0)
+    }
+
+    /// Such a number has a tail that nobody typed, like 1/3.
+    pub(crate) fn is_full(self) -> bool {
+        self.digits >= 100_000_000_000_000
+    }
+
+    /// 0.05 is 5 %.
+    pub(crate) fn times_100(self) -> Fifteen {
+        Fifteen {
+            decimals: if self.digits == 0 {
+                0
+            } else {
+                self.decimals - 2
+            },
+            ..self
+        }
+    }
+
+    /// At least `places` digits behind the point, and never fewer than the number has.
+    pub(crate) fn text(self, places: usize) -> String {
+        let places = places.max(self.places());
+        let zeros = usize::try_from(places as i64 - i64::from(self.decimals)).unwrap_or(0);
+        self.joined(self.digits.to_string() + &"0".repeat(zeros), places)
+    }
+
+    /// As Excel shows it: half goes away from zero.
+    pub(crate) fn rounded(self, places: usize) -> String {
+        if self.places() <= places {
+            return self.text(places);
+        }
+        let digits = u32::try_from(self.places() - places)
+            .ok()
+            .and_then(|cut| 10_u64.checked_pow(cut))
+            .map_or(0, |unit| {
+                self.digits / unit + u64::from(self.digits % unit >= unit / 2)
+            });
+        self.joined(digits.to_string(), places)
+    }
+
+    fn joined(self, digits: String, places: usize) -> String {
+        let minus = if self.minus && digits != "0" { "-" } else { "" };
+        let digits = format!("{digits:0>width$}", width = places + 1);
+        let (whole, rest) = digits.split_at(digits.len() - places);
+        let point = if rest.is_empty() { "" } else { "." };
+        format!("{minus}{whole}{point}{rest}")
+    }
 }
 
-/// (value, count of decimals), or None when the text would not come back exactly
+/// At least `decimals` digits behind the point, and never fewer than the number has: 13.5 with 2 is 13.50, 13.456 stays.
+pub fn number_text(value: f64, decimals: usize) -> String {
+    Fifteen::of(value).text(decimals)
+}
+
+/// As Excel shows it: half goes away from zero, counted in the 15 digits. 1.005 with 2 is 1.01, where `{:.2}` says 1.00.
+pub fn rounded(value: f64, decimals: usize) -> String {
+    Fifteen::of(value).rounded(decimals)
+}
+
+/// The value and its count of decimals, or `None` when Excel would not give this text back exactly.
 pub fn as_number(text: &str) -> Option<(f64, usize)> {
     let plain = text.strip_prefix('-').unwrap_or(text);
-    let (whole, rest) = plain
-        .split_once('.')
-        .map_or((plain, None), |(a, b)| (a, Some(b)));
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    if !digits(whole)
-        || whole.len() > 11
-        || whole.len() > 1 && whole.starts_with('0')
-        || rest.is_some_and(|r| !digits(r) || r.len() > 15)
-    {
+    let (whole, rest) = match plain.split_once('.') {
+        Some((_, "")) => return None,
+        Some((whole, rest)) => (whole, rest),
+        None => (plain, ""),
+    };
+    let is_digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let is_whole =
+        whole == "0" || !whole.is_empty() && !whole.starts_with('0') && whole.len() <= 11;
+    if !is_whole || !is_digits(whole) || !is_digits(rest) || rest.len() > 15 {
         return None;
     }
-    let rest = rest.unwrap_or("");
-    let all = format!("{whole}{rest}");
-    let all = all.trim_start_matches('0');
-    if all.len() > 15 || all.is_empty() && text.starts_with('-') {
+    let mut digits = whole
+        .bytes()
+        .chain(rest.bytes())
+        .skip_while(|digit| *digit == b'0');
+    let is_minus_zero = text.starts_with('-') && digits.clone().next().is_none();
+    if is_minus_zero || digits.nth(15).is_some() {
         return None;
     }
     let value: f64 = text.parse().ok()?;
