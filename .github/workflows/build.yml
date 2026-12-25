@@ -136,9 +136,9 @@ jobs:
         with:
           path: ${{ env.COMPILED }}
           key: >-
-            ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml')
+            ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml')
             }}-${{ contains('all pictures', inputs.only || 'all') && 'pictures' || 'program' }}
-          restore-keys: ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml') }}-
+          restore-keys: ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml') }}-
 
       # From here on every step runs, also when one before it has failed: one run shows everything.
       - name: Form of the code
@@ -204,6 +204,9 @@ jobs:
       - name: The whole way, with LibreOffice in the place of Excel
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all whole', inputs.only || 'all') }}
         run: python tests/windows/whole_way.py target/release/nomangle.exe --pictures pictures
+      - name: Three people and their CSV files
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all whole', inputs.only || 'all') }}
+        run: python tests/windows/three_people.py target/release/nomangle.exe --pictures pictures
 
       # Kept also when a test has failed. Else every run on a day with mistakes compiles and downloads everything again
       - name: Keep the compiled crates for the next time
