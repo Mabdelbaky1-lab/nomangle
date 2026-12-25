@@ -126,6 +126,8 @@ struct Known {
     watched: Option<(PathBuf, Vec<u8>)>,
     /// What our program can have read there. She may save again and again before it hears of it.
     read: HashSet<Vec<u8>>,
+    /// What has stood in the CSV itself. Her answer "Keep" means one of these, also when somebody else writes the CSV before she presses "Write".
+    had: HashSet<Vec<u8>>,
     is_closed: bool,
     /// She has taken something back, and since then she has not saved.
     is_back: bool,
@@ -299,6 +301,8 @@ impl Play {
             _ => watched.and_then(|(path, _)| self.pc.read(path)),
         };
         self.window.read.extend(workbook);
+        let csv = self.its_csv().and_then(|csv| self.pc.read(csv));
+        self.window.had.extend(csv);
         self.asked = Some((page, event));
     }
 
@@ -380,11 +384,10 @@ impl Play {
         let old = old.map_or(&[][..], |old| old);
         match (page.name, pressed) {
             ("undo" | "lost" | "check-after", Some(id::MAIN)) if was_there => Ok(()),
-            ("close-unwritten", Some(id::MAIN)) | ("conflict", Some(id::ANSWER)) => {
-                self.is_typed(old, new)
-            }
-            (name, Some(id::MAIN | id::ANSWER)) if name.starts_with("cannot-") => {
-                self.is_typed(old, new)
+            ("close-unwritten", Some(id::MAIN)) => self.is_typed(old, new),
+            (name, Some(id::MAIN)) if name.starts_with("cannot-") => self.is_typed(old, new),
+            (name, Some(id::ANSWER)) if name == "conflict" || name.starts_with("cannot-") => {
+                self.is_her_version(new)
             }
             ("changed-3" | "changed-300" | "unclear" | "sorted" | "columns", Some(id::MAIN)) => {
                 self.is_in_the_list(old, new, page)?;
@@ -406,6 +409,13 @@ impl Play {
         let is_typed = self.sheets().any(|sheet| sheet.is_in(new, old));
         let why = || format!("she has not typed {}", String::from_utf8_lossy(new));
         is_typed.then_some(()).ok_or_else(why)
+    }
+
+    /// A second file has all of her work. What she wants to keep was never in that file, but in the CSV when she was asked.
+    fn is_her_version(&self, new: &[u8]) -> Result<(), String> {
+        let had = self.window.had.iter();
+        let mut typed = had.map(|old| self.is_typed(old, new));
+        typed.find(Result::is_ok).unwrap_or(self.is_typed(&[], new))
     }
 
     /// The old CSV with every line of the list is the new one. So nothing was written that she could not see.
