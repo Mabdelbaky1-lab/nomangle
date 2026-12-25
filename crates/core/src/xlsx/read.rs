@@ -10,15 +10,6 @@ pub enum Value {
     Error(Option<String>),
     Date(String),
 } // Error(None): a formula without a result
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Look {
-    Plain,
-    Date,
-    Percent,
-    Pad,
-    Other,
-    Mark,
-}
 #[derive(Clone, PartialEq, Debug)]
 pub struct Cell {
     pub value: Value,
@@ -64,10 +55,4 @@ impl Workbook {
     pub fn sheet(&self, number: usize) -> Result<Sheet, Refused> {
         todo!()
     }
-}
-pub fn look_of(form: &str) -> (Look, Option<usize>) {
-    todo!()
-}
-pub fn plain_text(text: &str) -> String {
-    todo!()
 }

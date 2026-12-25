@@ -6,12 +6,18 @@ use crate::world::{Lang, World};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
+    /// Without a command: the window. Nothing for the terminal.
     Window(Option<PathBuf>),
     Check(PathBuf),
-    Undo { file: PathBuf, list: bool },
+    Undo {
+        file: PathBuf,
+        list: bool,
+    },
     Remove,
     Help,
     Version,
+    /// Something else was typed.
+    Unknown,
 }
 
 /// -> the text for the terminal and the number at the end: 0 done, 1 wrong command, 2 nothing touched, 3 unexpected.
