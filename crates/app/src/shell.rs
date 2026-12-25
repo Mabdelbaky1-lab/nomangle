@@ -75,8 +75,10 @@ fn excel() -> Option<PathBuf> {
     Some(path.trim_matches('"').into())
 }
 
-/// The program for .xlsx, by the name that a person knows. `None`: this PC has none.
-pub fn program_for_workbooks() -> Option<String> {
+/// The program for files with this end of their names, by the name that a person knows. `None`: this PC has none.
+pub fn program_for(extension: &str) -> Option<String> {
+    let _com = Com::start(); // without it Windows gives only a name that somebody has asked for before, and else "not found"
+    let extension = HSTRING::from(extension);
     let mut letters = [0_u16; 260];
     let mut size = letters.len() as u32;
     // SAFETY: Windows writes at most `size` letters. Without the flag it can name its own window for choosing a program
@@ -84,7 +86,7 @@ pub fn program_for_workbooks() -> Option<String> {
         AssocQueryStringW(
             ASSOCF_INIT_IGNOREUNKNOWN,
             ASSOCSTR_FRIENDLYAPPNAME,
-            w!(".xlsx"),
+            &extension,
             PCWSTR::null(),
             Some(PWSTR(letters.as_mut_ptr())),
             &mut size,

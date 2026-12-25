@@ -166,7 +166,7 @@ impl World for Real {
     }
 
     fn program(&self) -> Option<String> {
-        shell::program_for_workbooks()
+        shell::program_for(".xlsx")
     }
 
     fn held(&self, workbook: &Path) -> Held {
