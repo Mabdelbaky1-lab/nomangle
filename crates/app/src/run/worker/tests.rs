@@ -336,6 +336,8 @@ fn a_window_that_is_closed_in_the_middle_asks_its_question_afterwards() {
     running.mail.send(Mail::Close).unwrap(); // the person has clicked twice
     running.tell(press(4, id::ANSWER));
     assert_eq!(running.all(), ["Appear", "End(4)"]);
+    let answers = running.heard();
+    assert!(!answers.contains(&press(4, id::HARMLESS)), "{answers:?}"); // a question waits for the person
 }
 
 #[test]
@@ -388,6 +390,18 @@ fn what_the_person_does_in_the_middle_of_the_work_is_heard_afterwards_in_its_ord
     assert_eq!(running.next(), "changed-3");
     sleep(milliseconds(100));
     assert_eq!(running.heard()[2..], done);
+}
+
+#[test]
+fn a_save_that_was_faster_than_our_first_look_is_a_save_too() {
+    let pc = Shared::new();
+    pc.save("new");
+    let running = Running::new(pc, Some("list.csv"), |event| match event {
+        Event::Open(_) => vec![Act::Watch("list.csv.xlsx".into())],
+        Event::Saved(_) => vec![page("changed-3", 1), Act::End(0)],
+        _ => vec![],
+    });
+    assert_eq!(running.all(), ["changed-3", "End(0)"]);
 }
 
 #[test]
