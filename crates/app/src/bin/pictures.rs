@@ -4,6 +4,7 @@
 //! nomangle-pictures --list                                             the names of all windows
 //! nomangle-pictures --check                                            does every text fit, in both languages and at every scale?
 //! nomangle-pictures changed-3 --lang ar --theme dark --scale 150       shows one window until it is closed
+//! nomangle-pictures changed-3 --lang ar --plain                        the same page in the plain window. Its colours and its size come from Windows
 //! ```
 
 #[cfg(not(windows))]
@@ -25,12 +26,15 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(windows)]
 mod on_windows {
+    use std::cell::OnceCell;
     use std::error::Error;
+    use std::rc::{Rc, Weak};
 
     use lexopt::prelude::*;
     use nomangle_app::kit::face::{Face, Said};
     use nomangle_app::kit::layout::{Scale, lay_out, problems};
     use nomangle_app::kit::look::Look;
+    use nomangle_app::kit::plain::Plain;
     use nomangle_app::kit::theme::Theme;
     use nomangle_app::kit::window::{self, Fixed, Window};
     use nomangle_flow::page::{NAMES, Page};
@@ -46,14 +50,11 @@ mod on_windows {
 
     pub fn run() -> Answer {
         let mut given = lexopt::Parser::from_env();
-        let (mut name, mut lang, mut fixed) = (
-            None,
-            Lang::En,
-            Fixed {
-                theme: Some(Theme::Light),
-                scale: Some(Scale(96)),
-            },
-        );
+        let (mut name, mut lang, mut is_plain) = (None, Lang::En, false);
+        let mut fixed = Fixed {
+            theme: Some(Theme::Light),
+            scale: Some(Scale(96)),
+        };
         while let Some(word) = given.next()? {
             match word {
                 Long("list") => return list(),
@@ -61,16 +62,17 @@ mod on_windows {
                 Long("lang") => lang = given.value()?.parse_with(lang_of)?,
                 Long("theme") => fixed.theme = Some(given.value()?.parse_with(theme_of)?),
                 Long("scale") => fixed.scale = Some(scale_of(given.value()?.parse()?)),
+                Long("plain") => is_plain = true,
                 Value(word) if name.is_none() => name = Some(word.string()?),
                 other => return Err(other.unexpected().into()),
             }
         }
         let name = name.ok_or("Which window? --list says their names.")?;
-        show(
-            page_of(&name, lang).ok_or("There is no window with this name.")?,
-            lang,
-            fixed,
-        )
+        let page = page_of(&name, lang).ok_or("There is no window with this name.")?;
+        match is_plain {
+            true => show_in_the_plain_window(page, lang),
+            false => show(page, lang, fixed),
+        }
     }
 
     fn lang_of(word: &str) -> Result<Lang, &'static str> {
@@ -151,5 +153,21 @@ mod on_windows {
         window.run();
         window.close();
         Ok(())
+    }
+
+    fn show_in_the_plain_window(page: Page, lang: Lang) -> Answer {
+        let closed = Said::Event(Event::Press(page.turn, page.close));
+        let known: Rc<OnceCell<Weak<Plain>>> = Rc::default();
+        let itself = known.clone();
+        let window = Plain::new(lang, move |said| {
+            if said == closed
+                && let Some(window) = known.get().and_then(Weak::upgrade)
+            {
+                window.close();
+            }
+        });
+        let _ = itself.set(Rc::downgrade(&window)); // it is empty until here
+        window.show(page.into())?;
+        Ok(window.run()?)
     }
 }

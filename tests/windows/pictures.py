@@ -1,4 +1,5 @@
 """Takes a picture of every window of NoMangle, in English and Arabic, light, dark and in high contrast, at 100, 125, 150 and 200 percent.
+And of every page in the plain window: the box of Windows that is there for the day on which our own window cannot be made. On a usual day nobody sees it.
 
     python tests/windows/pictures.py target/release/nomangle-pictures.exe pictures [NAME,NAME]
 
@@ -6,7 +7,7 @@ With names only these windows: quicker while one of them is being made. Without 
 
 nomangle-pictures.exe is made only for this (feature "pictures"): the same windows from the same code, filled with invented data.
 It is not in the download. It knows:  --list (names of the windows)   --check (does every text fit, in both languages, at every size?)
-and NAME --lang en --theme light --scale 100 (shows one window until it is closed).
+and NAME --lang en --theme light --scale 100 (shows one window until it is closed) or NAME --lang en --plain.
 The page index.html shows all pictures side by side, so that one look is enough.
 
 Then a trap for Arabic PCs: there Windows may draw the digits 123 of a text as Arabic digits. In a list that promises to show what
@@ -26,7 +27,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import win                                                                          # noqa: E402
 
-LOOKS = [('light', 100), ('dark', 100), ('light', 125), ('light', 150), ('light', 200)]
+LOOKS = [('light', 100), ('dark', 100), ('light', 125), ('light', 150), ('light', 200), ('plain', 100)]
 CONTRAST = [('contrast', 100)]                                                      # needs a Windows that is set like this, so they come last
 BOTH = ('en', 'ar')
 
@@ -35,10 +36,15 @@ def file_of(name, language, theme, scale):
     return '%s-%s-%s-%d' % (name, language, theme, scale)
 
 
+def command(exe, name, language, theme, scale):
+    how = ['--plain'] if theme == 'plain' else ['--theme', theme, '--scale', str(scale)]
+    return [str(exe), name, '--lang', language] + how
+
+
 def one(exe, folder, name, language, theme, scale, read=False):
     """read: also write down what a screen reader gets, and see whether the picture shows what stands on the screen"""
     file = file_of(name, language, theme, scale)
-    shown = win.start([exe, name, '--lang', language, '--theme', theme, '--scale', scale])
+    shown = win.start(command(exe, name, language, theme, scale))
 
     def look():
         assert shown.running(), '%s ended without a window' % file
@@ -62,9 +68,8 @@ def one(exe, folder, name, language, theme, scale, read=False):
 
 def why(exe, name, language, theme, scale):
     """the same window once more, and this time somebody listens to what the program says, and to what Windows says about its end"""
-    command = [str(exe), name, '--lang', language, '--theme', theme, '--scale', str(scale)]
     try:
-        told = subprocess.run(command, capture_output=True, timeout=5)
+        told = subprocess.run(command(exe, name, language, theme, scale), capture_output=True, timeout=5)
     except subprocess.TimeoutExpired:
         return 'it runs and says nothing'
     time.sleep(2)                                                                   # Windows writes its report after the end
@@ -188,7 +193,7 @@ def take(exe, folder, names, looks):
         wrong = 0
         for (theme, scale), language in itertools.product(looks, BOTH):
             try:
-                one(exe, folder, name, language, theme, scale, read=(theme, scale) == ('light', 100))
+                one(exe, folder, name, language, theme, scale, read=(theme, scale) in (('light', 100), ('plain', 100)))
             except (AssertionError, OSError) as reason:
                 wrong += 1
                 file = file_of(name, language, theme, scale)
