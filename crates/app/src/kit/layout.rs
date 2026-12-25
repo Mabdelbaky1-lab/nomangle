@@ -939,19 +939,31 @@ mod tests {
                 Font::Large => 20,
                 Font::Code => 17,
             });
-            let letter = line * 2 / 5;
-            let (mut lines, mut used, mut widest) = (1, 0, 0);
-            for word in text.split(' ') {
-                let word = letter * word.chars().count() as i32;
-                if used > 0 && used + letter + word > width {
-                    lines += 1;
-                    used = 0;
-                }
-                used += word + if used > 0 { letter } else { 0 };
-                widest = widest.max(used);
-            }
-            (widest, lines * line)
+            in_lines(text, line * 2 / 5, line, width)
         }
+    }
+
+    /// Every letter is one point wide, so that a whole word fits into two.
+    struct Narrow;
+
+    impl Ruler for Narrow {
+        fn measure(&self, _: Font, text: &str, width: i32) -> (i32, i32) {
+            in_lines(text, 1, 15, width)
+        }
+    }
+
+    fn in_lines(text: &str, letter: i32, line: i32, width: i32) -> (i32, i32) {
+        let (mut lines, mut used, mut widest) = (1, 0, 0);
+        for word in text.split(' ') {
+            let word = letter * word.chars().count() as i32;
+            if used > 0 && used + letter + word > width {
+                lines += 1;
+                used = 0;
+            }
+            used += word + if used > 0 { letter } else { 0 };
+            widest = widest.max(used);
+        }
+        (widest, lines * line)
     }
 
     fn every_page() -> impl Iterator<Item = (String, Page)> {
@@ -1017,6 +1029,14 @@ mod tests {
         ); // an empty line, and on top of the headline
         assert_eq!(broken(Part::Button(0), |area| area.x += 20).len(), 1); // on top of the next one
         assert_eq!(broken(Part::Button(1), |area| area.x += 20).len(), 1); // outside of the window
+
+        let one_word = Page {
+            headline: "x".repeat(200),
+            ..page.clone()
+        };
+        let layout = lay_out(&one_word, &Rough(scale), scale, None);
+        let found = problems(&one_word, &layout, &Rough(scale), scale);
+        assert_eq!(found.len(), 1, "{found:?}"); // it is not too high, only too wide
     }
 
     #[test]
@@ -1209,21 +1229,65 @@ mod tests {
     /// A sentence of two lines had got two points more than it was measured for. Then Windows put it into one, and an empty line was left.
     #[test]
     fn a_sentence_has_as_many_lines_as_its_place() {
-        let (mut page, scale) = (
-            samples::page("cannot-quote", Lang::En).expect("a page"),
-            Scale(96),
-        );
-        for (width, words) in (470..482).flat_map(|width| (1..100).map(move |words| (width, words)))
-        {
+        let mut page = samples::page("cannot-quote", Lang::En).expect("a page");
+        let mut check = |ruler: &dyn Ruler, width, words| {
             page.width = width;
             page.lines = vec![Text {
                 text: "a ".repeat(words) + "a",
                 ..Text::default()
             }];
-            let layout = lay_out(&page, &Rough(scale), scale, None);
-            let found = problems(&page, &layout, &Rough(scale), scale);
+            let layout = lay_out(&page, ruler, Scale(96), None);
+            let found = problems(&page, &layout, ruler, Scale(96));
             assert!(found.is_empty(), "{width}, {words} words: {found:?}");
+        };
+        for width in 470..482 {
+            (1..100).for_each(|words| check(&Rough(Scale(96)), width, words));
+            (180..220).for_each(|words| check(&Narrow, width, words));
         }
+    }
+
+    #[test]
+    fn a_window_with_few_words_is_as_high_as_its_sign() {
+        let mut page = samples::page("written", Lang::En).expect("a page");
+        page.lines = vec![];
+        let layout = lay_out(&page, &Rough(Scale(96)), Scale(96), None);
+        let (sign, strip) = (layout.sign.expect("a sign"), layout.strip.expect("a strip"));
+        assert!(place(&layout, Part::Headline).bottom() < sign.bottom());
+        assert_eq!(strip, sign.bottom() + 16);
+    }
+
+    #[test]
+    fn a_link_below_a_list_needs_no_other_words_beside_it() {
+        let mut page = samples::page("home", Lang::En).expect("a page");
+        page.tick = None;
+        let layout = lay_out(&page, &Rough(Scale(96)), Scale(96), None);
+        let (list, link) = (
+            place(&layout, Part::List),
+            place(&layout, Part::SmallLink(0)),
+        );
+        assert_eq!(link.y, list.bottom() + 1 + 7);
+        assert_eq!(layout.strip, Some(link.bottom() + 8));
+    }
+
+    #[test]
+    fn links_that_find_no_room_beside_the_buttons_stand_above_them() {
+        let mut page = samples::page("pc", Lang::En).expect("a page");
+        let is_above = |page: &Page| {
+            let layout = lay_out(page, &Rough(Scale(96)), Scale(96), None);
+            let found = problems(page, &layout, &Rough(Scale(96)), Scale(96));
+            assert!(found.is_empty(), "{found:?}");
+            place(&layout, Part::Foot(0)).bottom() <= place(&layout, Part::Button(0)).y
+        };
+        page.foot[0].text = "Remove".into();
+        assert!(!is_above(&page));
+        page.foot[0].text = "Remove everything that stands in Windows".into();
+        assert!(is_above(&page));
+    }
+
+    #[test]
+    fn a_button_shows_one_sign_for_two() {
+        assert_eq!(without_alt("&Save R&&D"), "Save R&D");
+        assert_eq!(without_alt("&&&Both"), "&Both");
     }
 
     #[test]
@@ -1325,6 +1389,8 @@ mod tests {
 
         list.rows[1].cells[1].text = "x".repeat(200);
         assert_eq!(widths(&list), by_share, "it is cut in any case");
+        list.rows[1].cells[0].text = "1048576".into();
+        assert_eq!(widths(&list)[0], 16 + 7 * 6 + 7, "and no number ever is");
     }
 
     #[test]
