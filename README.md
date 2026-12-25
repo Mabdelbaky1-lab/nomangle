@@ -176,7 +176,7 @@ Somebody changes one price of your project in Excel. With NoMangle, `git diff` s
 
 `check` shows what Excel alone would do to a file. It only reads:
 
-<!-- REPEAT 7: the real output -->
+<!-- REPEAT 7: the real output, and the two ways to wait for it -->
 
 ```
 > nomangle check sample-products.csv
@@ -200,6 +200,8 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | `nomangle remove` | delete the entry under **Open with** and the settings |
 
 The output is in English; `--lang ar` switches to Arabic. Exit codes: 0 done, 1 wrong command, 2 not possible and the file was not touched, 3 a mistake in NoMangle, 4 changes that are not written yet.
+
+A terminal does not wait for a program with windows. In a script write `start /wait nomangle check FILE.csv`, in PowerShell `nomangle check FILE.csv | Out-Host`.
 
 ## Check the download
 

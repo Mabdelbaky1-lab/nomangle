@@ -187,7 +187,7 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 </div>
 
-<!-- REPEAT 7: the real output -->
+<!-- REPEAT 7: the real output, and the two ways to wait for it -->
 
 ```
 > nomangle check sample-products.csv
@@ -213,6 +213,8 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | <code dir="ltr">nomangle remove</code> | حذف المدخل من «فتح باستخدام» مع الإعدادات |
 
 مخرجات الأوامر بالإنجليزية لأن بعض نوافذ الأوامر تعكس ترتيب الحروف العربية. أضف <code dir="ltr">--lang ar</code> لتظهر بالعربية. ورموز الخروج هي: 0 تم الأمر، و1 أمر غير معروف، و2 لم يكن ممكنًا ولم يُمس الملف، و3 خطأ في NoMangle نفسه، و4 تغييرات لم تُحفظ بعد.
+
+ولا تنتظر نافذة الأوامر انتهاء برنامج له نوافذ. فاكتب في ملفات الأوامر <code dir="ltr">start /wait nomangle check FILE.csv</code>، وفي PowerShell اكتب <code dir="ltr">nomangle check FILE.csv | Out-Host</code>.
 
 ## التحقق من الملف
 

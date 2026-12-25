@@ -32,8 +32,8 @@ def on_the_button(text):
 
 
 def commands(page):
-    """Every command of ours that stands on a page as code"""
-    return {a or b for a, b in re.findall(r'`(nomangle [^`]*)`|<code dir="ltr">(nomangle [^<]*)</code>', page)}
+    """Every command of ours that stands on a page as code, without what a terminal does with its output"""
+    return {(a or b).split(' | ')[0] for a, b in re.findall(r'`(nomangle [^`]*)`|<code dir="ltr">(nomangle [^<]*)</code>', page)}
 
 
 def main():
