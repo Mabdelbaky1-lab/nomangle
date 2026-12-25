@@ -151,6 +151,11 @@ fn used_bytes(data: &[u8]) -> Vec<u8> {
         .collect()
 }
 
+/// This old alphabet would give back the file exactly.
+pub(crate) fn fits(data: &[u8], letters: Alphabet) -> bool {
+    OLD.map(Alphabet::Windows).contains(&letters) && gives_back(&used_bytes(data), letters)
+}
+
 fn gives_back(used: &[u8], letters: Alphabet) -> bool {
     decode(used, letters).is_ok_and(|text| encode(&text, letters).as_deref() == Ok(used))
 }
