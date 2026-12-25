@@ -17,7 +17,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import win                                                                          # noqa: E402
 from first_start import entries                                                     # noqa: E402
-from like_excel import LATER, WRITE, NoMangle                                       # noqa: E402
+from like_excel import LATER, WRITE, NoMangle, terminal                              # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROGRAM = pathlib.Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'LibreOffice' / 'program'
@@ -48,12 +48,6 @@ def office(*steps):
     done = subprocess.run([str(PROGRAM / 'python.exe'), str(HERE / 'office.py'), str(page)], env=around, capture_output=True, timeout=300)
     assert done.returncode == 0, 'LibreOffice, %s: %s' % (steps, done.stderr.decode('utf-8', 'replace')[-600:])
     return [json.loads(line) for line in done.stdout.decode('utf-8').splitlines() if line.startswith('[')]
-
-
-def terminal(exe, home, *words):
-    """for the commands that write into the terminal. -> exit code and text"""
-    done = subprocess.run([str(exe)] + [str(w) for w in words], env=dict(os.environ, NOMANGLE_HOME=str(home)), capture_output=True, timeout=60)
-    return done.returncode, done.stdout.decode('utf-8')
 
 
 def way(exe, csv, folder, language, pictures, running):

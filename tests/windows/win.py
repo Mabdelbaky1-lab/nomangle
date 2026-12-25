@@ -37,6 +37,8 @@ if WINDOWS:
             (dwm, 'DwmGetWindowAttribute', ctypes.c_long, (H, D, P, D)), (kernel, 'CloseHandle', B, (H,)),
             (user, 'DrawTextW', ctypes.c_int, (H, W, ctypes.c_int, P, wintypes.UINT)), (gdi, 'CreateFontW', H, (ctypes.c_int,) * 5 + (D,) * 8 + (W,)),
             (kernel, 'WaitForSingleObject', D, (H, D)), (kernel, 'GetExitCodeProcess', B, (H, P)), (kernel, 'TerminateProcess', B, (H, wintypes.UINT)),
+            (kernel, 'OpenProcess', H, (D, B, D)), (kernel, 'CreateFileW', H, (W, D, D, P, D, D, H)), (kernel, 'DeleteFileW', B, (W,)),
+            (kernel, 'MoveFileW', B, (W, W)), (kernel, 'ReplaceFileW', B, (W, W, W, D, P, P)), (user, 'IsIconic', B, (H,)),
             (kernel, 'LocalFree', H, (H,)), (adv, 'SaferCreateLevel', B, (D, D, D, P, P)), (adv, 'SaferCloseLevel', B, (H,)),
             (adv, 'SaferComputeTokenFromLevel', B, (H, H, P, D, P)), (adv, 'ConvertStringSidToSidW', B, (W, P)), (adv, 'GetLengthSid', D, (P,)),
             (adv, 'SetTokenInformation', B, (H, ctypes.c_int, P, D)),
@@ -73,9 +75,12 @@ def new_folder(name):
 
 
 def keep(place):
-    """copies the folder of a test, with the log of the program, to where the workflow collects it"""
+    """copies the folder of a test, with the log of the program, to where the workflow collects it. Nobody looks into the long files"""
+    def long_ones(folder, names):
+        return [name for name in names if os.path.isfile(os.path.join(folder, name)) and os.path.getsize(os.path.join(folder, name)) > 500000]
+
     if os.environ.get('NM_KEEP'):
-        shutil.copytree(str(place), os.path.join(os.environ['NM_KEEP'], place.name), dirs_exist_ok=True)
+        shutil.copytree(str(place), os.path.join(os.environ['NM_KEEP'], place.name), ignore=long_ones, dirs_exist_ok=True)
 
 
 # ---------------------------------------------------------------- start as a normal user
@@ -175,6 +180,13 @@ def text(window):
     words, answer = ctypes.create_unicode_buffer(4096), ctypes.c_size_t()
     user.SendMessageTimeoutW(window, 0x000D, 4096, words, 2, 2000, ctypes.byref(answer))
     return words.value
+
+
+def program_of(window):
+    """-> the program that a window belongs to, when we have not started it ourselves"""
+    pid = wintypes.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(pid))
+    return Program(need(kernel.OpenProcess(0x101001, False, pid.value), 'OpenProcess'), pid.value)          # wait for its end, ask for its number, stop it
 
 
 def control(window, number):
