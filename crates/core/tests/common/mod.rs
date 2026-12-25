@@ -84,6 +84,19 @@ pub fn workbook(parts: &Value) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+/// The parts of a workbook as texts, in their order.
+pub fn parts_of(book: &[u8]) -> Vec<(String, String)> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(book)).unwrap();
+    let count = zip.len();
+    let part = |number| {
+        let mut part = zip.by_index(number).unwrap();
+        let mut text = String::new();
+        part.read_to_string(&mut text).unwrap();
+        (part.name().unwrap().into_owned(), text)
+    };
+    (0..count).map(part).collect()
+}
+
 /// A CSV in a case: `csv` as text, or `csv64`.
 pub fn bytes_of(case: &Value, name: &str) -> Vec<u8> {
     match case[name].as_str() {
