@@ -1,4 +1,4 @@
-//! Steps 1 to 6: which rows belong together. Every step only looks at the rows that are still free
+//! Steps 1 to 6: which rows belong together. Every step only looks at the rows that are still free.
 
 use std::cmp::Reverse;
 use std::collections::{HashMap, VecDeque};
