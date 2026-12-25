@@ -163,8 +163,9 @@ impl World for Real {
     }
 
     fn holder(&self, file: &Path) -> Option<String> {
-        let others = others_with(file).ok()?;
-        others.into_iter().next().map(|other| other.name)
+        let mut holders = files::holders(file).ok()?.into_iter();
+        let other = holders.find(|holder| holder.process != std::process::id())?;
+        Some(other.name)
     }
 
     fn pass_mark(&self, from: &Path, to: &Path) -> bool {
@@ -247,32 +248,28 @@ pub fn has_owner_file(workbook: &Path) -> bool {
 /// can be true: nobody has the file in the middle of a save, and a virus scanner, the search of Windows or a cloud folder has it too, above all when it is
 /// new. So that has to last before it counts, or we would miss that Excel is open, or wait for the end of a program that was never there.
 pub fn held(workbook: &Path) -> Held {
-    const MOMENTS: u32 = 5;
-    let mut is_held = false;
-    for moment in 0..MOMENTS {
-        if moment > 0 {
-            sleep(Duration::from_millis(200));
-        }
-        is_held = match others_with(workbook) {
-            Err(_) => return Held::Unknown,
-            Ok(others) => !others.is_empty(),
-        };
-        if is_held == has_owner_file(workbook) {
+    const MORE_LOOKS: u32 = 4;
+    let look = || (is_open_elsewhere(workbook).ok(), has_owner_file(workbook));
+    let (mut is_open, mut has_owner) = look();
+    for _ in 0..MORE_LOOKS {
+        if is_open == Some(has_owner) {
             break;
         }
+        sleep(Duration::from_millis(200));
+        (is_open, has_owner) = look();
     }
-    match is_held {
-        true => Held::Yes,
+    match is_open {
+        Some(true) => Held::Yes,
         // The program is gone and has left its owner file. Only for a file on a server this can be wrong: nobody tells us who has it there
-        false if has_owner_file(workbook) && files::is_on_a_server(workbook) => Held::Unknown,
-        false => Held::No,
+        Some(false) if !has_owner || !files::is_on_a_server(workbook) => Held::No,
+        _ => Held::Unknown,
     }
 }
 
-fn others_with(file: &Path) -> io::Result<Vec<files::Holder>> {
-    let mut holders = files::holders(file)?;
-    holders.retain(|holder| holder.process != std::process::id());
-    Ok(holders)
+/// In this program itself does not count: the watcher reads the workbook too.
+fn is_open_elsewhere(file: &Path) -> io::Result<bool> {
+    let processes = files::processes_with(file)?;
+    Ok(processes.iter().any(|one| *one != std::process::id()))
 }
 
 /// A file can be missing because everything around it is: the stick was pulled out, or the network is gone.
@@ -494,7 +491,7 @@ mod tests {
         let workbook = folder.0.join("list.csv.xlsx");
         fs::write(&workbook, "x").unwrap();
         let scanner = Editor::open(&workbook);
-        assert!(!others_with(&workbook).unwrap().is_empty());
+        assert!(is_open_elsewhere(&workbook).unwrap());
         std::thread::scope(|scope| {
             scope.spawn(|| {
                 sleep(Duration::from_millis(300));

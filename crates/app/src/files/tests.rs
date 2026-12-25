@@ -1,6 +1,7 @@
 //! What a real Windows does, with real files in folders of their own. Two tests need an administrator, because they make a network folder.
 
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -371,6 +372,53 @@ fn windows_says_who_has_a_file_open() {
     assert!(!found[0].name.is_empty());
     drop(held);
     assert_eq!(holders(&csv).unwrap(), []);
+}
+
+#[test]
+fn windows_says_which_processes_have_a_file_open() {
+    let folder = Folder::new("processes");
+    let long = folder
+        .0
+        .join("many letters ".repeat(9).trim())
+        .join("and more ".repeat(12).trim());
+    fs::create_dir_all(&long).unwrap();
+    for folder in [&folder.0, &long] {
+        let workbook = folder.join("list.csv.xlsx");
+        let processes = || processes_with(&workbook).unwrap();
+        assert!(processes().is_empty(), "there is no such file");
+        fs::write(&workbook, "a").unwrap();
+        assert!(processes().is_empty());
+        let held = File::open(&workbook).unwrap();
+        assert_eq!(processes(), [std::process::id()]);
+        drop(held);
+        assert!(processes().is_empty());
+    }
+}
+
+/// An error at this moment is a message that frightens the person in the middle of a save.
+#[test]
+fn a_program_that_opens_its_workbook_does_not_notice_the_question() {
+    let folder = Folder::new("unnoticed");
+    let workbook = folder.0.join("list.csv.xlsx");
+    fs::write(&workbook, "a").unwrap();
+    let is_over = AtomicBool::new(false);
+    let as_excel_does = || {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(FILE_SHARE_READ.0)
+            .open(&workbook)
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            while !is_over.load(Ordering::Relaxed) {
+                processes_with(&workbook).unwrap();
+            }
+        });
+        let errors = (0..50_000).filter(|_| as_excel_does().is_err()).count();
+        is_over.store(true, Ordering::Relaxed);
+        assert_eq!(errors, 0);
+    });
 }
 
 #[test]

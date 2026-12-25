@@ -1,7 +1,7 @@
 //! What Windows does with our files. Every step waits up to three seconds for other programs, and every error keeps the number of Windows.
 //! What the numbers mean stands in `trouble.rs`.
 
-use std::ffi::OsString;
+use std::ffi::{OsString, c_void};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::windows::ffi::OsStrExt;
@@ -9,7 +9,9 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::{Component, Path, PathBuf, Prefix};
 
-use windows::Win32::Foundation::{ERROR_MORE_DATA, HANDLE, HLOCAL, LocalFree, WIN32_ERROR};
+use windows::Win32::Foundation::{
+    ERROR_MORE_DATA, HANDLE, HLOCAL, LocalFree, NTSTATUS, WIN32_ERROR,
+};
 use windows::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
 use windows::Win32::Security::Authorization::{
     ConvertSecurityDescriptorToStringSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1,
@@ -17,6 +19,7 @@ use windows::Win32::Security::Authorization::{
 };
 use windows::Win32::Security::{DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR};
 use windows::Win32::Storage::FileSystem::*;
+use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::Win32::System::RestartManager::*;
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -309,6 +312,44 @@ fn mark_of(file: &Path) -> PathBuf {
     name.into()
 }
 
+/// The processes on this PC that have the file open. An empty list means: nobody that Windows knows of. A server does not tell who has a file there.
+///
+/// Nobody notices this question. A handle that only looks at the attributes does not count when Windows decides who may open a file, so Excel can take its
+/// workbook in the same moment.
+pub fn processes_with(file: &Path) -> io::Result<Vec<u32>> {
+    const PROCESSES_USING_THE_FILE: i32 = 47; // `FileProcessIdsUsingFileInformation`
+    const MOST: usize = 1000; // for more than these Windows answers with an error
+    #[repr(C)]
+    struct Answer {
+        count: u32,
+        processes: [usize; MOST],
+    }
+    windows::core::link!("ntdll.dll" "system" fn NtQueryInformationFile(file: HANDLE, done: *mut IO_STATUS_BLOCK, answer: *mut c_void, bytes: u32, question: i32) -> NTSTATUS);
+
+    let file = match open_only_for(FILE_READ_ATTRIBUTES, file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        file => file?,
+    };
+    let mut done = IO_STATUS_BLOCK::default();
+    let mut answer = Answer {
+        count: 0,
+        processes: [0; MOST],
+    };
+    // SAFETY: the file is open until the end of this function, and Windows gets the true size of `answer` and writes no more than that
+    let status = unsafe {
+        NtQueryInformationFile(
+            HANDLE(file.as_raw_handle()),
+            &mut done,
+            (&raw mut answer).cast(),
+            size_of::<Answer>() as u32,
+            PROCESSES_USING_THE_FILE,
+        )
+    };
+    numbered(status.ok())?;
+    let processes = answer.processes.iter().take(answer.count as usize);
+    Ok(processes.map(|process| *process as u32).collect())
+}
+
 /// A program that has a file open.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Holder {
@@ -317,8 +358,9 @@ pub struct Holder {
     pub name: String,
 }
 
-/// The programs on this PC that have the file open. An empty list means: nobody that Windows knows of. A server does not tell who has a file there, and with
-/// a path of more than 260 letters Windows finds nobody.
+/// The same with the names of the programs. With a path of more than 260 letters Windows finds nobody.
+///
+/// Never for a workbook: for a part of a millisecond this question stands in the way of who opens the file, and Excel does that at the end of each save.
 pub fn holders(file: &Path) -> io::Result<Vec<Holder>> {
     let (mut session, mut key) = (0, [0_u16; CCH_RM_SESSION_KEY as usize + 1]);
     // SAFETY: `key` is as long as Windows asks. The session is ended whatever comes in between: one person can have only 64 of them

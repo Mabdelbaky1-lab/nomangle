@@ -71,7 +71,7 @@ impl Hands for ThisPc {
 
     /// Never by opening it once more: Excel would ask whether the changes shall be thrown away.
     fn bring_to_the_front(&self, workbook: &Path) {
-        let holders = files::holders(workbook).unwrap_or_default();
+        let processes = files::processes_with(workbook).unwrap_or_default();
         let name = workbook.file_stem().unwrap_or_default().to_string_lossy(); // Windows may hide the end of a name in the title
         let shows_it = |window| {
             let mut process = 0;
@@ -80,9 +80,7 @@ impl Hands for ThisPc {
                 GetWindowThreadProcessId(window, Some(&mut process));
                 IsWindowVisible(window).as_bool()
             };
-            is_seen
-                && holders.iter().any(|holder| holder.process == process)
-                && text_of(window).contains(&*name)
+            is_seen && processes.contains(&process) && text_of(window).contains(&*name)
         };
         if let Some(window) = first_window(shows_it) {
             // SAFETY: only a handle. Our own window has come to the front just now, so we may give this place away
