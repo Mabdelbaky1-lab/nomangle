@@ -168,7 +168,7 @@ def sources(end, rules):
         Source('', str(tables(read(rules))[2])),                                    # tests/examples.py plays them through the rules
         Source('', re.search(r'^version = "(\d+)', read('Cargo.toml'), flags=re.M).group(1), maybe=True),
         *(Source('', str(row), maybe=True) for row in tables(read('docs/TESTED.md'))[0]),
-        Source('Windows 10'),
+        Source('Windows 10, Windows 11'),
         *tests(),
         Source('Microsoft 365, Excel 2024'),
         Source('read on 25 December 2026'),

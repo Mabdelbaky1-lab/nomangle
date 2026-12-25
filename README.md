@@ -2,8 +2,7 @@
 Draft of the page for version 1. Not published.
 OWNER    the name of the GitHub account
 REPEAT   a number, a picture or a sentence that must be made or checked again with the finished nomangle.exe:
-         1 the film, 2 the table "One price changed", 3 the pictures of the windows, 4 what it changes on the PC,
-         5 what was tested, 6 the numbers of the tests, 7 the output of "check", 9 what must be in version 1.0
+         1 the film, 2 the last column of the table "One price changed"
 When python3 -I tools/check_pages.py --release finds nothing that is open, delete this comment.
 -->
 
@@ -35,7 +34,7 @@ The [sample list](sample/sample-products.csv) of an invented shop has 31 lines. 
 
 **With NoMangle, 1 line of the file is different. With Excel alone, all 31 are**, and at least 120 other cells have changed by themselves. This is what happens to the product with the new price:
 
-<!-- REPEAT 2: both columns with nomangle.exe 1.0 and a real Excel for Windows; then write its version and the date under the table -->
+<!-- REPEAT 2: the last column with a real Excel for Windows; then write its version and the date under the table -->
 
 | | In the file | With NoMangle | With Excel alone |
 |---|---|---|---|
@@ -52,7 +51,6 @@ The files: [with NoMangle](compare/with-nomangle.csv), [with Excel alone](compar
 
 ### Every change, before it is written
 
-<!-- REPEAT 3: this and the next two pictures from nomangle-pictures.exe, the same file names. No dark windows in 1.0? Then only the light ones, and no "dark" in the list of tests -->
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/changed-300-en-dark.png"><img src="docs/pictures/changed-300-en-light.png" width="720" alt="The window lists 300 changed prices. On top, under Look at these first: a price that is 100 times as high, one that is empty now, one that is 0 now."></picture></p>
 
 What looks wrong comes first: a price that is 100 times as high, a cell that is empty now, a code that exists twice, a change in a hidden row. One line sums up the rest: 298 prices up, most by 5 percent. Nothing goes into the CSV before you say so. For a file you trust, you can switch this window off. It still comes when something is not clear.
@@ -65,13 +63,9 @@ Type `14-5` into a price, and Excel makes a date of it. NoMangle notices and ask
 
 ### Your order, or the order of the file
 
-<!-- REPEAT 9: this part stays only when it is in version 1.0 and has a test -->
-
 Sort and filter in Excel as you like. The rows of the CSV stay where they are, unless you want the new order there too. Shops need this: Shopify [warns](https://help.shopify.com/en/manual/products/import-export/export-products) that a sorted product file can lose the link between a product and its variants or pictures.
 
 ### The list looks as you left it
-
-<!-- REPEAT 9: this part stays only when it is in version 1.0 and has a test -->
 
 A CSV cannot store the width of a column. NoMangle remembers it for you, together with hidden columns and the fixed first row, and shows the file like that the next time.
 
@@ -99,8 +93,6 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 4. After your OK it keeps the old file, writes the new one next to it, swaps the two in one step and reads the result again.
 
 ## What it changes on your PC
-
-<!-- REPEAT 4: compare with the finished program; tests/windows/first_start.py prints the entries -->
 
 | What | Where | How it goes away |
 |---|---|---|
@@ -134,24 +126,22 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 
 ## Tested with
 
-<!-- REPEAT 5: this table, with the finished program. Name only what was really tested -->
-
 | Program | Date | What | Result |
 |---|---|---|---|
 | Excel 16.118.1 for Mac | 24 December 2026 | the rules, with a first version in Python: five files, 152 steps typed and saved in the real Excel | 152 right |
+| LibreOffice 26.8.4.1 on Windows Server 2025 and 2022 | 25 December 2026 | the finished program: open, change, save, write and take back, in both languages | every CSV right, byte for byte |
+| A script that saves as Excel does, on the same two | 25 December 2026 | the finished program: ten days with at least 104 saves each, and 23 bad moments | every CSV right, and never an error for the script |
 
-**Not tested yet:** Excel for Windows, OneDrive, network drives on a real server, Windows 10 on a real PC. [Every test with its day](docs/TESTED.md)
+**Not tested yet:** Excel for Windows, a real PC with Windows 10 or 11, OneDrive, network drives on a real server. [Every test with its day](docs/TESTED.md)
 
 How the program is tested:
-
-<!-- REPEAT 6: only what exists and is green with the finished program. The numbers stand in vectors/README.md -->
 
 - **What the real Excel saved** is part of the tests: 16 workbooks, each with the CSV and the list of changes that must come out of it.
 - **316 attacks** on the rules, 98 more with two things wrong at once, and 131 workbooks that no Excel would write.
 - **6,800 random tables** with random work in them. The result must be the same as on a simple copy of the table, made in another way.
 - **Writing breaks off** at every step on the disk, in 59 ways, and in 54 more while another program writes too. The CSV is always one complete file, and nothing of the other program is lost.
 - **Three programs must agree**: this one, its [first version in Python](reference), and a [third one in JavaScript](vectors/check.mjs) that was written from the text of the [rules](docs/core.md).
-- **On a real Windows** a script saves files in the ways that Excel does while NoMangle reads them, and Excel must never get an error from it. A picture is taken of every window in both languages, light and dark, and every text must fit.
+- **On a real Windows** a script saves files in the ways that Excel does while NoMangle reads them, and it must never get an error. With LibreOffice [three people](tests/windows/three_people.py) do their work: ten new prices, a sorted list with one change taken back, and a CSV that another program changes in the meantime. A picture is taken of every window in both languages, light and dark, and every text must fit.
 
 ## Other ways
 
@@ -176,8 +166,6 @@ Somebody changes one price of your project in Excel. With NoMangle, `git diff` s
 ```
 
 `check` shows what Excel alone would do to a file. It only reads:
-
-<!-- REPEAT 7: the real output, and the two ways to wait for it -->
 
 ```
 > nomangle check sample-products.csv

@@ -40,7 +40,7 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 **مع NoMangle يختلف سطر واحد من الملف. ومع إكسل وحده تختلف الأسطر كلها، وعددها 31**، وتتغيّر 120 خلية أخرى على الأقل من تلقاء نفسها. وهذا ما يحدث للمنتج الذي تغيّر سعره:
 
-<!-- REPEAT 2: both columns with nomangle.exe 1.0 and a real Excel for Windows; then write its version and the date under the table -->
+<!-- REPEAT 2: the last column with a real Excel for Windows; then write its version and the date under the table -->
 
 | | في الملف | مع NoMangle | مع إكسل وحده |
 |---|---|---|---|
@@ -57,7 +57,6 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 ### كل تغيير أمامك قبل حفظه
 
-<!-- REPEAT 3: this and the next two pictures from nomangle-pictures.exe, the same file names. No dark windows in 1.0? Then only the light ones, and no "dark" in the list of tests -->
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/changed-300-ar-dark.png"><img src="docs/pictures/changed-300-ar-light.png" width="720" alt="نافذة فيها 300 سعر تغيّر. في أولها، تحت «راجع هذه أولًا»: سعر تضاعف 100 مرة، وسعر أصبح فارغًا، وسعر أصبح 0."></picture></p>
 
 في أول القائمة ما يبدو خطأً: سعر تضاعف 100 مرة، أو خلية أصبحت فارغة، أو رمز مكرر، أو تغيير في صف مخفي. ويلخّص سطر واحد البقية: ارتفع 298 سعرًا، معظمها بنسبة 5 بالمئة. ولا يُحفظ شيء في ملف CSV قبل موافقتك. وإن كنت تثق بملف معيّن، فيمكنك إيقاف هذه النافذة، ولن تظهر بعدها إلا إذا كان شيء ما غير واضح.
@@ -70,13 +69,9 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 ### ترتيبك أنت، أو ترتيب الملف
 
-<!-- REPEAT 9: this part stays only when it is in version 1.0 and has a test -->
-
 رتّب القائمة وصفِّها في إكسل كما تريد. تبقى صفوف ملف CSV في أماكنها، إلا إذا أردت حفظ الترتيب الجديد أيضًا. وهذا مهم للمتاجر الإلكترونية: تنبّه Shopify [في دليلها](https://help.shopify.com/en/manual/products/import-export/export-products) إلى أن ترتيب ملف المنتجات قد يفصل المنتج عن خياراته أو صوره.
 
 ### القائمة كما تركتها
-
-<!-- REPEAT 9: this part stays only when it is in version 1.0 and has a test -->
 
 لا يستطيع ملف CSV أن يحفظ عرض الأعمدة. يتذكّره NoMangle عنك، مع الأعمدة المخفية والصف الأول المثبّت، ويعرض الملف بالشكل نفسه في المرة القادمة.
 
@@ -104,8 +99,6 @@ GitHub sets the direction of each paragraph by its first letter. So
 4. بعد موافقتك يحتفظ بالملف القديم، ويكتب الجديد بجانبه، ثم يستبدله به في خطوة واحدة، ويقرأ النتيجة مرة أخرى.
 
 ## ما الذي يغيّره في جهازك
-
-<!-- REPEAT 4: compare with the finished program; tests/windows/first_start.py prints the entries -->
 
 | ماذا | أين | كيف يُزال |
 |---|---|---|
@@ -139,24 +132,22 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 ## جُرّب مع
 
-<!-- REPEAT 5: this table, with the finished program. Name only what was really tested -->
-
 | البرنامج | التاريخ | ما الذي جُرّب | النتيجة |
 |---|---|---|---|
 | إكسل 16.118.1 لأجهزة Mac | 24 ديسمبر 2026 | القواعد، بنسخة أولى مكتوبة بلغة Python: خمسة ملفات و152 خطوة كُتبت وحُفظت في إكسل نفسه | صحّت الخطوات كلها، وعددها 152 |
+| برنامج LibreOffice 26.8.4.1 على Windows Server 2025 و2022 | 25 ديسمبر 2026 | البرنامج بعد اكتماله، باللغتين: فتح وتعديل وحفظ وتراجع | كل ملف CSV صحيح، بايتًا ببايت |
+| برنامج صغير يحفظ كما يحفظ إكسل، على النظامين نفسيهما | 25 ديسمبر 2026 | البرنامج بعد اكتماله: عشرة أيام عمل، في كل منها 104 مرات حفظ على الأقل، و23 لحظة صعبة | كل ملف CSV صحيح، ولم يظهر للبرنامج الصغير أي خطأ |
 
-**لم يُجرَّب بعد:** إكسل على ويندوز، ومجلدات OneDrive، ومجلدات الشبكة على خادم حقيقي، وويندوز 10 على جهاز حقيقي. [كل تجربة بتاريخها](docs/TESTED.md)
+**لم يُجرَّب بعد:** إكسل على ويندوز، وجهاز حقيقي عليه ويندوز 10 أو 11، ومجلدات OneDrive، ومجلدات الشبكة على خادم حقيقي. [كل تجربة بتاريخها](docs/TESTED.md)
 
 وهكذا يُختبر البرنامج:
-
-<!-- REPEAT 6: only what exists and is green with the finished program. The numbers stand in vectors/README.md -->
 
 - **ما حفظه إكسل فعلًا** جزء من الاختبارات: 16 ملف إكسل، ومع كل منها ملف CSV وقائمة التغييرات اللذان يجب أن ينتجا عنه.
 - **محاولات لخداع القواعد** عددها 316، ومعها 98 حالة يجتمع فيها خطآن معًا، و131 ملفًا لا يكتب إكسل مثلها أبدًا.
 - **جداول عشوائية** عددها 6,800، تُجرى عليها تغييرات عشوائية، ويجب أن تطابق النتيجة نسخة بسيطة من الجدول حُسبت بطريقة أخرى.
 - **ينقطع الحفظ** عند كل خطوة على القرص، بـ 59 طريقة، وبـ 54 طريقة أخرى يكتب فيها برنامج آخر في اللحظة نفسها. ويبقى ملف CSV دائمًا ملفًا واحدًا كاملًا، ولا يضيع شيء مما كتبه البرنامج الآخر.
 - **ثلاثة برامج يجب أن تتفق**: هذا البرنامج، و[نسخته الأولى بلغة Python](reference)، و[برنامج ثالث بلغة JavaScript](vectors/check.mjs) كُتب من نص [القواعد](docs/core.md).
-- **على ويندوز نفسه** يحفظ برنامج صغير الملفات بالطرق التي يحفظ بها إكسل بينما يقرؤها NoMangle، ويجب ألا يظهر لإكسل أي خطأ بسبب ذلك. وتُلتقط صورة لكل نافذة باللغتين، بالمظهر الفاتح والداكن، ويجب أن يظهر كل نص كاملًا.
+- **على ويندوز نفسه** يحفظ برنامج صغير الملفات بالطرق التي يحفظ بها إكسل بينما يقرؤها NoMangle، ويجب ألا يظهر له أي خطأ بسبب ذلك. ومع LibreOffice يعمل [ثلاثة أشخاص](tests/windows/three_people.py): الأول يغيّر عشرة أسعار، والثاني يرتّب القائمة ثم يتراجع عن تغيير واحد، والثالث يغيّر برنامج آخر ملفه في هذه الأثناء. وتُلتقط صورة لكل نافذة باللغتين، بالمظهر الفاتح والداكن، ويجب أن يظهر كل نص كاملًا.
 
 ## طرق أخرى
 
@@ -187,8 +178,6 @@ GitHub sets the direction of each paragraph by its first letter. So
 ويعرض الأمر <code dir="ltr">check</code> ما كان إكسل وحده سيغيّره في الملف، وهو يقرأ فقط ولا يكتب شيئًا:
 
 </div>
-
-<!-- REPEAT 7: the real output, and the two ways to wait for it -->
 
 ```
 > nomangle check sample-products.csv
