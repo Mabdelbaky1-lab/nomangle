@@ -57,12 +57,33 @@ pub fn shown(value: &str) -> String {
     isolated(&nomangle_core::short(&nomangle_core::visible(value)))
 }
 
-/// A sentence without the signs of [`isolated`]: for a cell of a list, for what is copied, and for an English line in a terminal. In a value nothing is lost,
+/// Behind every value of a sentence stands a sign that runs as the sentence does. Often there is only an arrow or a comma between two values: then Windows takes
+/// both for one piece, and an Arabic `13.50 ← 14.00` says that 14.00 has become 13.50.
+fn end_in(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "\u{202c}\u{200e}",
+        Lang::Ar => "\u{202c}\u{200f}",
+    }
+}
+
+/// A sentence can hold others that have the signs already. Behind each value stands one all the same.
+fn in_order(sentence: String, lang: Lang) -> String {
+    match sentence.contains(END) {
+        true => {
+            let end = end_in(lang);
+            sentence.replace(end, END).replace(END, end)
+        }
+        false => sentence,
+    }
+}
+
+/// A sentence without the signs around its values: for a cell of a list, for what is copied, and for an English line in a terminal. In a value nothing is lost,
 /// because a sign that came with it was made visible.
 pub fn unframed(sentence: &str) -> String {
-    let signs = [FROM_THE_LEFT, FROM_THE_RIGHT, END];
+    let ends = Lang::ALL.map(end_in);
+    let signs = [FROM_THE_LEFT, FROM_THE_RIGHT].into_iter().chain(ends);
     signs
-        .iter()
+        .chain([END])
         .fold(sentence.to_owned(), |said, sign| said.replace(sign, ""))
 }
 
@@ -133,7 +154,7 @@ fn filled(template: &str, lang: Lang, values: &[(&str, &str)]) -> String {
         rest = &rest[end + 1..];
     }
     out.push_str(rest);
-    out
+    in_order(out, lang)
 }
 
 /// The names between `{` and `}`.
@@ -231,7 +252,7 @@ impl Words {
     }
     /// `products.csv - NoMangle`, for the title bar.
     pub fn titled(self, file: &str) -> String {
-        format!("{} - {}", isolated(file), self.app())
+        in_order(format!("{} - {}", isolated(file), self.app()), self.0)
     }
     /// `products.csv: 3 cells changed, 1 row added`
     pub fn head(self, file: &str, parts: &[String]) -> String {
@@ -244,7 +265,11 @@ impl Words {
     }
     /// The parts of a headline in one line.
     pub fn joined(self, parts: &[String]) -> String {
-        parts.join(&self.t("part.join", &[]))
+        self.joined_by("part.join", parts)
+    }
+    /// With the sign that this key has between two parts.
+    pub fn joined_by(self, key: &str, parts: &[String]) -> String {
+        in_order(parts.join(&self.t(key, &[])), self.0)
     }
     /// The time of a writing at the start of a line, or alone: `Yesterday at 16:48`, `21 Dec 2026, 09:10`.
     pub fn time(self, at: Moment, now: Moment) -> String {
@@ -389,6 +414,54 @@ mod tests {
         }
         // the Arabic words hold such signs of their own, and these are not ours to take away
         assert_eq!(unframed("\u{200e}14-5\u{200e}"), "\u{200e}14-5\u{200e}");
+    }
+
+    /// Between them stand only signs without a direction. Without a sign that has one, Windows takes both values for one piece that runs from left to right, and the
+    /// Arabic line says that 14.00 has become 13.50.
+    #[test]
+    fn two_values_side_by_side_stay_in_the_order_of_the_sentence() {
+        let values = [
+            ("old", &*isolated("13.50")),
+            ("new", &isolated("14.00")),
+            ("n", "298"),
+        ];
+        let [old, new] = ["13.50", "14.00"].map(|value| format!("\u{202a}\u{200e}{value}\u{202c}"));
+        assert_eq!(
+            Words(Lang::Ar).t("changed.sum.same", &values),
+            format!("{old}\u{200f} ← {new}\u{200f}: 298")
+        );
+        assert_eq!(
+            Words(Lang::En).t("changed.sum.same", &values),
+            format!("{old}\u{200e} → {new}\u{200e}: 298")
+        );
+        let title = Words(Lang::Ar).titled("products.csv");
+        assert_eq!(
+            title,
+            "\u{202a}\u{200e}products.csv\u{202c}\u{200f} - NoMangle"
+        );
+    }
+
+    /// A sentence goes into another one, and a list of names into a sentence. Everywhere it is one sign, and it is that of the language.
+    #[test]
+    fn behind_a_value_stands_one_sign_however_often_it_is_filled_in() {
+        for (lang, sign, other) in [
+            (Lang::En, '\u{200e}', '\u{200f}'),
+            (Lang::Ar, '\u{200f}', '\u{200e}'),
+        ] {
+            let w = Words(lang);
+            let names = w.joined(&["A", "B"].map(isolated));
+            let part = w.t("undo.where", &[("path", &names)]);
+            let whole = w.t("part.head", &[("file", &isolated("C")), ("parts", &part)]);
+            assert_eq!(whole.matches(END).count(), 3);
+            assert_eq!(
+                whole.matches(&format!("{END}{sign}")).count(),
+                3,
+                "{whole:?}"
+            );
+            assert_eq!(whole.matches(&format!("{END}{sign}{sign}")).count(), 0);
+            assert_eq!(whole.matches(&format!("{END}{other}")).count(), 0);
+            assert!(!unframed(&whole).contains([sign, other]), "{whole:?}");
+        }
     }
 
     #[test]

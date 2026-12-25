@@ -98,6 +98,7 @@ pub fn every_value_keeps_its_direction(what: &str, page: &Page) {
         }
         assert_eq!(open, 0, "{what}: opened and never closed in {sentence:?}");
     }
+    every_value_keeps_its_place(what, page);
     let rows = page.list.iter().flat_map(|list| &list.rows);
     for cell in rows.flat_map(|row| &row.cells) {
         let whole = cell.whole.as_deref().unwrap_or_default();
@@ -106,6 +107,22 @@ pub fn every_value_keeps_its_direction(what: &str, page: &Page) {
             "{what}: {cell:?}"
         );
     }
+}
+
+/// Behind a value that is not alone stands the sign that keeps the next one from melting into it, and on one page it is always the same sign.
+fn every_value_keeps_its_place(what: &str, page: &Page) {
+    let mut seen = HashSet::new();
+    for sentence in sentences(page) {
+        let behind_a_value = sentence.split('\u{202c}').skip(1);
+        for sign in behind_a_value.filter_map(|rest| rest.chars().next()) {
+            assert!(
+                "\u{200e}\u{200f}".contains(sign),
+                "{what}: no sign behind a value in {sentence:?}"
+            );
+            seen.insert(sign);
+        }
+    }
+    assert!(seen.len() < 2, "{what}: values in two directions");
 }
 
 pub fn every_number_stands_once(what: &str, page: &Page) {

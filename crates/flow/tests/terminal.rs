@@ -148,10 +148,13 @@ fn check_in_arabic_keeps_every_value_in_its_place() {
     assert_eq!(code, 0);
     let frames = |sign| said.matches(sign).count();
     assert_eq!(frames('\u{202a}') + frames('\u{202b}'), frames('\u{202c}'));
+    let value = |text| format!("{}\u{200f}", isolated(text)); // and what is behind it runs from right to left
     for part in [
-        format!("{}: الصفوف 2، الأعمدة 2، ", isolated("products.csv")),
-        format!("مثال: {} ← {}", isolated("1-2"), isolated("2-Jan")),
-        format!("الصف 2، العمود {}", isolated("المقاس")),
+        format!("{}: الصفوف 2، الأعمدة 2، ", value("products.csv")),
+        format!("مثال: {} ← {}", value("1-2"), value("2-Jan")),
+        format!("الصف 2، العمود {}", value("المقاس")),
+        // a command runs from left to right as a whole
+        format!("«nomangle {}»", value("products.csv")),
     ] {
         assert!(said.contains(&part), "{part}\nis not in\n{said}");
     }

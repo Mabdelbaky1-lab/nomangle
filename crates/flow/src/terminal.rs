@@ -105,9 +105,10 @@ impl<W: World> Terminal<'_, W> {
         name.to_string_lossy().into_owned()
     }
 
-    /// A line with a command in it. Somebody can type `{exe}` as it stands there.
+    /// A line with a command in it. Somebody can type `{exe}` as it stands there. It has no frame of its own, because the words of a command belong together: they
+    /// run from left to right in an Arabic line too.
     fn line(&self, key: &str, values: &[(&str, &str)]) -> String {
-        let exe = isolated(&as_typed(&self.name()));
+        let exe = nomangle_core::visible(&as_typed(&self.name()));
         self.w.t(key, &[&[("exe", &*exe)], values].concat())
     }
 

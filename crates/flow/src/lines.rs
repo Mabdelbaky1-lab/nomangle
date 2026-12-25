@@ -179,7 +179,7 @@ impl<'b> Lines<'b> {
             return (Group::Rest, RowKind::Plain, nothing());
         }
         let reasons: Vec<String> = look.iter().map(|look| self.reason(*look)).collect();
-        let note = reasons.join(&self.w.t("form.join", &[]));
+        let note = self.w.joined_by("form.join", &reasons);
         (Group::First, RowKind::Look, Cell::ours(note))
     }
 

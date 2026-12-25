@@ -60,7 +60,7 @@ impl Shape {
         };
         let parts = [Some(isolated(&letters)), separator, quotes, ends];
         let parts: Vec<String> = parts.into_iter().flatten().collect();
-        parts.join(&w.t("form.join", &[]))
+        w.joined_by("form.join", &parts)
     }
 }
 
