@@ -1078,6 +1078,7 @@ impl Work {
             Below::List(_) if !in_excel => self.ask(Above::CloseUnwritten),
             Below::List(_) | Below::Stuck(_) | Below::Conflict { .. } if in_excel => {
                 self.below = Below::Waiting;
+                self.look_at_the_csv(world); // what was in the way stands in this window too
                 Step::Show(vec![Act::BackToExcel])
             }
             Below::Stuck(_) | Below::Conflict { .. } | Below::Undone { .. } if !in_excel => {
