@@ -3,6 +3,8 @@
 
 #[path = "../../../core/tests/common/mod.rs"]
 pub mod common;
+#[path = "../../../core/tests/excel/mod.rs"]
+mod excel;
 
 use std::collections::BTreeSet;
 
@@ -69,6 +71,22 @@ fn taken(case: &Value) -> Option<Save> {
 }
 
 impl Save {
+    /// A CSV, and what a person has made of its rows in Excel. `sheet`: in the short form of `excel::after_work`. `now`: the place of each column in the sheet.
+    pub fn worked(csv: &str, sheet: &[Value], now: &[usize]) -> Save {
+        let table = common::table(csv.as_bytes()).map_err(|why| why.code());
+        let table = table.unwrap();
+        let now: Vec<Option<usize>> = now.iter().copied().map(Some).collect();
+        let note = table.note();
+        Save {
+            file: "shop.csv".into(),
+            workbook: excel::after_work(&table, sheet, &now),
+            disk: csv.into(),
+            rows: Rows::opened(&note),
+            csv: csv.into(),
+            note,
+        }
+    }
+
     /// Nothing is written yet.
     pub fn first(file: &str, csv: Vec<u8>, note: Note, parts: &Value) -> Save {
         Save {
@@ -110,6 +128,8 @@ impl Save {
 
     /// The new CSV is written, and the person saves the same workbook again.
     pub fn after(&self, csv: &[u8], rows: &Rows) -> Save {
+        let written = self.written(csv).note().sha256;
+        assert_eq!([&rows.sha256, &rows.opened], [&written, &self.note.sha256]);
         Save {
             disk: csv.to_vec(),
             rows: rows.clone(),
@@ -120,6 +140,12 @@ impl Save {
         }
     }
 
+    /// A CSV that we have written, or the one that was opened.
+    fn written(&self, csv: &[u8]) -> Table {
+        let table = open_written(csv.to_vec(), &self.note, &Limits::default());
+        table.map_err(|why| why.code()).unwrap()
+    }
+
     fn review(&self) -> Result<Review, Refused> {
         let (limits, allowed) = (Limits::default(), Allowed::default());
         let (book, csv, note) = (&self.workbook, self.csv.clone(), Some(&self.note));
@@ -128,8 +154,7 @@ impl Save {
 
     pub fn read<T>(&self, work: impl FnOnce(&Read<'_>) -> T) -> T {
         let review = self.review().map_err(|why| why.code()).unwrap();
-        let table = open_written(self.disk.clone(), &self.note, &Limits::default());
-        let table = table.map_err(|why| why.code()).unwrap();
+        let table = self.written(&self.disk);
         let lines = self.rows.lines();
         let disk = OnDisk::new(&table, &lines, &self.rows.columns);
         work(&Read {

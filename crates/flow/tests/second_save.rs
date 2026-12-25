@@ -11,7 +11,7 @@ use nomangle_flow::order::has_the_same_rows;
 use nomangle_flow::page::id;
 use nomangle_flow::texts::Words;
 use nomangle_flow::world::Lang;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use real::{Save, Seen, common};
 
@@ -210,6 +210,40 @@ fn an_empty_list_with_other_bytes_is_only_another_order() {
         moved += usize::from(!is_same);
     }
     assert!(same > 200 && moved > 0, "{same} and {moved}");
+}
+
+/// The rows have numbers of their own, but a person knows the words beside them. The list says these, also for a row that the sheet does not have any more.
+#[test]
+fn a_row_is_named_as_people_call_it() {
+    let csv = "No,Name,Price\n417,Olive oil,3.00\n418,Oat milk,4.00\n419,Rye bread,5.00\n";
+    let dearer = json!([2, {"3": ["n", "3.5"]}]);
+    let juice = json!([null, {"1": ["n", "420"], "2": ["s", "Apple juice"], "3": ["n", "2.5"]}]);
+    let first = Save::worked(csv, &[json!(1), dearer, json!(4), juice], &[0, 1, 2]);
+    let said = say_in("clear", &first);
+    let list = [
+        "Row\tName\tColumn\tIn the file\tNew",
+        "2\tOlive oil\tPrice\t3.00\t3.50",
+        "3\tOat milk\trow removed\t418, 4.00\t–",
+        "4\tApple juice\tnew row\t–\t420, 2.50",
+    ];
+    assert_eq!(said.list.lines().collect::<Vec<_>>(), list);
+
+    // she takes both back, and gives the bread another name
+    let bread = json!([4, {"2": ["s", "Corn bread"]}]);
+    let second = Save::worked(csv, &[json!(1), json!(2), json!(3), bread], &[0, 1, 2]);
+    let second = Save {
+        workbook: second.workbook,
+        ..first.after(&said.csv.unwrap(), &said.rows.unwrap())
+    };
+    let list = [
+        "Row\tName\tColumn\tIn the file\tNew\tNote",
+        "2\tOlive oil\tPrice\t3.50\t3.00\tback to the first value",
+        "3\tOat milk\tnew row\t–\t418, 4.00\tback to the first value",
+        "4\t419\tName\tRye bread\tCorn bread\t",
+        "\tApple juice\trow removed\t420, 2.50\t–\t",
+    ];
+    let said = say_in("clear", &second).list;
+    assert_eq!(said.lines().collect::<Vec<_>>(), list);
 }
 
 /// What is kept beside the new CSV says about each of its rows and columns which one it is: she saves once more, and nothing is new.
