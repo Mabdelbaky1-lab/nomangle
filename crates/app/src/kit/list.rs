@@ -16,17 +16,14 @@ use windows::core::{PWSTR, Result};
 
 use super::draw::{self, How};
 use super::layout::{
-    Area, BEHIND_A_WARNING, Font, HEADER, ROW, Ruler, UNBOUNDED, WARNING, column_widths,
+    Area, BEHIND_A_WARNING, Font, HEADER, PADDING, ROW, Ruler, UNBOUNDED, WARNING, column_widths,
+    in_front_of_a_cell, least_widths,
 };
 use super::look::Look;
 use super::parts::framed;
 use super::signs::Shape;
 use super::tip::Tip;
 use super::win32::{client_area, control, send, send_to};
-
-const PADDING: i32 = 7;
-/// The first column begins below the first letter of the headline.
-const START: i32 = 16;
 
 /// What a person has done in the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -44,6 +41,7 @@ pub struct Listing {
     of_choices: bool,
     /// What a reader hears before the number of a line that waits for an answer. The sign says it to the eye.
     unclear: String,
+    least: Vec<i32>,
     widths: RefCell<Vec<i32>>,
     hovered: Slot<Option<(usize, usize)>>,
     tip: Option<Tip>,
@@ -141,9 +139,14 @@ impl Listing {
             (true, false) => Next::Mark,
             (false, false) => Next::MarkFromTheTop,
         };
+        let least = page
+            .list
+            .as_ref()
+            .map(|list| least_widths(list, &look.ruler, look.scale));
         let listing = Rc::new(Listing {
             handle,
             look,
+            least: least.unwrap_or_default(),
             of_choices: page.list.is_none(),
             page,
             unclear,
@@ -323,7 +326,7 @@ impl Listing {
 
     /// The window has another width, or the scroll bar has come or gone.
     fn take_the_width(&self) {
-        let widths = column_widths(&self.columns(), client_area(self.handle).w);
+        let widths = column_widths(&self.columns(), &self.least, client_area(self.handle).w);
         if *self.widths.borrow() == widths {
             return;
         }
@@ -443,7 +446,7 @@ impl Listing {
         let width = *widths.get(column)?;
         let x = row.x + widths.iter().take(column).sum::<i32>();
         let px = |points| self.look.scale.px(points);
-        let before = px(if column == 0 { START } else { PADDING });
+        let before = px(in_front_of_a_cell(column));
         let text = Area::new(
             x + before,
             row.y,
@@ -542,6 +545,22 @@ impl Listing {
         }
     }
 
+    /// The dark theme of Windows draws the lines between the columns down to the end of the list, where there is nothing to part.
+    fn clear_below_the_lines(&self, dc: HDC) {
+        let Some(last) = self
+            .count()
+            .checked_sub(1)
+            .and_then(|last| self.area_of(last))
+        else {
+            return;
+        };
+        let inside = client_area(self.handle);
+        let rest = Area::new(0, last.bottom(), inside.w, inside.h - last.bottom());
+        if rest.h > 0 {
+            draw::fill(dc, rest, &self.look.brush(self.look.colours.pane));
+        }
+    }
+
     fn shows_the_focus(&self) -> bool {
         // SAFETY: asks for a handle and compares it
         let has_it = unsafe { GetFocus() } == self.handle;
@@ -627,10 +646,14 @@ impl Listing {
 
     fn on_draw(&self, draw: &NMCUSTOMDRAW) -> u32 {
         match draw.dwDrawStage {
-            CDDS_PREPAINT => CDRF_NOTIFYITEMDRAW,
+            CDDS_PREPAINT => CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT,
             CDDS_ITEMPREPAINT => {
                 self.draw_line(draw.hdc, draw.dwItemSpec);
                 CDRF_SKIPDEFAULT
+            }
+            CDDS_POSTPAINT => {
+                self.clear_below_the_lines(draw.hdc);
+                CDRF_DODEFAULT
             }
             _ => CDRF_DODEFAULT,
         }

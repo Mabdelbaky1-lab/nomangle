@@ -3,7 +3,7 @@
 //!
 //! All places are counted from the side where reading begins: from the left in English, from the right in Arabic. Windows mirrors them.
 
-use nomangle_flow::page::{Column, Form, Page, Sign, Text, Tone, id};
+use nomangle_flow::page::{Column, ColumnKind, Form, List, Page, RowKind, Sign, Text, Tone, id};
 
 /// A place inside the window, in pixels.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -101,6 +101,9 @@ pub struct Layout {
 /// The line with the titles of the columns, and every line below it.
 pub const HEADER: i32 = 24;
 pub const ROW: i32 = 21;
+/// Inside a cell, in front of its text and behind it.
+pub const PADDING: i32 = 7;
+const START: i32 = 16;
 const LEAST_ROWS: i32 = 5;
 const MOST_ROWS: usize = 12;
 /// One line of the person's file in the box with the mistake, and the ground around them.
@@ -139,8 +142,55 @@ pub fn lay_out(page: &Page, ruler: &dyn Ruler, scale: Scale, given: Option<(i32,
     Layout { least, ..layout }
 }
 
-/// The widths of the columns: together exactly as wide as the list.
-pub fn column_widths(columns: &[Column], width: i32) -> Vec<i32> {
+/// So wide each column has to be at least: for its title, and for the longest of its numbers. A number that is cut looks like another number.
+pub fn least_widths(list: &List, ruler: &dyn Ruler, scale: Scale) -> Vec<i32> {
+    let wide = |text: &str| ruler.measure(Font::Body, text, UNBOUNDED).0;
+    let least = |(at, column): (usize, &Column)| {
+        let lines = list.rows.iter().filter(|row| row.kind != RowKind::Group);
+        let numbers = lines
+            .filter(|_| column.kind == ColumnKind::Number)
+            .filter_map(|row| row.cells.get(at));
+        let longest = numbers.max_by_key(|number| number.text.len());
+        let words = longest.map_or(0, |number| wide(&number.text));
+        scale.px(in_front_of_a_cell(at)) + words.max(wide(&column.title)) + scale.px(PADDING)
+    };
+    list.columns.iter().enumerate().map(least).collect()
+}
+
+/// The first column begins below the first letter of the headline.
+pub fn in_front_of_a_cell(column: usize) -> i32 {
+    if column == 0 { START } else { PADDING }
+}
+
+/// The widths of the columns: together exactly as wide as the list. What a narrow column needs comes from those that can spare it.
+pub fn column_widths(columns: &[Column], least: &[i32], width: i32) -> Vec<i32> {
+    let mut widths = by_share(columns, width);
+    let sum = |more: fn(i32, i32) -> i32| -> i32 {
+        let pairs = widths.iter().zip(least);
+        pairs.map(|(wide, least)| more(*wide, *least).max(0)).sum()
+    };
+    let (missing, spare) = (
+        sum(|wide, least| least - wide),
+        sum(|wide, least| wide - least),
+    );
+    if missing == 0 || missing > spare {
+        return widths;
+    }
+    let (mut seen, mut given) = (0, 0);
+    for (wide, least) in widths.iter_mut().zip(least) {
+        if *wide < *least {
+            *wide = *least;
+            continue;
+        }
+        seen += *wide - *least;
+        let gives = missing * seen / spare - given;
+        given += gives;
+        *wide -= gives;
+    }
+    widths
+}
+
+fn by_share(columns: &[Column], width: i32) -> Vec<i32> {
     let all: i32 = columns.iter().map(|column| i32::from(column.share)).sum();
     let (mut shares, mut start) = (0, 0);
     let mut next = |column: &Column| {
@@ -1116,15 +1166,41 @@ mod tests {
     #[test]
     fn the_widths_of_the_columns_fill_the_list_to_the_last_point() {
         for page in ["changed-3", "changed-300", "home", "damage"] {
-            let list = samples::page(page, Lang::En)
-                .expect("a page")
-                .list
-                .expect("a list");
+            let list = list_of(page);
             for width in [658, 741, 1519] {
-                let widths = column_widths(&list.columns, width);
+                let widths = column_widths(&list.columns, &[0; 9], width);
                 assert_eq!(widths.iter().sum::<i32>(), width, "{page}");
                 assert!(widths.iter().all(|width| *width > 40), "{page}: {widths:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_column_is_as_wide_as_its_title_and_as_the_longest_of_its_numbers() {
+        let scale = Scale(96);
+        let mut list = list_of("changed-3");
+        let widths = |list: &List, width| {
+            let least = least_widths(list, &Rough(scale), scale);
+            let widths = column_widths(&list.columns, &least, width);
+            assert_eq!(widths.iter().sum::<i32>(), width);
+            for (at, (wide, least)) in widths.iter().zip(&least).enumerate() {
+                assert!(wide >= least, "column {at}: {widths:?}");
+            }
+            widths
+        };
+        let usual = widths(&list, 658);
+        list.rows[1].cells[0].text = "1048576".into();
+        assert_eq!(widths(&list, 658)[0], 16 + 7 * 6 + 7);
+        list.columns[0].title = "The number of the row".into();
+        assert_eq!(widths(&list, 658)[0], 16 + 21 * 6 + 7);
+        assert!(
+            usual[0] < 16 + 7 * 6 + 7,
+            "this test cannot fail: {usual:?}"
+        );
+    }
+
+    fn list_of(page: &str) -> List {
+        let page = samples::page(page, Lang::En).expect("a page");
+        page.list.expect("a list")
     }
 }
