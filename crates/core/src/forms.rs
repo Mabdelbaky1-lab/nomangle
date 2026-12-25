@@ -58,7 +58,10 @@ impl From<Form> for (bool, usize, Why, usize) {
 }
 
 impl Form {
-    fn text(why: Why, row: usize) -> Form {
+    /// Of a column in which nothing stands.
+    pub(crate) const EMPTY: Form = Form::text(Why::Empty, 0);
+
+    const fn text(why: Why, row: usize) -> Form {
         Form {
             number: false,
             decimals: 0,

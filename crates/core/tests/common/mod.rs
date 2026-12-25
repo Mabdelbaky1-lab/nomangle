@@ -4,7 +4,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
-use nomangle_core::*;
+use nomangle_core::{Value as CellValue, *};
 use serde_json::{Value, json};
 
 pub fn place(name: &str) -> PathBuf {
@@ -203,4 +203,28 @@ pub fn fields(table: &Table) -> Value {
         fields["texts"] = json!(texts);
     }
     fields
+}
+
+/// `[kind, value, look, places, formula]`, and what is empty at the end is left out.
+pub fn cell(short: &Value) -> Cell {
+    let text = |at: usize| short[at].as_str();
+    Cell {
+        value: match text(0).unwrap() {
+            "n" => CellValue::Number(text(1).unwrap().parse().unwrap()),
+            "s" => CellValue::Text(text(1).unwrap().into()),
+            "b" => CellValue::Bool(short[1].as_bool().unwrap()),
+            "e" => CellValue::Error(text(1).map(Into::into)),
+            _ => CellValue::Date(text(1).unwrap().into()),
+        },
+        look: match text(2).unwrap_or_default() {
+            "" => Look::Plain,
+            "date" => Look::Date,
+            "percent" => Look::Percent,
+            "pad" => Look::Pad,
+            "mark" => Look::Mark,
+            _ => Look::Other,
+        },
+        places: short[3].as_u64().map(|places| places as u8),
+        formula: text(4).map(Into::into),
+    }
 }

@@ -149,10 +149,25 @@ impl Table {
         }
     }
 
-    /// The field as it stands in the file, with its quotes. A row that is too short has nothing there.
+    /// The number of the first row below the titles.
+    pub fn first(&self) -> usize {
+        self.head.map_or(0, |head| head + 1)
+    }
+
+    /// The field as it stands in the file, with its quotes. `None`: the row ends before it.
+    pub fn field(&self, row: usize, column: usize) -> Option<&str> {
+        let field = self.rows.get(row)?.fields.get(column)?;
+        Some(&self.text[field.clone()])
+    }
+
     pub fn raw(&self, row: usize, column: usize) -> &str {
-        let field = self.rows.get(row).and_then(|row| row.fields.get(column));
-        field.map_or("", |field| &self.text[field.clone()])
+        self.field(row, column).unwrap_or_default()
+    }
+
+    /// Every filled text of a column below the titles.
+    pub fn below(&self, column: usize) -> impl Iterator<Item = Cow<'_, str>> {
+        let fields = (self.first()..self.rows.len()).filter_map(move |row| self.field(row, column));
+        fields.map(text_of).filter(|text| !text.is_empty())
     }
 
     /// What the field says.
