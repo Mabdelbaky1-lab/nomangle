@@ -110,7 +110,7 @@ fn first(w: Words) -> Page {
 }
 
 fn home(w: Words) -> Page {
-    let day = |key: &str, clock: &str| Cell::value(w.t(key, &[("clock", &isolated(clock))]));
+    let day = |key: &str, clock: &str| Cell::value(w.t(key, &[("clock", clock)]));
     let asks = |yes: bool| {
         Cell::value(w.t(
             ["home.recent.asks.no", "home.recent.asks.yes"][usize::from(yes)],
@@ -119,27 +119,31 @@ fn home(w: Words) -> Page {
     };
     let both = [w.n("part.cells", 1), w.n("part.added", 2)];
     let both = both.join(&w.t("part.join", &[]));
+    let file = |name: &str| Cell {
+        whole: Some(format!("C:\\Users\\Sara\\Documents\\{name}")),
+        ..Cell::value(name)
+    };
     let rows = vec![
         vec![
-            Cell::value(FILE),
+            file(FILE),
             day("time.today.start", "14:32"),
             Cell::value(w.n("part.cells", 3)),
             asks(true),
         ],
         vec![
-            Cell::value(pick(w, "staff.csv", "الموظفون.csv")),
+            file(pick(w, "staff.csv", "الموظفون.csv")),
             day("time.yesterday.start", "16:48"),
             Cell::value(both),
             asks(true),
         ],
         vec![
-            Cell::value("stock-week-51.csv"),
+            file("stock-week-51.csv"),
             day("time.yesterday.start", "09:15"),
             Cell::value(w.n("part.cells", 112)),
             asks(false),
         ],
         vec![
-            Cell::value("countries.csv"),
+            file("countries.csv"),
             Cell::ours(w.t("home.recent.never", &[])),
             Cell::value(""),
             asks(true),
@@ -586,7 +590,7 @@ fn ask_alone(w: Words) -> Page {
 fn alphabet(w: Words) -> Page {
     let file = pick(w, "staff.csv", "الموظفون.csv");
     let read = |text: &str, letters: &str| Choice {
-        text: text.to_owned(),
+        text: isolated(text),
         note: letters.to_owned(),
     };
     Page {
@@ -738,7 +742,8 @@ fn cannot_quote(w: Words) -> Page {
         excerpt: vec![
             excerpt(1041, "1041,\"Olive soap 100 g\",4.50,2", None),
             excerpt(1042, "1042,\"Clay cup, small,12.00,3", Some(5..6)),
-            excerpt(1043, "1043,\"Dates, box 1 kg\",18.00,1", None),
+            // no quotation mark can stand behind the open one: it would close it
+            excerpt(1043, "1043,Copper tray 30 cm,22.00,1", None),
         ],
         ..refused(w, "cannot-quote", 500, "orders.csv", lines)
     }

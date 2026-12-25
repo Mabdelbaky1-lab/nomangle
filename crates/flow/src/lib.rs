@@ -7,6 +7,7 @@ pub mod folder;
 pub mod harm;
 pub mod numbers;
 pub mod page;
+pub mod pages;
 pub mod reasons;
 pub mod samples;
 pub mod session;

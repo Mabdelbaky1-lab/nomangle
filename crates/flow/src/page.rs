@@ -68,7 +68,8 @@ pub enum Tone {
     Plain,
     Quiet, // grey: nobody misses anything who does not read it
     Strong,
-    Value, // the old and the new value of a question, one directly below the other
+    Value,   // the old and the new value of a question, one directly below the other
+    Warning, // with the small warning sign in front of it
 }
 
 /// One sentence. `link`: these bytes of `text` are a link with this number.
@@ -178,7 +179,7 @@ impl Column {
 pub struct Cell {
     pub text: String,
     pub ours: bool,
-    pub whole: Option<String>, // when `text` is cut: shown while the mouse rests on it, and copied
+    pub whole: Option<String>, // when `text` does not say everything: shown while the mouse rests on it, and copied in its place
 }
 
 impl Cell {
@@ -192,6 +193,25 @@ impl Cell {
     pub fn ours(text: impl Into<String>) -> Cell {
         Cell {
             ours: true,
+            ..Cell::value(text)
+        }
+    }
+    /// A value from the file as a list shows it: what nobody would see is visible, and a long one is cut.
+    pub fn shown(value: &str) -> Cell {
+        let whole = nomangle_core::visible(value);
+        Cell::cut(nomangle_core::short(&whole), whole)
+    }
+    /// The old and the new value, cut so that the difference between them can be seen.
+    pub fn pair(old: &str, new: &str) -> [Cell; 2] {
+        let [short_old, short_new] = nomangle_core::short_pair(old, new);
+        [
+            Cell::cut(short_old, nomangle_core::visible(old)),
+            Cell::cut(short_new, nomangle_core::visible(new)),
+        ]
+    }
+    fn cut(text: String, whole: String) -> Cell {
+        Cell {
+            whole: Some(whole).filter(|whole| *whole != text),
             ..Cell::value(text)
         }
     }
@@ -231,7 +251,7 @@ pub struct List {
 pub struct Page {
     /// Which page of this window it is: one more for each `Act::Show` with other contents. Events carry it back, see `Event`. In `samples` it is 0, so `tests/drawn.rs` sets it to 0 before it compares.
     pub turn: u32,
-    /// One of `NAMES` when it has a picture. The window keeps the scroll place while the name stays the same.
+    /// One of `NAMES` or `NOT_DRAWN`. The window keeps the scroll place while the name stays the same.
     pub name: &'static str,
     pub form: Form,
     pub width: u16, // in points at 100 percent. The height comes from what is in it
@@ -264,6 +284,16 @@ impl Page {
         out
     }
 }
+
+/// Pages that no drawing shows. Each of them has the form of one that is drawn.
+pub const NOT_DRAWN: [&str; 6] = [
+    "opening",   // as `waiting`: a large file is read, or Excel does not answer yet
+    "comparing", // as `waiting`: Excel has saved, and there are many rows
+    "undone",    // as `written`
+    "forget",    // as `remove`
+    "removed",   // as `remove`: the last step is left
+    "stopped",   // as `cannot-rows`: a question that nobody can say yes to at the moment
+];
 
 /// The windows and their states that have a picture, in the order of the drawings (`look/01-first-en.png` …).
 pub const NAMES: [&str; 27] = [
