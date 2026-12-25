@@ -117,6 +117,28 @@ fn a_written_row_does_not_go_out_because_of_a_question() {
     assert_eq!(office.text(CSV), with_salt.replace("1.50", "1.75"));
 }
 
+/// What goes is what stands in the file now. The name that the opened CSV had stands nowhere any more.
+#[test]
+fn a_removed_row_has_the_name_that_she_gave_it() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let renamed = json!([3, {"2": ["s", "Soy milk"]}]);
+    office.makes(&[json!(1), json!(2), renamed, json!(4)]);
+    office.writes();
+    office.makes(&[json!(1), json!(2), json!(4)]);
+    let list = ["3 | Soy milk | row removed | 0418, 4.00 | –"];
+    assert_eq!(office.list(), list);
+
+    // as long as it has no name in the file, it is the one that was opened
+    let nameless = json!([3, {"2": null}]);
+    office.makes(&[json!(1), json!(2), nameless, json!(4)]);
+    office.writes();
+    office.makes(&[json!(1), json!(2), json!(4)]);
+    assert_eq!(
+        office.list(),
+        ["3 | Oat milk | row removed | 0418, 4.00 | –"]
+    );
+}
+
 /// Two new columns with the same title. The second one goes out again, and not the first.
 #[test]
 fn two_new_columns_with_one_title_are_told_apart() {

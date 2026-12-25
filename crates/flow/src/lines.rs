@@ -123,12 +123,8 @@ impl<'b> Lines<'b> {
 
     /// `row`: on the disk.
     fn removed(&self, row: usize) -> (Place, Entry) {
-        let source = self.facts.disk.source(row);
-        let named = match source {
-            Some(_) => self.facts.known.row(None, source, None),
-            None => self.name_on_the_disk(row),
-        };
-        let (place, number) = numbered(source);
+        let named = self.name_on_the_disk(row);
+        let (place, number) = numbered(self.facts.disk.source(row));
         let cells = [
             number,
             self.name(&named),
@@ -385,13 +381,21 @@ impl<'b> Lines<'b> {
         }
     }
 
-    /// A row that was added in Excel and written before: the sheet does not have it any more.
+    /// As a row is called in the file now, or as it was called in the opened CSV when nothing stands there any more.
     fn name_on_the_disk(&self, row: usize) -> Named {
+        let disk = self.facts.disk;
+        let source = disk.source(row);
+        if source.is_some() && source == disk.titles() {
+            return Named::default();
+        }
         let column = self.facts.name.map(ColName::Old);
-        let name = column.and_then(|column| self.facts.disk.text(row, &column));
-        Named {
-            name: name.filter(|name| !name.is_empty()).map(Cow::into_owned),
-            called: None,
+        let name = column.and_then(|column| disk.text(row, &column));
+        match name.filter(|name| !name.is_empty()) {
+            Some(name) => Named {
+                name: Some(name.into_owned()),
+                called: None,
+            },
+            None => self.facts.known.row(None, source, None),
         }
     }
 
