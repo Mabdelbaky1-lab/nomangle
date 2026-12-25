@@ -190,7 +190,7 @@ impl LookAt {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Waiting {
     Cell(Change),
-    Added { row: usize, cells: Vec<String> },
+    Added(AddedRow),
     Removed { old_row: usize, cells: Vec<String> },
 }
 

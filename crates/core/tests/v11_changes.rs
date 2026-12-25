@@ -72,8 +72,8 @@ fn waiting_json(waiting: &Waiting, names: &Names) -> Value {
     let named = names.of_waiting(waiting);
     match waiting {
         Waiting::Cell(change) => change_json(&(named, change.clone())),
-        Waiting::Added { row, cells } => {
-            json!({"name": named.name, "called": named.called, "row": row + 1, "cells": cells, "look": []})
+        Waiting::Added(added) => {
+            json!({"name": named.name, "called": named.called, "row": added.row + 1, "cells": added.cells, "look": []})
         }
         Waiting::Removed { old_row, cells } => {
             json!({"name": named.name, "called": named.called, "old row": old_row + 1, "cells": cells})
