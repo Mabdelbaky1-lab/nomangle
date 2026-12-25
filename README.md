@@ -127,6 +127,7 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 - An Excel sheet ends after 1,048,576 rows and 16,384 columns, and a cell after 32,767 characters or 253 line breaks. A CSV with more than that is not opened, and neither is one of more than 256 MB or 30 million values.
 - A CSV holds only values. Colours, a second sheet and formulas stay in the Excel file; the CSV gets the result of a formula.
 - A file with a broken quotation mark, or with two alphabets mixed, is not opened. You see the line, so that you can correct it.
+- Two rare kinds of files are not replaced, because something would get lost without a word: a CSV with permissions of its own in a network folder, and a CSV with a second name (a hard link). NoMangle says so and offers to save your version as a second file.
 - It adds a short step to your work, and it does not make Excel faster.
 - Some mistakes no program can see, because Excel keeps only what it made of your typing. In a price with two decimals `12:00` becomes 0.50 and `5%` becomes 0.05. A new `0123` in a column of plain numbers loses its zero. And 15.30 in the place of 13.50 looks like any other price. Each of them stands in the list before anything is written. [More of these](docs/RULES.md#what-nobody-can-know)
 - Version 1 is for Windows.

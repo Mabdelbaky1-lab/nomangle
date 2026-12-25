@@ -947,8 +947,9 @@ becomes one first.
 | a name that must be free | `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` |
 | `state.json` | `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` |
 
-Errors 5, 32, 33, 1175, 1176 and 1224 are tried again every 100 ms for 3 seconds, because a virus scanner often holds a new file for a moment. After 1177 the old file gets its name back first, at once, and then it is tried again too. Both names beside the CSV end with `.tmp`, because OneDrive leaves such files alone. A file with a second name (hard link): the other name keeps the
-old content, and the window says so before writing.
+Errors 5, 32, 33, 1175, 1176 and 1224 are tried again every 100 ms for 3 seconds, because a virus scanner often holds a new file for a moment. After 1177 the old file gets its name back first, at once, and then it is tried again too. Both names beside the CSV end with `.tmp`, because OneDrive leaves such files alone.
+
+**A CSV with a second name** (a hard link) is not swapped: the other name would keep the old content, and nobody would notice. The window says so and offers to save a second file.
 
 **A network folder where a person may change files but not their rights** answers the swap with error 5. Windows would do it when it is told to ignore the rights, but then rights that only this CSV has would be lost without a word. So the list of rights of the CSV is compared with that of the new file beside it. Both are the same: nothing can be lost, and the swap is done like that.
 They are different: nothing is swapped, and the window offers to save a second file.
