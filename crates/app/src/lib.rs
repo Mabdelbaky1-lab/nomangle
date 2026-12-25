@@ -10,6 +10,10 @@ pub mod trouble;
 #[cfg(windows)]
 pub mod files;
 #[cfg(windows)]
+pub mod open_with;
+#[cfg(windows)]
 pub mod registry;
 #[cfg(windows)]
 pub mod shell;
+#[cfg(all(test, windows))]
+mod testing;

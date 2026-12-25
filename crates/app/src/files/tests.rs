@@ -7,24 +7,8 @@ use std::time::{Duration, Instant};
 use std::os::windows::fs::MetadataExt;
 
 use super::*;
+use crate::testing::Folder;
 use crate::trouble::{SHARING_VIOLATION, loss_in};
-
-/// A folder for one test. It goes away with everything in it.
-struct Folder(PathBuf);
-
-impl Folder {
-    fn new(name: &str) -> Folder {
-        let folder = std::env::temp_dir().join(format!("nomangle {name} {}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
-        Folder(resolved(&folder).unwrap())
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 /// The three files of a swap, with the names that the program gives them.
 struct Three {
