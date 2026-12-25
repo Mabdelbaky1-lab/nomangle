@@ -357,7 +357,7 @@ impl Work {
             (Above::CloseUnwritten, id::MAIN) => self.write(world, w),
             (Above::CloseUnwritten, id::HARMLESS) => self.end(world, 4),
             // Excel can have closed the workbook while the question stood there
-            _ if self.is_free_to_leave() => self.leave(world, w),
+            _ if self.is_free_to_leave(world) => self.leave(world, w),
             _ => Step::Show(vec![]),
         }
     }

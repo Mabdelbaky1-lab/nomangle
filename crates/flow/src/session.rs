@@ -192,7 +192,7 @@ impl<W: World> Session<W> {
             return None;
         }
         let page = match (&self.stage, event) {
-            (Stage::Work(work), event) => work.busy(self.w, &self.page, event),
+            (Stage::Work(work), event) => work.busy(&self.world, self.w, &self.page, event),
             (Stage::Opening(opening), event) => opening.busy(self.w, &self.page, event),
             (_, Event::Open(csv)) => Some(pages::opening(self.w, &name_of(csv), false)),
             (Stage::Start(start), event) => start.busy(self.w, &self.page, event),

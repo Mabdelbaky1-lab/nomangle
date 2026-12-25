@@ -83,7 +83,7 @@ impl Work {
     }
 
     /// What the window shows when this event takes long.
-    pub fn busy(&self, w: Words, now: &Page, event: &Event) -> Option<Page> {
+    pub fn busy<W: World>(&self, world: &W, w: Words, now: &Page, event: &Event) -> Option<Page> {
         let compares = || Some(pages::comparing(w, &self.file()));
         let writes = || Some(pages::writing(w, &self.file(), now));
         let Event::Press(_, id) = event else {
@@ -97,7 +97,7 @@ impl Work {
         match (&self.above, &self.below, *id) {
             (Some(Above::CloseUnwritten | Above::Undo { .. }), _, id::MAIN) => writes(),
             (Some(Above::Ask(_)), _, id::ANSWER..=id::LAST_ANSWER) => compares(),
-            (_, _, id::HARMLESS) if self.is_free_to_leave() => compares(),
+            (_, _, id::HARMLESS) if self.is_free_to_leave(world) => compares(),
             (Some(_), ..) => None,
             (_, Below::Stuck(stuck), id::MAIN) if stuck.again == Again::Compare => compares(),
             (_, Below::List(_) | Below::Stuck(_) | Below::Rescue(_), id::MAIN) => writes(),

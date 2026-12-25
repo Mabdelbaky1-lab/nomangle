@@ -298,6 +298,34 @@ fn the_bytes_are_looked_at_once_more_when_excel_closes() {
     );
 }
 
+/// Windows tells us three seconds later that Excel has closed it, and she is faster. That click looks at the workbook too.
+#[test]
+fn the_bytes_are_looked_at_once_more_when_she_closes_both() {
+    let busy = |office: &Office| {
+        let page = &office.window.page;
+        let busy = (office.window.session).busy(&Event::Press(page.turn, page.close));
+        busy.map(|page| page.name)
+    };
+    let mut office = shop();
+    assert_eq!(busy(&office), None, "Excel has it, so she is only asked");
+    let workbook = typed(&office.table(), &[(2, 3, price("3.5"))]);
+    office.saves_unheard(&workbook);
+    office.pc.close(WORKBOOK);
+    assert_eq!(busy(&office), Some("comparing"));
+    office.window.close();
+    assert_eq!(office.name(), "close-unwritten");
+
+    // and also when one more window lies over it
+    let mut office = shop_with_a_new_price();
+    office.writes();
+    office.window.press(id::UNDO);
+    assert_eq!(busy(&office), None);
+    office.pc.close(WORKBOOK);
+    assert_eq!(busy(&office), Some("comparing"));
+    office.window.close();
+    assert_eq!(office.window.end, Some(0));
+}
+
 #[test]
 fn our_window_does_not_go_unasked_while_excel_has_the_file() {
     let mut office = shop_with_a_new_price();

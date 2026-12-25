@@ -55,8 +55,9 @@ impl Work {
         is_settled && !self.waits_for_her()
     }
 
-    pub(super) fn is_free_to_leave(&self) -> bool {
-        self.excel == Excel::Closed && !self.waits_for_her()
+    /// Nothing holds the window, so a click that closes it looks at the workbook once more.
+    pub(super) fn is_free_to_leave<W: World>(&self, world: &W) -> bool {
+        !self.waits_for_her() && !self.is_in_excel(world)
     }
 
     /// There is something that only the person can decide.
