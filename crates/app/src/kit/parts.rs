@@ -1,6 +1,6 @@
 //! What stands in each control of a page. Windows gives a meaning to an `&` and to an `<a>`; here every text gets the form in which it is seen as it is.
 
-use nomangle_flow::page::{Button, Page, Row, Text, Tone, id};
+use nomangle_flow::page::{Page, Row, Text, Tone, id};
 
 use super::layout::{Font, Layout, Part, text_of};
 
@@ -203,17 +203,15 @@ pub fn is_news(old: &Page, new: &Page) -> bool {
         || old.excerpt != new.excerpt
         || old.choices != new.choices
         || old.answers != new.answers
-        || !old
-            .buttons
-            .iter()
-            .map(as_read)
-            .eq(new.buttons.iter().map(as_read))
+        || buttons_of(old) != buttons_of(new)
         || rows_of(old) != rows_of(new)
 }
 
 /// Whether a button can be pressed often follows from the line that is marked. It is news only for the one that writes.
-fn as_read(button: &Button) -> (&str, bool) {
-    (&button.text, button.enabled || button.id != id::MAIN)
+fn buttons_of(page: &Page) -> Vec<(&str, bool)> {
+    let buttons = page.buttons.iter();
+    let as_read = buttons.map(|one| (&*one.text, one.enabled || one.id != id::MAIN));
+    as_read.collect()
 }
 
 fn rows_of(page: &Page) -> &[Row] {
@@ -224,7 +222,7 @@ fn rows_of(page: &Page) -> &[Row] {
 mod tests {
     use super::*;
     use crate::kit::layout::{Ruler, Scale, lay_out};
-    use nomangle_flow::page::NAMES;
+    use nomangle_flow::page::{Button, NAMES};
     use nomangle_flow::samples;
     use nomangle_flow::world::Lang;
 
@@ -435,19 +433,29 @@ mod tests {
         ready.buttons.iter_mut().find(main).unwrap().enabled = true;
         assert!(is_news(&grey, &ready));
 
-        let page = samples::page("changed-3", Lang::En).expect("a page");
-        let changed = |change: fn(&mut Page)| {
+        type Change = fn(&mut Page);
+        let changed = |name, change: Change| {
+            let page = samples::page(name, Lang::En).expect("a page");
             let mut other = page.clone();
             change(&mut other);
             is_news(&page, &other)
         };
-        assert!(!changed(|page| page.turn += 1));
-        assert!(changed(|page| page.name = "changed-300"));
-        assert!(changed(|page| page.headline.push('.')));
-        assert!(changed(|page| page.buttons[0].text.push('.')));
-        assert!(changed(|page| {
-            page.list.as_mut().unwrap().rows.pop();
-        }));
+        assert!(!changed("changed-3", |page| page.turn += 1));
+        let others: [(&str, Change); 8] = [
+            ("changed-3", |page| page.name = "changed-300"),
+            ("changed-3", |page| page.headline.push('.')),
+            ("changed-3", |page| page.buttons[0].text.push('.')),
+            ("changed-3", |page| {
+                page.list.as_mut().unwrap().rows.pop();
+            }),
+            ("written", |page| page.lines[0].text.push('.')),
+            ("ask", |page| page.answers[1].note.push('.')),
+            ("undo", |page| page.choices[2].text.push('.')),
+            ("cannot-quote", |page| page.excerpt[0].text.push('.')),
+        ];
+        for (at, (name, change)) in others.into_iter().enumerate() {
+            assert!(changed(name, change), "{at}: {name}");
+        }
     }
 
     /// The list puts one around each value when it draws it. In all other texts they stand already.
