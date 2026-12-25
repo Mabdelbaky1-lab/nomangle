@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use nomangle_flow::page::{Form, Page, Row};
+use nomangle_flow::page::{Form, Page};
 use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -15,7 +15,7 @@ use super::Window;
 use crate::kit::controls::{self, Around};
 use crate::kit::layout::{Layout, Part, Scale, lay_out};
 use crate::kit::look::{Look, theme_of_windows};
-use crate::kit::parts::{Kind, Wanted, wanted};
+use crate::kit::parts::{Kind, Wanted, is_news, wanted};
 use crate::kit::win32::send;
 use crate::kit::{draw, list, speech};
 
@@ -37,7 +37,7 @@ enum Because {
 impl Window {
     pub(super) fn show(&self, page: Rc<Page>) -> Result<()> {
         let old = self.page.replace(page.clone());
-        let (is_new_page, is_news) = (old.name != page.name, !says_the_same(&old, &page));
+        let (is_new_page, is_news) = (old.name != page.name, is_news(&old, &page));
         if is_news {
             self.shown_at.set(Instant::now());
             forget_the_click_that_has_begun(self.handle);
@@ -274,21 +274,6 @@ impl Window {
         self.redraw();
         drop(old); // only now has every control let go of its fonts
     }
-}
-
-/// What is ticked, marked or chosen is the work of the person, and nobody needs time to read it.
-fn says_the_same(old: &Page, new: &Page) -> bool {
-    old.name == new.name
-        && old.said() == new.said()
-        && old.excerpt == new.excerpt
-        && old.choices == new.choices
-        && old.answers == new.answers
-        && old.buttons == new.buttons
-        && rows_of(old) == rows_of(new)
-}
-
-fn rows_of(page: &Page) -> &[Row] {
-    page.list.as_ref().map_or(&[], |list| &list.rows)
 }
 
 /// A person holds the mouse or the space bar on a button while another page comes. The button that stands there then was never clicked.

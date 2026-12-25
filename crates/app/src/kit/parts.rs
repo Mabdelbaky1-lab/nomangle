@@ -1,6 +1,6 @@
 //! What stands in each control of a page. Windows gives a meaning to an `&` and to an `<a>`; here every text gets the form in which it is seen as it is.
 
-use nomangle_flow::page::{Page, Text, Tone, id};
+use nomangle_flow::page::{Button, Page, Row, Text, Tone, id};
 
 use super::layout::{Font, Layout, Part, text_of};
 
@@ -195,6 +195,31 @@ fn read_aloud(page: &Page) -> String {
     lines.collect::<Vec<_>>().join("\r\n")
 }
 
+/// Does the person need time to read this? What is ticked, marked or chosen is their own work.
+pub fn is_news(old: &Page, new: &Page) -> bool {
+    old.name != new.name
+        || old.headline != new.headline
+        || old.said() != new.said()
+        || old.excerpt != new.excerpt
+        || old.choices != new.choices
+        || old.answers != new.answers
+        || !old
+            .buttons
+            .iter()
+            .map(as_read)
+            .eq(new.buttons.iter().map(as_read))
+        || rows_of(old) != rows_of(new)
+}
+
+/// Whether a button can be pressed often follows from the line that is marked. It is news only for the one that writes.
+fn as_read(button: &Button) -> (&str, bool) {
+    (&button.text, button.enabled || button.id != id::MAIN)
+}
+
+fn rows_of(page: &Page) -> &[Row] {
+    page.list.as_ref().map_or(&[], |list| &list.rows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,6 +401,53 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    /// Who goes through the files with the arrow keys and presses Enter does not wait for half a second, although the button for the earlier versions goes
+    /// on and off on the way.
+    #[test]
+    fn what_the_person_marks_and_ticks_is_no_news() {
+        let home = samples::page("home", Lang::En).expect("a page");
+        let mut next = home.clone();
+        next.turn += 1;
+        next.list.as_mut().unwrap().selected = Some(1);
+        next.tick.as_mut().unwrap().on ^= true;
+        let undo = |button: &&mut Button| button.id == id::UNDO;
+        next.buttons.iter_mut().find(undo).unwrap().enabled ^= true;
+        assert!(!is_news(&home, &next));
+
+        let undo = samples::page("undo", Lang::En).expect("a page");
+        let chosen = undo.chosen + 1;
+        assert!(!is_news(
+            &undo,
+            &Page {
+                chosen,
+                ..undo.clone()
+            }
+        ));
+    }
+
+    #[test]
+    fn what_can_be_written_now_is_news_and_other_lines_are_too() {
+        let grey = samples::page("back", Lang::En).expect("a page");
+        let mut ready = grey.clone();
+        let main = |button: &&mut Button| button.id == id::MAIN;
+        ready.buttons.iter_mut().find(main).unwrap().enabled = true;
+        assert!(is_news(&grey, &ready));
+
+        let page = samples::page("changed-3", Lang::En).expect("a page");
+        let changed = |change: fn(&mut Page)| {
+            let mut other = page.clone();
+            change(&mut other);
+            is_news(&page, &other)
+        };
+        assert!(!changed(|page| page.turn += 1));
+        assert!(changed(|page| page.name = "changed-300"));
+        assert!(changed(|page| page.headline.push('.')));
+        assert!(changed(|page| page.buttons[0].text.push('.')));
+        assert!(changed(|page| {
+            page.list.as_mut().unwrap().rows.pop();
+        }));
     }
 
     /// The list puts one around each value when it draws it. In all other texts they stand already.
