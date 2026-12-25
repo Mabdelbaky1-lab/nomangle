@@ -1,4 +1,4 @@
-//! `CORE.md`, chapter 11. The list of changes
+//! The list of changes. Chapter 11 of `docs/core.md`.
 
 use crate::*;
 
