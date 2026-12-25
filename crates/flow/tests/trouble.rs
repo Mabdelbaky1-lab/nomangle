@@ -77,7 +77,11 @@ fn a_csv_that_somebody_else_has_written_is_not_written_over() {
 #[test]
 fn a_foreign_csv_that_looks_like_ours_is_said_too() {
     let mut office = shop_with_a_new_price();
+    let ours = office.pc.about(CSV).unwrap();
     office.pc.write(CSV, SHOP.replace("5.00", "5.01"));
+    office.pc.mark(CSV, |file| {
+        (file.changed, file.exact) = (ours.changed, ours.exact);
+    });
     office.window.on(Event::Look);
     office.writes();
     assert_eq!(office.name(), "conflict");

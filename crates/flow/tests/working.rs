@@ -376,6 +376,14 @@ fn the_question_about_closing_goes_with_excel() {
     office.window.close();
     office.closes_excel();
     assert_eq!(office.name(), "close-unwritten");
+
+    // nobody can look into the workbook just now, and that is what the window has to say
+    let mut office = shop();
+    office.window.close();
+    let error = Break::Error(Trouble::Network);
+    office.pc.at("read products.csv.xlsx", error);
+    office.closes_excel();
+    assert_eq!((office.name(), office.window.end), ("cannot-locked", None));
 }
 
 /// She reads the list of what Excel alone would have done, and closes Excel behind it. Nothing is taken out of her hands.

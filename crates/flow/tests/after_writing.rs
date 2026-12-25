@@ -403,6 +403,13 @@ fn with_the_old_order_only_the_price_is_new() {
     let dearer_bread = json!([4, {"3": price("6")}]);
     office.makes(&[json!(1), json!(3), json!(2), dearer_bread]);
     assert_eq!(office.name(), "sorted");
+    let marked = |office: &Office| office.window.page.list.clone().unwrap().selected;
+    office.window.select(0);
+    office.window.press(id::COPY);
+    assert_eq!(marked(&office), Some(0));
+    office.window.press(id::ORDER);
+    assert_eq!(marked(&office), None, "that is another list");
+    office.window.press(id::ORDER);
     office.writes();
     assert_eq!(office.text(CSV), SHOP.replace("5.00", "6.00"));
 }
