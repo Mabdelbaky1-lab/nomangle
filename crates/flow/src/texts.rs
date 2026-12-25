@@ -33,9 +33,33 @@ pub fn form(n: usize, lang: Lang) -> &'static str {
     }
 }
 
-/// A value from a file inside a sentence. Without these two signs a price or a code jumps to the other side of an Arabic line.
+/// A value inside a sentence, or alone in a window that runs from right to left. Without the two signs around it `14-5` reads 5-14 there.
+///
+/// What nobody would see is made visible first: so no value can close its frame, and no name of a file can turn itself around.
+/// These are the old signs, because Windows draws the newer U+2068 and U+2069 as boxes. They are for the eye only: never in a CSV, a name or a copied list.
 pub fn isolated(value: &str) -> String {
-    format!("\u{2068}{value}\u{2069}")
+    const LINE_ENDS: [char; 3] = ['\u{85}', '\u{2028}', '\u{2029}']; // a line break as well, and `visible` leaves them
+    let shown = nomangle_core::visible(value).replace(LINE_ENDS, "⏎");
+    let open = match runs_from_the_right(&shown) {
+        true => '\u{202b}',
+        false => '\u{202a}',
+    };
+    format!("{open}{shown}\u{202c}")
+}
+
+/// The first letter decides. A value without any runs like a number. The letters in `<U+200F>` are ours and say nothing about the value.
+fn runs_from_the_right(shown: &str) -> bool {
+    let without_ours = shown.split("<U+").enumerate().map(|(at, part)| {
+        let behind = part.split_once('>').map(|(_, rest)| rest);
+        behind.filter(|_| at > 0).unwrap_or(part)
+    });
+    let first = without_ours
+        .flat_map(str::chars)
+        .find(|c| c.is_alphabetic());
+    first.is_some_and(|c| {
+        matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}'
+            | '\u{10800}'..='\u{10fff}' | '\u{1e800}'..='\u{1efff}')
+    })
 }
 
 /// 1579 -> 1,579. Always the digits 0 to 9, in both languages.
@@ -152,6 +176,72 @@ mod tests {
             (form(1, Lang::En), form(2, Lang::En), form(0, Lang::En)),
             ("one", "other", "other")
         );
+    }
+
+    #[test]
+    fn a_value_keeps_its_direction_in_every_line() {
+        for (value, framed) in [
+            ("14-5", "\u{202a}14-5\u{202c}"), // no letter: from left to right, or an Arabic line shows 5-14
+            ("+966 50 000 0100", "\u{202a}+966 50 000 0100\u{202c}"),
+            ("Clay cup (small)", "\u{202a}Clay cup (small)\u{202c}"),
+            ("قهوة عربية", "\u{202b}قهوة عربية\u{202c}"),
+            ("קפה 250", "\u{202b}קפה 250\u{202c}"),
+            // mixed: the first letter decides, not the first sign
+            ("250 جم Arabica", "\u{202b}250 جم Arabica\u{202c}"),
+            ("Arabica قهوة 250", "\u{202a}Arabica قهوة 250\u{202c}"),
+            ("٧٥٠٠", "\u{202a}٧٥٠٠\u{202c}"), // digits are no letters
+            ("", "\u{202a}\u{202c}"),
+        ] {
+            assert_eq!(isolated(value), framed);
+        }
+    }
+
+    /// The rules for text in two directions: these signs open or close a frame, and the end of a paragraph closes every frame.
+    fn breaks_the_frame(c: char) -> bool {
+        matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+            || matches!(c, '\n' | '\r' | '\u{1c}'..='\u{1e}' | '\u{85}' | '\u{2029}')
+    }
+
+    #[test]
+    fn a_value_cannot_leave_its_frame() {
+        // The first would end the frame in the middle, the second shows the name of a program as that of a table.
+        assert_eq!(isolated("14\u{202c}-5"), "\u{202a}14<U+202C>-5\u{202c}");
+        assert_eq!(
+            isolated("prices\u{202e}vsc.exe"),
+            "\u{202a}prices<U+202E>vsc.exe\u{202c}"
+        );
+        assert_eq!(isolated("two\r\nlines"), "\u{202a}two⏎lines\u{202c}");
+        assert_eq!(
+            isolated("\u{200f}قهوة"),
+            "\u{202b}<U+200F>قهوة\u{202c}",
+            "the U of <U+200F> is not a letter of the value"
+        );
+        let signs = ('\0'..='\u{ffff}').filter(|sign| {
+            sign.is_control()
+                || nomangle_core::is_hidden(*sign)
+                || "\u{2028}\u{2029}".contains(*sign)
+        });
+        for sign in signs {
+            let framed = isolated(&format!("a{sign}b"));
+            let inside = framed
+                .strip_prefix('\u{202a}')
+                .and_then(|rest| rest.strip_suffix('\u{202c}'))
+                .unwrap_or_else(|| panic!("U+{:04X}: no frame", u32::from(sign)));
+            assert!(
+                inside.chars().all(|c| !breaks_the_frame(c)),
+                "U+{:04X} still stands in {inside:?}",
+                u32::from(sign)
+            );
+            assert_ne!(inside, "ab", "U+{:04X} has vanished", u32::from(sign));
+        }
+    }
+
+    #[test]
+    fn a_value_that_was_made_visible_before_stays_the_same() {
+        for value in [" 13.50 ", "\u{200f}قهوة", "a\u{202e}b", "\u{a0}12"] {
+            let once = isolated(value);
+            assert_eq!(isolated(&nomangle_core::visible(value)), once);
+        }
     }
 
     #[test]

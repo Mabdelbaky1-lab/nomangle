@@ -127,6 +127,9 @@ pub struct Column {
 }
 
 /// A value from the file, or a word of ours in its place: "(empty)", "new row", "–". Ours are grey, so nobody takes "(empty)" for a value.
+///
+/// The text has no signs for the direction in it, because it is searched and copied too. The window puts [`isolated`](crate::texts::isolated) around it
+/// when it draws a cell that is not `ours`. In every other text of a page these signs are in their place already.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Cell {
     pub text: String,
