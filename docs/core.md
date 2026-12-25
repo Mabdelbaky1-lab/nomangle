@@ -611,7 +611,7 @@ The kind of the question stays the first one. An invisible sign before `٠٥٠١
 
 **The button always says what will be written.** For `hidden` it may say "without them" only when the text is the text of the cell without its invisible signs, and nothing else. In every other case the new text itself stands on it.
 
-`5-decide.json` has 31 kinds of columns against 50 kinds of cells: 3,317 decisions, with their answers. `18-two-doubts.jsonl.gz` has 98 cases in which two things went wrong with one value or one column.
+`5-decide.json` has 31 kinds of columns against 51 kinds of cells: 3,384 decisions, with their answers. `18-two-doubts.jsonl.gz` has 98 cases in which two things went wrong with one value or one column.
 
 In the program: [`decide.rs`](../crates/core/src/decide.rs).
 
