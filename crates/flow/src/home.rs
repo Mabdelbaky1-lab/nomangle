@@ -71,6 +71,12 @@ pub enum NotRemoved {
     Open(String),
     /// It has changes that are not in the CSV, or nobody has looked yet.
     Pending(String),
+    /// Its last writing broke off, and the CSV could not be put in order. Our copy can be the only one, and it lies in `folder`.
+    Broken {
+        file: String,
+        folder: PathBuf,
+        why: Stopped,
+    },
     /// Windows does not let us take the entry in "Open with" away.
     Entry(Trouble),
     NotKept(NotKept),
@@ -400,6 +406,7 @@ impl<W: World> Home<'_, W> {
 
     /// "Delete the copies of this file…": its folder and its workbook. The CSV itself stays. The caller has taken it and has asked.
     pub fn forget(&self, folder: &Folder) -> Result<(), NotRemoved> {
+        self.bring_in_order(folder)?;
         if let Some(workbook) = folder.workbook(self.0) {
             // first of all: when Excel has it open, nothing else is gone
             let removed = Own(self.0).remove(&workbook);
@@ -411,13 +418,23 @@ impl<W: World> Home<'_, W> {
         Ok(folder.delete(self.0)?)
     }
 
+    /// Before a copy goes: when the last writing broke off, it can be the only one that is left of this CSV.
+    fn bring_in_order(&self, folder: &Folder) -> Result<(), NotRemoved> {
+        let loaded = folder.clone().load(self.0);
+        loaded.map(drop).map_err(|why| NotRemoved::Broken {
+            file: name_of(&folder.card.csv),
+            folder: folder.path.clone(),
+            why,
+        })
+    }
+
     /// "Remove". `keep_versions`: the earlier versions and the Excel files in which somebody has saved stay. A CSV always stays, also one that lies in our
     /// folder.
     pub fn remove(&self, keep_versions: bool) -> Result<Removed, NotRemoved> {
         let home = self.0.home();
         let was_there = self.0.open_with() || !Own(self.0).names(&home)?.is_empty();
         let folders = self.every_folder()?;
-        let removed = self.may_all_go(&folders).and_then(|()| {
+        let removed = self.may_all_go(&folders, keep_versions).and_then(|()| {
             let entry = self.0.set_open_with(false);
             entry.map_err(|error| NotRemoved::Entry(self.0.trouble(&error, &self.0.exe())))?;
             for folder in &folders {
@@ -437,7 +454,7 @@ impl<W: World> Home<'_, W> {
     }
 
     /// First a look at all of them, so either everything goes or nothing.
-    fn may_all_go(&self, folders: &[Folder]) -> Result<(), NotRemoved> {
+    fn may_all_go(&self, folders: &[Folder], keep_versions: bool) -> Result<(), NotRemoved> {
         for folder in folders {
             let name = || name_of(&folder.card.csv);
             if !self.0.claim(&folder.card.csv) {
@@ -447,6 +464,9 @@ impl<W: World> Home<'_, W> {
                 Old::NothingNew => {}
                 Old::InExcel => return Err(NotRemoved::Open(name())),
                 Old::Perhaps(_) => return Err(NotRemoved::Pending(name())),
+            }
+            if !keep_versions {
+                self.bring_in_order(folder)?;
             }
         }
         Ok(())

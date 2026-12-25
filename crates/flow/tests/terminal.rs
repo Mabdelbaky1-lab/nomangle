@@ -508,7 +508,9 @@ fn undo_ends_with_3_when_nobody_knows_what_stands_in_the_csv() {
     lost.at("place products.csv", Break::Error(Trouble::Network));
     let (said, code) = typed(&lost, undo());
     let head = "nomangle: products.csv is not in its place at the moment\nWriting broke off, ";
+    let where_they_are = format!("\nThe earlier versions are here: {}", folder_said());
     assert!(said.starts_with(head), "{said}");
+    assert!(said.ends_with(&where_they_are), "{said}");
     assert_eq!(code, 3);
     let (_, code) = typed(&lost, list());
     assert_eq!(code, 0, "the next start brings the old file home");
@@ -520,6 +522,7 @@ fn undo_ends_with_3_when_nobody_knows_what_stands_in_the_csv() {
     let head =
         "nomangle: products.csv does not hold what was written\nNoMangle read the file again ";
     assert!(said.starts_with(head), "{said}");
+    assert!(said.ends_with(&where_they_are), "{said}");
     assert_eq!(code, 3);
 }
 

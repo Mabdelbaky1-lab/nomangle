@@ -141,12 +141,17 @@ pub fn not_undone(
     };
     let does_not_pass = matches!(
         why.stop,
-        Stop::CsvChanged | Stop::CsvGone | Stop::BackupChanged
+        Stop::CsvChanged | Stop::CsvGone | Stop::BackupChanged | Stop::CsvLost | Stop::CheckAfter
     ) || matches!(why.why, Some(Trouble::OwnRights | Trouble::SecondName));
     if does_not_pass {
-        lines.push(w.t("undo.where", &[("path", &path(&folder.path))]));
+        lines.push(versions_are_in(w, &folder.path));
     }
     lines
+}
+
+/// So a person can take one out of the folder herself.
+fn versions_are_in(w: Words, folder: &Path) -> String {
+    w.t("undo.where", &[("path", &path(folder))])
 }
 
 fn cannot_write(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -> Vec<String> {
@@ -183,6 +188,11 @@ pub fn not_removed(w: Words, why: &NotRemoved) -> Vec<String> {
     match why {
         NotRemoved::Open(file) => vec![w.t("remove.open", &[("file", &isolated(file))])],
         NotRemoved::Pending(file) => vec![w.t("remove.pending", &[("file", &isolated(file))])],
+        NotRemoved::Broken { file, folder, why } => {
+            let mut lines = stopped(w, file, *why, None, folder);
+            lines.push(versions_are_in(w, folder));
+            lines
+        }
         NotRemoved::Entry(trouble) => with_more(w, w.t("no.entry", &[]), Some(*trouble)),
         NotRemoved::NotKept(why) => own_folder(w, why.trouble, &why.path),
     }
@@ -344,6 +354,23 @@ mod tests {
         let why = Stopped { stop, why };
         let lines = not_written(Words(Lang::En), "a.csv", why, holder, Path::new(KEPT));
         lines.into_iter().map(plain).collect()
+    }
+
+    #[test]
+    fn who_cannot_delete_the_copies_of_a_lost_csv_learns_where_they_are() {
+        let broken = NotRemoved::Broken {
+            file: "a.csv".into(),
+            folder: "C:\\ours\\a".into(),
+            why: Stopped {
+                stop: Stop::CsvLost,
+                why: None,
+            },
+        };
+        let lines = not_removed(Words(Lang::En), &broken);
+        let lines: Vec<String> = lines.into_iter().map(plain).collect();
+        assert_eq!(lines[0], "a.csv is not in its place at the moment");
+        assert_eq!(lines[2], "The earlier versions are here: C:\\ours\\a");
+        assert_eq!(lines.len(), 3);
     }
 
     #[test]
