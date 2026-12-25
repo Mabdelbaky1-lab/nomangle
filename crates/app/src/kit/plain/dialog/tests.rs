@@ -2,9 +2,11 @@
 
 use std::cell::OnceCell;
 use std::collections::VecDeque;
+use std::iter::successors;
 use std::rc::Weak;
 
 use nomangle_flow::samples;
+use windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
 
 use super::*;
 use crate::kit::win32::text_of;
@@ -82,6 +84,29 @@ fn presses(does: Does) -> Step {
     })
 }
 
+/// As the mouse does it. The box has a message of its own for this, but then it tells nobody.
+fn clicks_on(text: &str) -> Step {
+    let text = with_our_digits(text).into_owned();
+    Box::new(move |plain| {
+        let all = inside(plain.handle());
+        let found = all.iter().find(|control| text_of(**control) == text);
+        let words = || all.iter().map(|control| text_of(*control));
+        let control = found.unwrap_or_else(|| panic!("{:?}", words().collect::<Vec<_>>()));
+        // SAFETY: a window of this thread. In one that is not active, Windows may forget the click
+        let _ = unsafe { SetActiveWindow(plain.handle()) };
+        send(*control, BM_CLICK, 0, 0);
+    })
+}
+
+/// Every control of a box, also those that stand in others.
+fn inside(window: HWND) -> Vec<HWND> {
+    // SAFETY: asks for a handle
+    let next = |window, which| unsafe { GetWindow(window, which) }.ok();
+    let own = successors(next(window, GW_CHILD), |one| next(*one, GW_HWNDNEXT));
+    own.flat_map(|one| [vec![one], inside(one)].concat())
+        .collect()
+}
+
 fn sample(name: &str) -> Page {
     samples::page(name, Lang::En).unwrap()
 }
@@ -135,16 +160,14 @@ fn a_choice_of_the_person_leaves_the_box_as_it_is() {
 #[test]
 fn a_tick_of_the_person_leaves_the_box_as_it_is() {
     let mut page = sample("changed-3");
-    let was_on = page.tick.as_ref().unwrap().on;
+    let tick = page.tick.clone().unwrap();
+    let was_on = tick.on;
     let first = shows(&page);
     page.turn += 1;
     page.tick.as_mut().unwrap().on = !was_on;
     let story = plays(vec![
         first,
-        Box::new(move |plain| {
-            let on = usize::from(!was_on);
-            send(plain.handle(), TDM_CLICK_VERIFICATION.0 as u32, on, 0);
-        }),
+        clicks_on(&tick.text),
         shows(&page),
         presses(Does::Press(id::HARMLESS)),
     ]);
