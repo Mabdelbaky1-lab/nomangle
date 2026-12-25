@@ -1,7 +1,11 @@
 //! NoMangle for Windows: the window, the files and the shell. What happens after what stands in `nomangle-flow`, and every sentence too.
 
 pub mod clipboard;
+pub mod command;
 pub mod kit;
+pub mod region;
+pub mod rights;
+pub mod trouble;
 
 #[cfg(windows)]
 pub mod files;
