@@ -13,7 +13,7 @@ use nomangle_flow::asking::asks;
 use nomangle_flow::listing::Listing;
 use nomangle_flow::numbers::Numbers;
 use nomangle_flow::order::RowOrder;
-use nomangle_flow::page::{Page, RowKind, Tone, id};
+use nomangle_flow::page::{ColumnKind, Page, RowKind, Tone, id};
 use nomangle_flow::texts::{Words, unframed};
 use nomangle_flow::world::Lang;
 
@@ -107,7 +107,11 @@ fn a_few_changes_need_no_heading_and_no_note() {
     );
     assert_eq!(button(&listing.page), ("&Write 2 changes", true));
     assert!(listing.is_plain);
-    assert_eq!(listing.page.lines.len(), 1);
+    assert_eq!((listing.page.lines.len(), listing.page.width), (1, 660));
+    let columns = listing.page.list.unwrap().columns;
+    let kinds: Vec<ColumnKind> = columns.iter().map(|column| column.kind).collect();
+    use ColumnKind::{New, Number, Plain};
+    assert_eq!(kinds, [Number, Plain, Plain, Plain, New]);
 }
 
 /// After a save the window comes by itself. Who does not see it hears first that this is the list.
@@ -153,6 +157,17 @@ fn from_31_changes_on_there_are_sums_and_a_box_to_search_in() {
     let list = long.list.unwrap();
     assert_eq!(list.search.as_deref(), Some("Find in the list"));
     assert_eq!(list.rows.len(), 31, "never cut");
+
+    // four changes in one column are no few any more
+    let mut made = shop(100);
+    for row in 2..=40 {
+        made.change(row, PRICE, "1.00");
+    }
+    made.sums = vec![sum_of(NAME, 3), sum_of(STOCK, 4)];
+    assert_eq!(said(&listed(&made).page)[1..], ["Stock: 4 changed"]);
+    // and what goes back by itself is in the sums too, but it is not hers
+    made.since.takes_back = true;
+    assert_eq!(said(&listed(&made).page).len(), 1);
 
     // a sum counts cells, and so do the changes that need one
     let mut made = shop(9);
