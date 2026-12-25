@@ -70,11 +70,11 @@ class Day:
         self.nm = NoMangle(self.exe, self.file, self.home)
         self.running.append(self.nm.program.stop)
 
-    def open(self, path=None):
+    def open(self, path=None, slow=0.0):
         """Windows was asked for the workbook, and Excel has it"""
         self.excel = Editor(path or self.nm.workbook(), self.order)
         self.first = self.excel.path.read_bytes()
-        self.excel.open()
+        self.excel.open(slow)
         self.running.append(self.excel.let_go)
 
     def save(self, **cells):
@@ -551,6 +551,64 @@ def excel_goes_on(exe, csv, order, folder, running):
     return 'ok, 6 starts, from 0.2 to 0.7 s after the save has begun'
 
 
+@contextlib.contextmanager
+def scanner(folder):
+    """Virus scanners, the search of Windows and cloud folders look at every file too: at once when it is new, and then again and again. They let
+    everybody else do what he wants with it"""
+    is_over, known = threading.Event(), set()
+
+    def look(workbook):
+        handle = win.kernel.CreateFileW(str(workbook), 0x80000000, 7, None, 3, 0, None)     # GENERIC_READ, FILE_SHARE_READ|WRITE|DELETE
+        if handle in (None, 2 ** 64 - 1):
+            return
+        time.sleep(0.05 if workbook in known else 0.3)                              # shorter than the program waits, longer than it needs to look
+        known.add(workbook)
+        win.kernel.CloseHandle(handle)
+
+    def scan():
+        while not is_over.wait(0.01):
+            for workbook in folder.glob('*.xlsx'):
+                look(workbook)
+            is_over.wait(0.4 if known else 0)
+
+    thread = threading.Thread(target=scan)
+    thread.start()
+    try:
+        yield
+    finally:
+        is_over.set()
+        thread.join()
+
+
+def with_a_scanner(exe, csv, folder, running):
+    """Somebody looks at the workbook all the time. That is not Excel: it is opened all the same, and the program ends when Excel is closed"""
+    for number in range(8):
+        day = Day(exe, csv, folder / str(number), running)
+        with scanner(day.home):
+            day.start()
+            day.open()
+            day.save(G2=14)
+            day.sees('changes')
+            day.press(WRITE)
+            day.sees('written')
+            day.must_hold(G2=14)
+            day.close()
+    return 'ok, 8 days'
+
+
+def only_for_a_moment(exe, csv, folder, running):
+    """Somebody opens the file, has a look and closes Excel again. Its owner file comes a little later than Excel itself, and the program looks at the
+    workbook just then. It must have noticed that somebody was there all the same, or it waits forever"""
+    for number in range(4):
+        day = Day(exe, csv, folder / str(number), running)
+        day.start()
+        day.open(slow=1.9 - number / 10)                                            # it looks every two seconds
+        time.sleep(1)
+        day.close()
+        day.must_hold()
+    return 'ok, 4 times'
+
+
 def undo_ends_hard(day):
     """"nomangle undo FILE" writes too, and it has no window. It is ended in the middle again and again, and the next command repairs what it finds"""
     soon_after_the_click(0)(day)
@@ -609,6 +667,8 @@ def rounds(exe):
         'six files with one name in the same moment': many(with_one_name, short),
         'three files dropped at once': many(dropped_together, short),
         'the workbook is deleted': one(without_its_workbook),
+        'a virus scanner looks at the workbook': many(with_a_scanner, short),
+        'Excel is open only for a moment': many(only_for_a_moment, short),
     }
 
 

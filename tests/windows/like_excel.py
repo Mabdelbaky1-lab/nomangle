@@ -75,8 +75,9 @@ class Editor:
         self.path, self.order, self.handle, self.disturbed = pathlib.Path(path), order, None, []
         self.owner = self.path.with_name('~$' + self.path.name)
 
-    def open(self):
+    def open(self, slow=0.0):
         self.handle = self._lock()
+        time.sleep(slow)
         self.owner.write_bytes(b'\x04test' + b' ' * 160)                            # 165 bytes, as Excel's owner file
 
     def _lock(self):
