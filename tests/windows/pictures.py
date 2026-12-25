@@ -22,7 +22,6 @@ import struct
 import subprocess
 import sys
 import time
-import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import win                                                                          # noqa: E402
@@ -92,34 +91,34 @@ def arabic_digits():
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, old[name]) if name in old else winreg.DeleteValue(key, name)
 
 
-def take_theme(file):
-    """What a click on a theme in the settings of Windows does. Starting the file would do it too, but open the settings"""
-    ole, words, manager = ctypes.WinDLL('ole32'), ctypes.WinDLL('oleaut32'), win.P()
-    words.SysAllocString.restype, words.SysAllocString.argtypes = win.P, (win.W,)
-    ole.CoInitialize(None)
-    name, kind = (uuid.UUID(one).bytes_le for one in ('c04b329e-5823-4415-9c93-ba44688947b0', '0646ebbe-c1b7-4045-8fd0-ffd65d3fc792'))
-    answer = ole.CoCreateInstance(name, None, 1, kind, ctypes.byref(manager))
-    assert answer == 0, 'the object for themes: %#x' % (answer & 0xFFFFFFFF)
-    answer = win.method(manager, 4, win.P)(words.SysAllocString(str(file)))         # 4: ApplyTheme
-    assert answer == 0, 'the theme %s: %#x' % (file, answer & 0xFFFFFFFF)
+class HighContrast(ctypes.Structure):
+    _fields_ = [('size', win.D), ('flags', win.D), ('name', win.W)]
+
+
+def is_high_contrast():
+    now = HighContrast(ctypes.sizeof(HighContrast))
+    win.user.SystemParametersInfoW(0x42, now.size, ctypes.byref(now), 0)            # SPI_GETHIGHCONTRAST
+    return bool(now.flags & 1)
 
 
 @contextlib.contextmanager
-def high_contrast(take_theme=take_theme):
-    """This Windows draws every button, every box and the edge of every window in high contrast, until the end of the block"""
+def high_contrast():
+    """This Windows draws every button, every box and the edge of every window in high contrast, until the end of the block.
+    A theme is started like a document. The other ways change the colours and not the buttons, or work in one version of Windows only"""
     import winreg
     themes = pathlib.Path(os.environ['SystemRoot']) / 'Resources'
     old = themes / 'Themes' / 'aero.theme'
     with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes') as key:
         known = pathlib.Path(winreg.QueryValueEx(key, 'CurrentTheme')[0])
         old = known if known.exists() else old
-    take_theme(themes / 'Ease of Access Themes' / 'hcblack.theme')
     try:
-        win.wait('the black ground of high contrast', 30, lambda: win.user.GetSysColor(5) == 0)
+        os.startfile(themes / 'Ease of Access Themes' / 'hcblack.theme')
+        win.wait('high contrast', 60, is_high_contrast)
         time.sleep(3)                                                               # the parts of the theme follow one after the other
         yield
     finally:
-        take_theme(old)
+        os.startfile(old)
+        win.wait('the end of high contrast', 60, lambda: not is_high_contrast())
 
 
 def careless():

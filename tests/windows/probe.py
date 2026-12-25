@@ -173,6 +173,12 @@ def diskpart(*lines):
         raise OSError('diskpart: ' + told[-200:])
 
 
+def gone(file):
+    with contextlib.suppress(PermissionError):
+        file.unlink()
+    return not file.exists()
+
+
 @contextlib.contextmanager
 def stick(system):
     """-> a drive with the file system of USB sticks. It lives in a file and goes away afterwards"""
@@ -184,7 +190,7 @@ def stick(system):
         yield pathlib.Path(letter + ':\\')
     finally:
         diskpart('select vdisk file="%s"' % disk, 'detach vdisk')
-        disk.unlink()
+        win.wait('the end of the stick', 30, lambda: gone(disk), 1)                 # somebody may still look at it for a moment
 
 
 def on_a_stick(_):
@@ -285,20 +291,16 @@ def text(top):
 # ---------------------------------------------------------------- high contrast
 
 def contrast(_):
-    """It is a theme of Windows. Can a script switch it on, and off again?"""
+    """It is a theme of Windows, and every version has another one. Can a script switch it on, and off again?"""
     import pictures
 
     def colours():
         return ' '.join('%06x' % win.user.GetSysColor(number) for number in (5, 8, 13, 14, 15, 18, 26))
 
     say('The colours of windows, texts, marked lines, buttons and links', colours())
-    for way in (pictures.take_theme, os.startfile):
-        try:
-            with pictures.high_contrast(way):
-                say('... in high contrast, switched on with ' + way.__name__, colours())
-            say('... afterwards', colours())
-        except (AssertionError, OSError) as reason:
-            say('... switched on with ' + way.__name__, 'NO: %s, %s' % (reason, colours()))
+    with pictures.high_contrast():
+        say('... in high contrast', colours())
+    say('... afterwards', colours())
 
 
 def main():
