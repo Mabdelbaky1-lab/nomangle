@@ -265,7 +265,7 @@ pub fn waiting(w: Words, file: &str, facts: &Waiting) -> Page {
         lines.push(w.s("again.new.note", &[]));
     }
     if facts.changed {
-        let changed = w.s("conflict.head", &[("file", &isolated(file))]);
+        let changed = w.s("wait.changed", &[("file", &isolated(file))]);
         lines.push(changed.toned(Tone::Warning));
     }
     if facts.read_only {

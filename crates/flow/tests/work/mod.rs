@@ -24,6 +24,8 @@ pub const TWO: &[u8] = b"no,price\r\n1,3.00\r\n";
 pub const THREE: &[u8] = b"no,price\r\n1,4.00\r\n";
 /// What another program writes into the CSV.
 pub const FOREIGN: &[u8] = b"no,price\r\n1,9.99\r\n2,1.00\r\n";
+/// And what the window beside Excel says about it, as soon as it sees it.
+pub const CHANGED_OUTSIDE: &str = "products.csv was changed in the meantime. You can go on in Excel: NoMangle overwrites nothing, and asks you when you save.";
 /// What Excel writes into our workbook.
 pub const SAVED: &[u8] = b"saved in Excel";
 

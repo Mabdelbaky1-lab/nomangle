@@ -19,7 +19,7 @@ use fake::{Break, EXCEL, HOME, Hold, Pc};
 use office::{Office, SHOP, asked_for, log_of, pc_with, price};
 use real::common;
 use window::Window;
-use work::{CSV, FOREIGN, ONE, WORKBOOK, files_of, folder_of, pc_with_a_csv};
+use work::{CHANGED_OUTSIDE, CSV, FOREIGN, ONE, WORKBOOK, files_of, folder_of, pc_with_a_csv};
 
 fn open(pc: &Pc) -> Window {
     Window::open(pc.start(), CSV, None)
@@ -395,8 +395,7 @@ fn a_csv_that_is_none_any_more_does_not_send_her_away_from_excel() {
     pc.write(CSV, "%PDF-1.7\n");
     let window = open(&pc);
     assert_eq!(window.page.name, "waiting");
-    let changed = "products.csv was changed in the meantime";
-    assert!(window.lines().iter().any(|line| line == changed));
+    assert!(window.lines().iter().any(|line| line == CHANGED_OUTSIDE));
 }
 
 /// "Saved, and nothing is new" answers a save. Nobody has saved just now, so the window only waits. Rows in another order are something to offer.
@@ -426,8 +425,7 @@ fn a_foreign_csv_beside_unwritten_work_is_asked_about_too() {
     assert_eq!(window.page.name, "again");
     window.press(id::ANSWER);
     assert_eq!(window.page.name, "waiting");
-    let changed = "products.csv was changed in the meantime";
-    assert!(window.lines().iter().any(|line| line == changed));
+    assert!(window.lines().iter().any(|line| line == CHANGED_OUTSIDE));
     let mut office = Office::of(&pc, CSV, window);
     office.types(&[(2, 3, price("3.5"))]);
     assert_eq!(office.name(), "conflict");
@@ -501,8 +499,10 @@ fn damaged_notes_do_not_make_a_foreign_csv_ours() {
         pc.write(CSV, csv);
         let window = open(&pc);
         assert_eq!(window.page.name == "changed-3", is_ours);
-        let changed = "products.csv was changed in the meantime";
-        assert_eq!(window.lines().iter().any(|line| line == changed), !is_ours);
+        assert_eq!(
+            window.lines().iter().any(|line| line == CHANGED_OUTSIDE),
+            !is_ours
+        );
         let mut office = Office::of(&pc, CSV, window);
         office.types(&[(2, 3, price("3.5"))]);
         let name = if is_ours { "changed-3" } else { "conflict" };

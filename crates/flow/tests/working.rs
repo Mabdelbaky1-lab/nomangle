@@ -16,7 +16,7 @@ use fake::{Break, EXCEL, HOME, Hold};
 use office::{Office, SHOP, pc_with, price, typed};
 use real::common;
 use window::Window;
-use work::{CSV, WORKBOOK, folder_of};
+use work::{CHANGED_OUTSIDE, CSV, WORKBOOK, folder_of};
 
 fn shop() -> Office {
     Office::open(&pc_with(SHOP), CSV)
@@ -665,21 +665,20 @@ fn the_look_of_the_columns_comes_back_and_can_be_forgotten() {
 #[test]
 fn a_change_from_outside_is_seen_within_two_seconds() {
     let mut office = shop();
-    let changed = "products.csv was changed in the meantime";
     office.window.on(Event::Look);
     assert_eq!(office.window.acts, []);
     office.pc.write(CSV, work::FOREIGN);
     office.window.on(Event::Look);
-    assert!(office.says(changed));
+    assert!(office.says(CHANGED_OUTSIDE));
     // the other one takes it back
     office.pc.write(CSV, SHOP);
     office.window.on(Event::Look);
-    assert!(!office.says(changed));
+    assert!(!office.says(CHANGED_OUTSIDE));
     // saving without a change writes the same bytes: that is no change
     office.pc.clock("2026-12-25T16:00:00");
     office.pc.write(CSV, SHOP);
     office.window.on(Event::Look);
-    assert!(!office.says(changed));
+    assert!(!office.says(CHANGED_OUTSIDE));
     office.pc.mark(CSV, |file| file.read_only = true);
     office.window.on(Event::Look);
     assert!(office.says("The CSV is write-protected"));
@@ -688,17 +687,16 @@ fn a_change_from_outside_is_seen_within_two_seconds() {
 /// Another program is just writing the CSV, and nobody can read it. Whether it is ours is said when it can be read again.
 #[test]
 fn a_csv_that_is_being_written_is_looked_at_again() {
-    let changed = "products.csv was changed in the meantime";
     for (csv, is_ours) in [(SHOP.as_bytes(), true), (work::FOREIGN, false)] {
         let mut office = shop();
         office.pc.clock("2026-12-25T16:00:00");
         office.pc.write(CSV, csv);
         office.pc.open(CSV, "Access", Hold::Shut);
         office.window.on(Event::Look);
-        assert!(!office.says(changed));
+        assert!(!office.says(CHANGED_OUTSIDE));
         office.pc.close(CSV);
         office.window.on(Event::Look);
-        assert_eq!(office.says(changed), !is_ours);
+        assert_eq!(office.says(CHANGED_OUTSIDE), !is_ours);
     }
 }
 

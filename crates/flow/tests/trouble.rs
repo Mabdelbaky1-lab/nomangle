@@ -19,7 +19,7 @@ use fake::{Break, HOME, Hold, Pc};
 use office::{Office, SHOP, pc_with, price, typed};
 use real::common; // `real::excel` looks for it here
 use window::Window;
-use work::{CSV, FOREIGN, files_of, folder_of};
+use work::{CHANGED_OUTSIDE, CSV, FOREIGN, files_of, folder_of};
 
 const SECOND: &str = "C:/Users/Sara/Documents/products (my changes).csv";
 const SAFE: &str = "The CSV was not touched, and your work is still in the Excel file.";
@@ -63,7 +63,7 @@ fn a_csv_that_somebody_else_has_written_is_not_written_over() {
     office.window.press(id::HARMLESS);
     assert_eq!(office.name(), "waiting");
     assert_eq!(office.window.acts, [Act::BackToExcel]);
-    assert!(office.says("products.csv was changed in the meantime"));
+    assert!(office.says(CHANGED_OUTSIDE));
 
     // the next save leads there again, and it is said when it was changed
     office.pc.clock("2026-12-26T09:00:00");
@@ -86,7 +86,7 @@ fn a_foreign_csv_that_looks_like_ours_is_said_too() {
     office.writes();
     assert_eq!(office.name(), "conflict");
     office.window.press(id::HARMLESS);
-    assert!(office.says("products.csv was changed in the meantime"));
+    assert!(office.says(CHANGED_OUTSIDE));
 }
 
 /// "From then on everything belongs to the second file": the workbook, the headline, the list and every writing.
@@ -230,7 +230,7 @@ fn a_foreign_csv_is_no_trouble_as_long_as_nothing_is_new() {
     office.pc.write(CSV, FOREIGN);
     office.types(&[]);
     assert_eq!(office.name(), "waiting");
-    assert!(office.says("products.csv was changed in the meantime"));
+    assert!(office.says(CHANGED_OUTSIDE));
     assert_eq!(office.window.acts, []);
     office.closes_excel();
     assert_eq!(office.window.end, Some(0));
@@ -648,7 +648,7 @@ fn a_csv_that_does_not_hold_what_was_written_is_said_loudly() {
     assert_eq!((office.name(), office.text(CSV)), ("undone", SHOP.into()));
     // the file is ours again, and the list comes with the next save
     let lines = while_it_waits(&mut office);
-    assert!(!lines.contains(&"products.csv was changed in the meantime".into()));
+    assert!(!lines.contains(&CHANGED_OUTSIDE.into()));
     office.types(&[(2, 3, price("3.5"))]);
     office.writes();
     assert_eq!(office.text(CSV), dearer());

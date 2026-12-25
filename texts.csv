@@ -48,6 +48,7 @@ wait.damage.other,"Opened in Excel directly, at least {n} cells would have chang
 wait.look,The columns look as you left them last time. <a>Forget this</a>,الأعمدة كما تركتها آخر مرة. <a>استعادة الشكل الأصلي</a>,while Excel is open
 wait.look.hidden,"The columns look as you left them last time, {n} of them hidden. <a>Forget this</a>",الأعمدة كما تركتها آخر مرة، والمخفي منها {n}. <a>استعادة الشكل الأصلي</a>,"while Excel is open, when columns are hidden"
 wait.marked,"Excel shows a yellow bar, because the file comes from the internet. Click “Enable Editing” there.",سيعرض إكسل شريطًا أصفر لأن الملف من الإنترنت. انقر فيه على «تمكين التحرير».,"while Excel is open, only when the CSV carries the download mark of Windows"
+wait.changed,"{file} was changed in the meantime. You can go on in Excel: {app} overwrites nothing, and asks you when you save.",تغيّر الملف {file} في هذه الأثناء. يمكنك المتابعة في إكسل، فلن يمحو {app} شيئًا منه، وسيسألك عندما تحفظ.,"while Excel is open, when somebody else has written the CSV"
 wait.close.head,{file} is still open in Excel,الملف {file} ما زال مفتوحًا في إكسل,"question when this window is closed too early, headline"
 wait.close.body,Without this window {app} does not see what you save. Your changes would stay in the Excel file only.,بدون هذه النافذة لا يرى {app} ما تحفظه، فتبقى تغييراتك في ملف إكسل فقط.,question when this window is closed too early
 wait.close.stay,&Keep it open,إب&قاؤها مفتوحة,"question when this window is closed too early, first button"
