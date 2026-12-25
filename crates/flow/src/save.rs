@@ -223,9 +223,7 @@ impl Save {
             });
         }
         let before = self.questions();
-        let mut answers = self.answers.clone();
-        answers.retain(|old| !given.iter().any(|new| is_about_the_same(old, new)));
-        answers.extend(given);
+        let answers = self.answers.iter().cloned().chain(given).collect();
         self.find_again(answers, self.wants_new_order)?;
 
         let now: HashSet<About> = self.questions().into_iter().collect();
@@ -304,10 +302,6 @@ impl About {
     }
 }
 
-fn is_about_the_same(one: &Answer, other: &Answer) -> bool {
-    (one.kind, one.column, one.row) == (other.kind, other.column, other.row)
-}
-
 /// A question to the engine: what comes out of this workbook when these answers are given?
 struct Asked<'a> {
     w: Words,
@@ -366,5 +360,69 @@ impl Found {
             Some(Moved::Columns) => false,
             None => true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use nomangle_core::{Open, write_workbook};
+
+    use super::*;
+    use crate::names::sha256;
+    use crate::world::Lang;
+
+    fn table(csv: &str) -> Table {
+        let how = Open::First {
+            system: None,
+            letters: None,
+            separator: None,
+        };
+        Table::open(csv.into(), how, &Limits::default()).unwrap()
+    }
+
+    /// Nothing was typed in Excel, and `disk` is what we have written since: these rows of the CSV that was opened.
+    fn found(disk: &str, rows: [usize; 3]) -> Found {
+        let opened = table("no,name\n1,Tea\n2,Salt\n");
+        let mut workbook = Cursor::new(vec![]);
+        write_workbook(&opened, "products", &Layout::default(), &mut workbook).unwrap();
+        let note = opened.note();
+        let columns = Rows::opened(&note).columns;
+        let rows = rows.map(Some);
+        let files = Files {
+            opened: opened.data.clone(),
+            rows: Rows::pack(&sha256(disk.as_bytes()), &note.sha256, &rows, columns),
+            note,
+            disk: disk.into(),
+        };
+        let workbook = workbook.into_inner();
+        let save = Save::new(
+            Words(Lang::En),
+            "products.csv",
+            &workbook,
+            files,
+            &[],
+            false,
+        );
+        save.unwrap().found
+    }
+
+    /// The last look before a list is shown. No save is known that ends here, so a list is held beside a CSV that it does not belong to.
+    #[test]
+    fn a_list_that_says_nothing_about_a_change_is_silent() {
+        let same = "no,name\n1,Tea\n2,Salt\n";
+        let nothing_new = found(same, [0, 1, 2]);
+        assert!(!nothing_new.is_silent(&table(same)));
+        assert!(nothing_new.is_silent(&table("no,name\n1,Tea\n2,Pepper\n")));
+
+        let sorted = "no,name\n2,Salt\n1,Tea\n";
+        let only_the_order = found(sorted, [0, 2, 1]);
+        assert_eq!(only_the_order.listing.news.moved, Some(Moved::Rows));
+        assert!(!only_the_order.is_silent(&table(sorted)));
+        assert!(only_the_order.is_silent(&table("no,name\n2,Pepper\n1,Tea\n")));
+
+        let one_cell = found("no,name\n1,Tea\n2,Pepper\n", [0, 1, 2]);
+        assert!(!one_cell.is_silent(&table("no,name\n1,Tea\n2,Pepper\n")));
     }
 }
