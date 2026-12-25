@@ -6,6 +6,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
 use nomangle_flow::world::Held;
@@ -48,6 +49,7 @@ impl Ear {
     /// `tell` comes from a thread of its own, soon after something has happened to a file in this folder. One last time it can come after the end of the ear.
     pub fn at(folder: &Path, tell: impl Fn() + Send + 'static) -> io::Result<Ear> {
         let stop = Arc::new(event()?);
+        let (begins, has_begun) = channel();
         let listener = Listener {
             folder: OpenOptions::new()
                 .access_mode(FILE_LIST_DIRECTORY.0)
@@ -55,8 +57,13 @@ impl Ear {
                 .open(folder)?,
             news: event()?,
             stop: stop.clone(),
+            begins,
         };
         thread::Builder::new().spawn(move || listener.listen(tell))?;
+        // Windows collects the news from the first order on, and what happens before that is lost
+        if has_begun.recv().is_err() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
         Ok(Ear { stop })
     }
 }
@@ -73,6 +80,8 @@ struct Listener {
     folder: File,
     news: OwnedHandle,
     stop: Arc<OwnedHandle>,
+    /// Told with every order. Only the first one is waited for.
+    begins: Sender<()>,
 }
 
 impl Listener {
@@ -107,6 +116,7 @@ impl Listener {
             {
                 return false;
             }
+            let _ = self.begins.send(());
             let first = WaitForMultipleObjects(&[news, handle(&self.stop)], false, INFINITE);
             let is_news = first == WAIT_OBJECT_0;
             if !is_news {
@@ -139,7 +149,7 @@ fn handle(owned: &OwnedHandle) -> HANDLE {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+    use std::sync::mpsc::{Receiver, RecvTimeoutError};
     use std::time::Duration;
 
     use super::*;
@@ -183,6 +193,16 @@ mod tests {
             );
             step().unwrap();
             assert_eq!(news.recv_timeout(SOON), Ok(()), "{name}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_missed_from_the_first_moment_on() {
+        let folder = Folder::new("first moment");
+        for number in 0..20 {
+            let (_ear, news) = ear_at(&folder.0);
+            fs::write(folder.0.join(number.to_string()), "one").unwrap();
+            assert_eq!(news.recv_timeout(SOON), Ok(()), "{number}");
         }
     }
 
