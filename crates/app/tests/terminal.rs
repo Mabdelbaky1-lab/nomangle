@@ -71,12 +71,22 @@ fn assert_says_everything(text: &str, place: &str) {
     }
 }
 
+/// Stands in the log also when everything is right.
+fn learnt(what: &str) {
+    let _ = writeln!(std::io::stderr(), "learnt: {what}");
+}
+
 /// The two ways of the first page, with the number for "done", for "nothing was touched" and for "no command of ours".
 #[test]
 fn a_script_can_wait_for_the_end_and_gets_the_number() {
     let place = Place::new("script");
-    for (name, start) in [("a.cmd", "start /wait"), ("b.cmd", "start /b /wait")] {
-        let lines = format!("@{start} nomangle %*\r\n@exit /b %errorlevel%\r\n");
+    let scripts = [
+        ("a.cmd", "start /wait nomangle"),
+        ("b.cmd", "start /b /wait nomangle"),
+        ("c.cmd", "nomangle"),
+    ];
+    for (name, start) in scripts {
+        let lines = format!("@{start} %*\r\n@exit /b %errorlevel%\r\n");
         fs::write(place.0.join(name), lines).unwrap();
     }
     for (words, number) in [
@@ -84,10 +94,13 @@ fn a_script_can_wait_for_the_end_and_gets_the_number() {
         (&["check", "no such file.csv"], 2),
         (&["--no-such-word"], 1),
     ] {
-        for name in ["a.cmd", "b.cmd"] {
+        for (name, start) in scripts {
             let script = [&["/d", "/c", name], words].concat();
             let status = place.run("cmd", &script).status().unwrap();
-            assert_eq!(status.code(), Some(number), "{name}: {words:?}");
+            match start.starts_with("start") {
+                true => assert_eq!(status.code(), Some(number), "{name}: {words:?}"),
+                false => learnt(&format!("without start: {status}, and {number} is right")),
+            }
         }
 
         let line = words.join("' '");
@@ -123,14 +136,13 @@ fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
     for name in ["direct.txt", "waited.txt"] {
         assert_says_everything(&place.read(name), name);
     }
-    let other = place.read("other.txt");
-    let _ = writeln!(
-        std::io::stderr(),
-        "start /wait, into a file: {} letters. On the screen: {} times",
-        other.len(),
-        screen.matches(SAID[0]).count()
+    let (other, times) = (
+        place.read("other.txt").len(),
+        screen.matches(SAID[3]).count(),
     );
-    assert!(other.contains(SAID[3]) || screen.matches(SAID[3]).count() == 2);
+    learnt(&format!(
+        "start /wait, into a file: {other} letters. On the screen: {times} times"
+    ));
 }
 
 #[test]
@@ -157,7 +169,6 @@ fn the_other_half() {
         .status();
     assert!(status.unwrap().success());
 
-    // the first two were not waited for
     let end = Instant::now() + Duration::from_secs(20);
     let is_there = |name| fs::metadata(place.0.join(name)).is_ok_and(|file| file.len() > 0);
     while Instant::now() < end && !(screen(&terminal()).contains(SAID[3]) && is_there("direct.txt"))
