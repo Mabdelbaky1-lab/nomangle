@@ -1,4 +1,4 @@
-//! `SPEC.md`, chapter 9. How fast: `cargo test --release -p nomangle-core -- --ignored speed --nocapture`
+//! How fast the engine is: `cargo test --release -p nomangle-core -- --ignored speed --nocapture`
 //!
 //! Every time is the middle of five runs. The goal is printed beside it, and twice the goal is a mistake.
 
@@ -22,7 +22,8 @@ fn measure<T>(what: &str, goal: Duration, mut work: impl FnMut() -> T) {
     assert!(times[2] < goal * 2, "{what} took {:?}", times[2]);
 }
 
-/// Rows made of so few values that most of them are equal, and none has a name. The most difficult lists for chapter 8 of `CORE.md`.
+/// Rows made of so few values that most of them are equal, and none has a name. The most difficult lists for chapter 8 of
+/// `docs/core.md`.
 fn equal_rows(count: usize, values: usize, dice: &mut Dice) -> Vec<Vec<Key>> {
     let mut cell = |letter: char| Key::Text(format!("{letter}{}", dice.below(values)));
     (0..count)
