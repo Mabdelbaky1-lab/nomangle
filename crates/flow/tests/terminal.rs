@@ -77,8 +77,9 @@ nomangle remove                delete the entry under “Open with” and the se
 nomangle --version             the number of this version
 --lang en or --lang ar         language of the output
 
-A terminal does not wait for a program with a window. In a script: start /wait nomangle check FILE.csv, \
-and in PowerShell: nomangle check FILE.csv | Out-Host";
+A terminal does not wait for a program with a window. Typed by hand: start /wait nomangle check FILE.csv. \
+A script (.cmd) waits by itself, and there nomangle check FILE.csv > OUT.txt works too. \
+In PowerShell: nomangle check FILE.csv | Out-Host";
     assert_eq!(typed(&pc, Command::Help), (help.to_owned(), 0));
 
     let (arabic, code) = pc.run(program(Command::Help, Lang::Ar)).unwrap();

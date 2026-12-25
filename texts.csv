@@ -335,8 +335,8 @@ conflict.second.ours,"{newfile}, in the folder of {app}. The folder of the CSV i
 conflict.later,Decide later,سأقرّر لاحقًا,second answer
 conflict.later.note,Your changes stay in the Excel file.,تبقى تغييراتك محفوظة في ملف إكسل.,second answer
 conflict.newname,{name} (my changes){ext},{name} (تعديلاتي){ext},name of the second file
-conflict.merge,Put my changes into the new file,إدخال تغييراتي في الملف الجديد,"version 1.1, new first answer"
-conflict.merge.note,You see the list before anything is written.,ستظهر لك القائمة قبل حفظ أي شيء.,version 1.1
+conflict.merge,Put my changes into the new file,إدخال تغييراتي في الملف الجديد,"not shown yet: for a version that can do this, as the first answer"
+conflict.merge.note,You see the list before anything is written.,ستظهر لك القائمة قبل حفظ أي شيء.,not shown yet
 undo.head,Which version of {file} do you want back?,أي نسخة من {file} تريد استعادتها؟,"undo, headline"
 undo.body,"The present version is kept too, so you can take this step back as well.",ستُحفظ النسخة الحالية أيضًا، فيمكنك التراجع عن هذه الخطوة كذلك.,undo
 undo.item.one,"{time}, before 1 change",{time}، قبل تغيير واحد,"undo, one line for each version"
@@ -508,7 +508,7 @@ cli.help.undo.list,{exe} undo FILE.csv --list  list the earlier versions,{exe} u
 cli.help.remove,{exe} remove                delete the entry under “Open with” and the settings,{exe} remove                حذف المدخل من «فتح باستخدام» مع الإعدادات,"terminal, help"
 cli.help.lang,--lang en or --lang ar         language of the output,--lang en أو --lang ar         لغة المخرجات,"terminal, help"
 cli.help.version,{exe} --version             the number of this version,{exe} --version             رقم هذا الإصدار,"terminal, help"
-cli.help.wait,"A terminal does not wait for a program with a window. In a script: start /wait {exe} check FILE.csv, and in PowerShell: {exe} check FILE.csv | Out-Host",لا تنتظر نافذة الأوامر برنامجًا له نافذة. في ملف أوامر: start /wait {exe} check FILE.csv، وفي PowerShell: {exe} check FILE.csv | Out-Host,"terminal, help, last line"
+cli.help.wait,"A terminal does not wait for a program with a window. Typed by hand: start /wait {exe} check FILE.csv. A script (.cmd) waits by itself, and there {exe} check FILE.csv > OUT.txt works too. In PowerShell: {exe} check FILE.csv | Out-Host","لا تنتظر نافذة الأوامر برنامجًا له نافذة. عند الكتابة باليد: start /wait {exe} check FILE.csv. أما ملف الأوامر (.cmd) فينتظر من نفسه، ويعمل فيه أيضًا {exe} check FILE.csv > OUT.txt. وفي PowerShell: {exe} check FILE.csv | Out-Host","terminal, help, last line"
 cli.check.form,"{file}: {rows} rows, {columns} columns, {form}",{file}: الصفوف {rows}، الأعمدة {columns}، {form},"terminal, check, first line"
 cli.check.form.one-column,"{file}: {rows} rows, 1 column, {form}",{file}: الصفوف {rows}، عمود واحد، {form},"terminal, check, first line for a file with one column"
 cli.check.form.one-row,"{file}: 1 row, {columns} columns, {form}",{file}: صف واحد، الأعمدة {columns}، {form},"terminal, check, first line for a file with one row"

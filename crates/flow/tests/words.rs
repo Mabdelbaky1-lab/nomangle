@@ -18,8 +18,8 @@ const SAID_ELSEWHERE: [(&str, &str); 10] = [
         "the window: the last sentence before it ends with 3",
     ),
     ("app.promise", "the pages of the project"),
-    ("conflict.merge", "version 1.1"),
-    ("conflict.merge.note", "version 1.1"),
+    ("conflict.merge", "not shown yet"),
+    ("conflict.merge.note", "not shown yet"),
 ];
 const FORMS: [&str; 5] = ["one", "two", "few", "many", "other"];
 
