@@ -278,6 +278,21 @@ fn a_question_names_its_place_and_both_values() {
     assert_eq!(said(&page)[..2], ["New row 21, column c5", values[1]]);
 }
 
+/// A file with article numbers and names: people know the name.
+#[test]
+fn a_row_is_named_as_people_call_it() {
+    let place = |without: &str| {
+        let csv = csv_with(20, 6, None, 0, "").replace(without, "");
+        let mut made = Made::new("products.csv", &csv);
+        (made.name, made.called) = (Some(0), Some(1));
+        made.ask(Kind::Word, PRICE, vec![keep_or(12, "a", Choice::New, "b")]);
+        said(&page_of(&made, EN)).remove(0)
+    };
+    assert_eq!(place("no such text"), "Row 12, v11.1, column c5");
+    let no_name = place("v11.1");
+    assert_eq!(no_name, "Row 12, v11.0, column c5", "the number then");
+}
+
 /// The fifth column.
 const PRICE: Option<Col> = Some(Col::Old(4));
 
@@ -531,36 +546,96 @@ fn a_letter_that_the_file_cannot_hold_is_named() {
     assert!(said(&page)[3].contains("Windows-1252"), "{page:?}");
 }
 
+/// A question about a new row below these values, with the form of the column as its first answer.
+fn below(values: &[&str], kind: Kind, now: &str, form: &str) -> Page {
+    let rows = (1..)
+        .zip(values)
+        .map(|(number, value)| format!("A{number},{value}\n"));
+    let csv = "no,value\n".to_owned() + &rows.collect::<String>();
+    let mut made = Made::new("orders.csv", &csv);
+    let options = [(Choice::Form, form), (Choice::New, now)];
+    let new = item(values.len() + 2, None, now, &options);
+    made.ask(kind, Some(Col::Old(1)), vec![new]);
+    page_of(&made, EN)
+}
+
+/// Excel makes a day of `14-5`. Is it a mistake, or is this a column of days? The file knows it.
+#[test]
+fn a_day_among_days_is_another_question_than_a_day_among_prices() {
+    let (prices, days) = (["1.25", "0.41"], ["2026-01-03", "2026-02-11"]);
+    let (times, own_form) = (["08:30", "10:15"], ["24/12/2026", "03/01/2026"]);
+    let (day, moment) = ("2026-12-24", "2026-12-24 12:30");
+    let raw = "2026-12-24T12:30:00"; // as it stands in a workbook
+    for (values, now, form, is_usual) in [
+        (prices, day, day, false),
+        (prices, raw, moment, false),
+        (prices, "12:30", "12:30", false),
+        (["12", "8"], "12:30", "12:30", false),
+        (["ab:cd", "no:12"], "12:30", "12:30", false),
+        (days, "1930-01-05", "1930-01-05", true),
+        (days, raw, moment, true),
+        (days, "12:30", "12:30", false),
+        (times, "08:45", "08:45", true),
+        (times, day, day, false),
+        (own_form, "2026-01-05", "05/01/2026", true),
+    ] {
+        let page = below(&values, Kind::Date, now, form);
+        let (head, note) = match is_usual {
+            true => ("q.date.head.form", "a.form.note"),
+            false => ("q.date.head", "a.new.note.date"),
+        };
+        assert_eq!(page.headline, EN.t(head, &[]), "{form} below {values:?}");
+        assert_eq!(
+            page.answers[0].note,
+            EN.t(note, &[]),
+            "{form} below {values:?}"
+        );
+        // a number that can be a day, and an old result of a formula
+        for kind in [Kind::MaybeDate, Kind::Stale] {
+            let page = below(&values, kind, "46380", form);
+            assert_eq!(
+                page.answers[0].note,
+                EN.t(note, &[]),
+                "{form} below {values:?}"
+            );
+        }
+    }
+}
+
+/// "Written like the others in this column" stands only where it is true.
+#[test]
+fn an_answer_says_where_its_form_comes_from() {
+    let note = |values: &[&str], kind, now, form| {
+        let page = below(values, kind, now, form);
+        page.answers[0].note.clone()
+    };
+    let is = |key: &str| EN.t(key, &[]);
+    let prices = ["1.25", "0.41"];
+    let percents = note(&["100%", "25%"], Kind::Percent, "0.5", "50%");
+    assert_eq!(percents, is("a.form.note"));
+    let percent = note(&prices, Kind::Percent, "0.05", "5%");
+    assert_eq!(percent, is("a.new.note"));
+    let zeros = note(&["007", "00123"], Kind::Form, "42", "00042");
+    assert_eq!(zeros, is("a.form.note.cell"));
+    let round = note(&prices, Kind::Decimals, "2.345", "2.35");
+    assert_eq!(round, is("a.form.note.round"));
+}
+
 /// The sentences that depend on more than the kind.
 #[test]
 fn the_words_fit_the_case() {
-    let head =
-        |kind, item: Item| unframed(&page_of(&one_question(kind, PRICE, vec![item]), EN).headline);
-    let days = [(Choice::Keep, "2026-05-01"), (Choice::Form, "2026-05-14")];
-    let among_days = item(3, Some("2026-05-01"), "2026-05-14", &days);
     let left = [(Choice::New, "5.25"), (Choice::Keep, "1.00")];
     let left = item(3, Some("1.00"), "5.25", &left);
-    let heads = [
-        head(Kind::Date, keep_or(3, "1.00", Choice::Form, "2026-05-14")),
-        head(Kind::Date, among_days.clone()),
-        head(Kind::Date, left),
-    ];
-    assert_eq!(heads[0], "Excel made a date of this number");
-    assert_eq!(heads[2], "Excel still shows this number as a date");
-    assert!(heads[1] != heads[0] && heads[1] != heads[2]);
+    let page = page_of(&one_question(Kind::Date, PRICE, vec![left]), EN);
+    assert_eq!(page.headline, "Excel still shows this number as a date");
 
-    let note = |kind, item: Item, at: usize| {
-        let page = page_of(&one_question(kind, PRICE, vec![item]), EN);
-        page.answers[at].note.clone()
+    // should the number of a row ever be missing: a headline without it, and not an empty one
+    let nowhere = Item {
+        row: None,
+        ..item(3, None, "x", &[(Choice::Out, ""), (Choice::New, "")])
     };
-    let usual = EN.t("a.form.note", &[]);
-    assert_eq!(note(Kind::Date, among_days, 1), usual, "a day among days");
-    let day = keep_or(3, "1.00", Choice::Form, "2026-05-14");
-    let only_if = EN.t("a.new.note.date", &[]);
-    assert_eq!(note(Kind::MaybeDate, day.clone(), 1), only_if);
-    assert_eq!(note(Kind::Stale, day, 1), only_if);
-    let price = keep_or(3, "1.00", Choice::Form, "14.50");
-    assert_eq!(note(Kind::Stale, price, 1), usual);
+    let page = page_of(&one_question(Kind::LooseRow, None, vec![nowhere]), EN);
+    assert_eq!(page.headline, EN.t("q.loose-row.note", &[]));
 
     let gone = Item {
         row: None,
@@ -591,4 +666,7 @@ fn a_clean_text_is_not_promised_when_more_is_changed() {
         ["Write it without them", with]
     );
     assert_eq!(answers("\u{200f}13.5", "13.50"), ["Write 13.50", with]);
+    // a wide space is still there, now at the beginning
+    let [form, _] = answers("\u{200f}\u{a0}Olive", "\u{a0}Olive");
+    assert!(form.ends_with("Olive"), "{form}");
 }

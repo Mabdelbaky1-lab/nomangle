@@ -10,7 +10,7 @@ use std::ptr;
 
 use nomangle_core::{
     Answer as Given, Choice, Item, Kind, Outcome, Question, Reply, as_number, column_letters,
-    encode, is_hidden, rounded, short_pair,
+    encode, is_hidden, short_pair,
 };
 
 use crate::facts::Facts;
@@ -110,9 +110,6 @@ impl<'a> Ask<'a> {
     /// Would the same answer mean the same? More than the same words: whatever is different in one point is asked about by itself.
     fn is_like(&self, other: &Ask<'_>, facts: &Facts<'_>) -> bool {
         ptr::eq(self.question, other.question)
-            && [self.about, other.about]
-                .iter()
-                .all(|about| *about != About::Whole)
             && self.offered(facts) == other.offered(facts)
             && self.suggested(facts) == other.suggested(facts)
     }
@@ -266,7 +263,7 @@ impl Said<'_, '_> {
         let special = match self.kind() {
             Kind::Head if self.ask.first.now == "gone" => Some("q.head.gone"),
             Kind::Date if self.is_left_over() => Some("q.date.head.left"),
-            Kind::Date if self.is_among_days() => Some("q.date.head.form"),
+            Kind::Date if self.is_one_more_day() => Some("q.date.head.form"),
             Kind::BlankRow if self.ask.first.count > 1 => Some("q.blank-row.head.more"),
             _ => None,
         };
@@ -277,10 +274,14 @@ impl Said<'_, '_> {
 
     fn why(&self) -> Option<Text> {
         let special = match self.kind() {
+            Kind::Decimals => return self.why_so_many(),
             Kind::Date if self.is_left_over() => Some("q.date.why.left"),
             // it had only the one value that moved away
             Kind::EmptiedRow if self.ask.first.suggested == Some(Choice::Keep) => {
                 Some("q.emptied-row.moved")
+            }
+            Kind::Word if !self.others().all(|text| is_number_or_day(&text)) => {
+                Some("q.word.why.unlike")
             }
             _ => None,
         };
@@ -298,7 +299,7 @@ impl Said<'_, '_> {
         self.w.maybe(key, &values)
     }
 
-    /// Whatever its sentences can name.
+    /// Whatever its sentences can name, without a look at the whole column: the list says a note for every question.
     fn values(&self) -> Vec<(&'static str, String)> {
         let now = Some(shown(&self.ask.first.now));
         let new = self.option(Choice::New).map(shown);
@@ -311,7 +312,6 @@ impl Said<'_, '_> {
             Kind::Date => vec![("new", new)],
             Kind::MaybeDate => vec![("new", now), ("date", form.map(shown))],
             Kind::Percent => vec![("shown", now), ("new", new)],
-            Kind::Decimals => vec![("n", self.decimals().map(number))],
             Kind::Letters => vec![
                 ("letter", Some(self.missing_letter())),
                 (
@@ -336,11 +336,20 @@ impl Said<'_, '_> {
             .collect()
     }
 
-    /// The most decimals of this column: `form` is the number of the cell with so many.
-    fn decimals(&self) -> Option<usize> {
-        let (value, most) = as_number(&self.ask.first.now)?;
-        let form = digits(self.option(Choice::Form)?);
-        (0..=most).find(|places| digits(&rounded(value, *places)) == form)
+    /// Everything that the file has in this column.
+    fn others(&self) -> impl Iterator<Item = Cow<'_, str>> {
+        let column = self.ask.question.column.into_iter();
+        column.flat_map(|column| self.facts.column_in_the_file(column))
+    }
+
+    /// The most decimals of this column. In a column of words the engine asks because the cell shows fewer: then a number in the file can have as many, and the
+    /// sentence would be no reason.
+    fn why_so_many(&self) -> Option<Text> {
+        let (_, behind) = self.ask.first.now.split_once('.')?;
+        let numbers = self.others().filter_map(|text| as_number(&text));
+        let most = numbers.map(|(_, decimals)| decimals).max()?;
+        let why = self.w.t("q.decimals.why", &[("n", &number(most))]);
+        (most < behind.len()).then(|| Text::plain(why))
     }
 
     fn missing_letter(&self) -> String {
@@ -358,14 +367,18 @@ impl Said<'_, '_> {
         self.is(Kind::Date) && self.ask.first.suggested == Some(Choice::New)
     }
 
-    /// The column has days, and only the way to write this one is not clear. In a column of numbers a day is most likely a mistake, and the answer says so.
-    fn is_among_days(&self) -> bool {
-        let Some(form) = self.option(Choice::Form) else {
-            return false;
-        };
-        let has_its_own_form = self.is(Kind::Date) && form != self.ask.first.now;
-        let looks_the_same = |old: &str| !old.is_empty() && zeros(old) == zeros(form);
-        has_its_own_form || self.ask.first.old.as_deref().is_some_and(looks_the_same)
+    /// The column has days already, and only the way to write this one is not clear.
+    fn is_one_more_day(&self) -> bool {
+        let form = self.option(Choice::Form);
+        form.is_some_and(|form| !self.is_the_only_day(form))
+    }
+
+    /// A day in a column of numbers is most likely a mistake, and the answer says so. The same for a time among days. Any other form than these two is one that
+    /// the engine has found in the column.
+    fn is_the_only_day(&self, form: &str) -> bool {
+        let looks: [fn(&str) -> bool; 2] = [is_day, is_time];
+        let looks = looks.into_iter().find(|looks| looks(form));
+        looks.is_some_and(|looks| !self.others().any(|text| looks(&text)))
     }
 
     // ---- where it stands, and what stood there ----
@@ -507,13 +520,15 @@ impl Said<'_, '_> {
         (new, self.w.t(note, &[]))
     }
 
+    /// "Written like the others in this column" only where the file has such others.
     fn note_of_the_form(&self, form: &str) -> &'static str {
-        let old = self.ask.first.old.as_deref().unwrap_or_default();
-        let is_day = matches!(self.kind(), Kind::Date | Kind::MaybeDate) || is_day(form);
+        let is_percent = |text: &str| text.ends_with('%');
         match self.kind() {
             Kind::Apostrophe => "a.form.note.apostrophe",
-            _ if is_day && !self.is_among_days() => "a.new.note.date",
-            _ if form.ends_with('%') && !old.ends_with('%') => "a.new.note",
+            Kind::Decimals => "a.form.note.round",
+            Kind::Form => "a.form.note.cell",
+            _ if self.is_the_only_day(form) => "a.new.note.date",
+            _ if is_percent(form) && !self.others().any(|text| is_percent(&text)) => "a.new.note",
             _ => "a.form.note",
         }
     }
@@ -538,18 +553,32 @@ fn digits(text: &str) -> String {
     text.chars().filter(char::is_ascii_digit).collect()
 }
 
-/// 2026-12-24 and 2026-01-05 look the same, and 13.50 looks different.
-fn zeros(text: &str) -> String {
-    text.replace(|sign: char| sign.is_ascii_digit(), "0")
+/// -13.50, (80.00), 1,234.50, 24/12/2026, 12:30
+fn is_number_or_day(text: &str) -> bool {
+    text.contains(char::is_numeric) && !text.contains(char::is_alphabetic)
 }
 
-/// As the engine writes a day or a time that has no form of a column: 2026-12-24, 12:30.
+/// 2026-12-24, with a time or without: so the engine writes a day when the column has no other form for it.
 fn is_day(text: &str) -> bool {
-    let text = zeros(text);
-    text.starts_with("0000-00-00") || text.starts_with("00:00")
+    begins_like(text, "0000-00-00")
 }
 
-/// As the engine does it: marks for the direction and spaces without a width, and wide spaces at the ends.
+/// 12:30
+fn is_time(text: &str) -> bool {
+    begins_like(text, "00:00")
+}
+
+/// `0` stands for any digit.
+fn begins_like(text: &str, look: &str) -> bool {
+    let fits = |(sign, wanted): (u8, u8)| match wanted {
+        b'0' => sign.is_ascii_digit(),
+        _ => sign == wanted,
+    };
+    text.len() >= look.len() && text.bytes().zip(look.bytes()).all(fits)
+}
+
+/// As the engine does it: marks for the direction and spaces without a width, and wide spaces at the ends. Also those that come to an end by that: with one of
+/// them left it is no text without hidden signs.
 fn without_hidden(text: &str) -> String {
     const WIDE: [char; 3] = ['\u{a0}', '\u{2007}', '\u{202f}'];
     let inner = text.trim_start_matches(WIDE).trim_end_matches(WIDE);

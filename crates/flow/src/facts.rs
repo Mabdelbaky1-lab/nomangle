@@ -118,6 +118,13 @@ impl<'a> Facts<'a> {
         self.disk.text(row, &self.name_of(column)?)
     }
 
+    /// What stands in this column of the file, below the titles. Nothing when the file does not have the column.
+    pub fn column_in_the_file(&self, column: Col) -> impl Iterator<Item = Cow<'a, str>> + use<'a> {
+        let disk = self.disk;
+        let name = self.name_of(column).into_iter();
+        name.flat_map(|name| disk.below(&name))
+    }
+
     fn name_of(&self, column: Col) -> Option<ColName> {
         if let Col::Old(column) = column {
             return Some(ColName::Old(column));

@@ -71,7 +71,7 @@ In Excel now: 0.520833333333333
 The most decimals in this column so far: 2.
 * Write 0.520833333333333 | Exactly these characters go into the CSV.
 - Keep 0.99 | The CSV stays as it is here.
-- Write 0.52 | Written like the others in this column.
+- Write 0.52 | Rounded.
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
 
 هل كل هذه المنازل العشرية مقصودة؟
@@ -81,7 +81,7 @@ The most decimals in this column so far: 2.
 أكبر عدد للمنازل العشرية في هذا العمود حتى الآن: 2.
 * اعتماد 0.520833333333333 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
-- اعتماد 0.52 | كما كُتبت بقية القيم في هذا العمود.
+- اعتماد 0.52 | بعد التقريب.
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 5. long: Some("0.99") -> "1000000000000000"
@@ -212,7 +212,7 @@ Is this value right?
 Row 3, v2.5, column c7
 In the file: 0.99
 In Excel now: 100000
-It is more than ten times as high as the highest value in this column so far.
+It is more than ten times as large as the largest value in this column so far.
 * Keep 0.99 | The CSV stays as it is here.
 - Write 100000.00 | Exactly these characters go into the CSV.
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
@@ -221,7 +221,7 @@ It is more than ten times as high as the highest value in this column so far.
 الصف 3، v2.5، العمود c7
 في الملف: 0.99
 في إكسل الآن: 100000
-تزيد على عشرة أضعاف أعلى قيمة في هذا العمود حتى الآن.
+تزيد على عشرة أضعاف أكبر قيمة في هذا العمود حتى الآن.
 * إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
 - اعتماد 100000.00 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -232,7 +232,7 @@ Does this belong in the column c7?
 Row 3, v2.5, column c7
 In the file: 0.99
 In Excel now: 12,50
-All other values there are numbers or dates.
+The other values there look different.
 * Keep 0.99 | The CSV stays as it is here.
 - Write 12,50 | Exactly these characters go into the CSV.
 - Write 12.50 | Written like the others in this column.
@@ -242,7 +242,7 @@ All other values there are numbers or dates.
 الصف 3، v2.5، العمود c7
 في الملف: 0.99
 في إكسل الآن: 12,50
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 * إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
 - اعتماد 12,50 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 12.50 | كما كُتبت بقية القيم في هذا العمود.
@@ -254,7 +254,7 @@ Does this belong in the column c7?
 Row 3, v2.5, column c7
 In the file: 0.99
 In Excel now: 13.5 SAR
-All other values there are numbers or dates.
+The other values there look different.
 * Keep 0.99 | The CSV stays as it is here.
 - Write 13.5 SAR | Exactly these characters go into the CSV.
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
@@ -263,7 +263,7 @@ All other values there are numbers or dates.
 الصف 3، v2.5، العمود c7
 في الملف: 0.99
 في إكسل الآن: 13.5 SAR
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 * إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
 - اعتماد 13.5 SAR | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -336,7 +336,7 @@ Is a 0 missing in front?
 Row 3, v2.5, column c2
 In the file: 14205
 In Excel now: 2134
-The other values in this column have 5 digits.
+Other values in this column have 5 digits.
 * Write 2134 | Exactly these characters go into the CSV.
 - Keep 14205 | The CSV stays as it is here.
 - Write 02134 | Written like the others in this column.
@@ -346,7 +346,7 @@ The other values in this column have 5 digits.
 الصف 3، v2.5، العمود c2
 في الملف: 14205
 في إكسل الآن: 2134
-عدد الأرقام في بقية قيم هذا العمود: 5.
+عدد الأرقام في قيم أخرى من هذا العمود: 5.
 * اعتماد 2134 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إبقاء 14205 | يبقى ملف CSV هنا كما هو.
 - اعتماد 02134 | كما كُتبت بقية القيم في هذا العمود.
@@ -378,7 +378,7 @@ Is a 0 missing in front?
 Row 3, v2.5, column c4
 In the file: 07700900102
 In Excel now: 7700900199
-The other values in this column have 11 digits.
+Other values in this column have 11 digits.
 * Write 07700900199 | Written like the others in this column.
 - Keep 07700900102 | The CSV stays as it is here.
 - Write 7700900199 | Exactly these characters go into the CSV.
@@ -388,7 +388,7 @@ The other values in this column have 11 digits.
 الصف 3، v2.5، العمود c4
 في الملف: 07700900102
 في إكسل الآن: 7700900199
-عدد الأرقام في بقية قيم هذا العمود: 11.
+عدد الأرقام في قيم أخرى من هذا العمود: 11.
 * اعتماد 07700900199 | كما كُتبت بقية القيم في هذا العمود.
 - إبقاء 07700900102 | يبقى ملف CSV هنا كما هو.
 - اعتماد 7700900199 | تُحفظ هذه الأحرف في ملف CSV كما هي.
@@ -399,7 +399,7 @@ The other values in this column have 11 digits.
 Is a 0 missing in front?
 New row 10, column c4
 In Excel now: 7700900109
-The other values in this column have 11 digits.
+Other values in this column have 11 digits.
 * Write 07700900109 | Written like the others in this column.
 - Write 7700900109 | Exactly these characters go into the CSV.
 - Write nothing here
@@ -408,7 +408,7 @@ The other values in this column have 11 digits.
 هل سقط صفر من بداية الرقم؟
 الصف الجديد 10، العمود c4
 في إكسل الآن: 7700900109
-عدد الأرقام في بقية قيم هذا العمود: 11.
+عدد الأرقام في قيم أخرى من هذا العمود: 11.
 * اعتماد 07700900109 | كما كُتبت بقية القيم في هذا العمود.
 - اعتماد 7700900109 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
@@ -484,7 +484,7 @@ With a comma or with a point?
 Row 4, v3.5, column c2
 In the file: 950.00
 In Excel now: 3950.5
-The other numbers in this column have a comma.
+Other numbers in this column have a comma.
 * Write 3,950.50 | Written like the others in this column.
 - Keep 950.00 | The CSV stays as it is here.
 - Write 3950.5 | Exactly these characters go into the CSV.
@@ -494,7 +494,7 @@ The other numbers in this column have a comma.
 الصف 4، v3.5، العمود c2
 في الملف: 950.00
 في إكسل الآن: 3950.5
-بقية الأرقام في هذا العمود مكتوبة بفاصلة.
+في هذا العمود أرقام أخرى مكتوبة بفاصلة.
 * اعتماد 3,950.50 | كما كُتبت بقية القيم في هذا العمود.
 - إبقاء 950.00 | يبقى ملف CSV هنا كما هو.
 - اعتماد 3950.5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
@@ -506,7 +506,7 @@ Does this belong in the column c2?
 Row 4, v3.5, column c2
 In the file: 75.25
 In Excel now: -80
-All other values there are numbers or dates.
+The other values there look different.
 * Write (80.00) | Written like the others in this column.
 - Keep 75.25 | The CSV stays as it is here.
 - Write -80 | Exactly these characters go into the CSV.
@@ -516,7 +516,7 @@ All other values there are numbers or dates.
 الصف 4، v3.5، العمود c2
 في الملف: 75.25
 في إكسل الآن: -80
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 * اعتماد (80.00) | كما كُتبت بقية القيم في هذا العمود.
 - إبقاء 75.25 | يبقى ملف CSV هنا كما هو.
 - اعتماد -80 | تُحفظ هذه الأحرف في ملف CSV كما هي.
@@ -591,7 +591,7 @@ Row 3, v2.5, column c5
 In the file: 1-2
 In Excel now: 42
 The cell has a number format of its own. Excel shows something else than it stores.
-* Write 00042 | Written like the others in this column.
+* Write 00042 | As Excel shows it in the cell.
 - Keep 1-2 | The CSV stays as it is here.
 - Write 42 | Exactly these characters go into the CSV.
 - Type it again in Excel | Cell E3. Save again, and the new value appears in the list.
@@ -601,7 +601,7 @@ The cell has a number format of its own. Excel shows something else than it stor
 في الملف: 1-2
 في إكسل الآن: 42
 للخلية تنسيق خاص بها، فيعرض إكسل غير ما يخزّنه.
-* اعتماد 00042 | كما كُتبت بقية القيم في هذا العمود.
+* اعتماد 00042 | كما يعرضها إكسل في الخلية.
 - إبقاء 1-2 | يبقى ملف CSV هنا كما هو.
 - اعتماد 42 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إعادة كتابتها في إكسل | الخلية E3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -633,7 +633,7 @@ Row 3, v2.5, column c7
 In the file: 0.99
 In Excel now: 14.445
 The most decimals in this column so far: 2.
-* Write 14.45 | Written like the others in this column.
+* Write 14.45 | Rounded.
 - Keep 0.99 | The CSV stays as it is here.
 - Write 14.445 | Exactly these characters go into the CSV.
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
@@ -643,7 +643,7 @@ The most decimals in this column so far: 2.
 في الملف: 0.99
 في إكسل الآن: 14.445
 أكبر عدد للمنازل العشرية في هذا العمود حتى الآن: 2.
-* اعتماد 14.45 | كما كُتبت بقية القيم في هذا العمود.
+* اعتماد 14.45 | بعد التقريب.
 - إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
 - اعتماد 14.445 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -657,7 +657,7 @@ In Excel now: 3.33333333333333
 The most decimals in this column so far: 0.
 * Keep 10 | The CSV stays as it is here.
 - Write 3.33333333333333 | Exactly these characters go into the CSV.
-- Write 3 | Written like the others in this column.
+- Write 3 | Rounded.
 - Type it again in Excel | Cell F3. Save again, and the new value appears in the list.
 
 هل كل هذه المنازل العشرية مقصودة؟
@@ -667,7 +667,7 @@ The most decimals in this column so far: 0.
 أكبر عدد للمنازل العشرية في هذا العمود حتى الآن: 0.
 * إبقاء 10 | يبقى ملف CSV هنا كما هو.
 - اعتماد 3.33333333333333 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- اعتماد 3 | كما كُتبت بقية القيم في هذا العمود.
+- اعتماد 3 | بعد التقريب.
 - إعادة كتابتها في إكسل | الخلية F3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 33. no-result: Some("0.99") -> ""
@@ -1087,7 +1087,7 @@ Excel reads entries like 14-5 as a date. What was typed is lost.
 Does this belong in the column c4?
 New row 12, column c4
 In Excel now: a remark
-All other values there are numbers or dates.
+The other values there look different.
 - Write a remark | Exactly these characters go into the CSV.
 - Write nothing here
 - Type it again in Excel | Cell D12. Save again, and the new value appears in the list.
@@ -1095,7 +1095,7 @@ All other values there are numbers or dates.
 هل تناسب هذه القيمة العمود c4؟
 الصف الجديد 12، العمود c4
 في إكسل الآن: a remark
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 - اعتماد a remark | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية D12. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -1105,7 +1105,7 @@ All other values there are numbers or dates.
 With a comma or with a point?
 New row 2, column c4
 In Excel now: 0.99
-The other numbers in this column have a comma.
+Other numbers in this column have a comma.
 * Write 0,99 | Written like the others in this column.
 - Write 0.99 | Exactly these characters go into the CSV.
 - Write nothing here
@@ -1114,7 +1114,7 @@ The other numbers in this column have a comma.
 بفاصلة أم بنقطة؟
 الصف الجديد 2، العمود c4
 في إكسل الآن: 0.99
-بقية الأرقام في هذا العمود مكتوبة بفاصلة.
+في هذا العمود أرقام أخرى مكتوبة بفاصلة.
 * اعتماد 0,99 | كما كُتبت بقية القيم في هذا العمود.
 - اعتماد 0.99 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
@@ -1195,18 +1195,16 @@ The cell has a number format of its own. Excel shows something else than it stor
 Are all these decimals meant?
 New row 8, column c1
 In Excel now: 0.3
-The most decimals in this column so far: 0.
 * Write 0.3 | Exactly these characters go into the CSV.
-- Write 0 | Written like the others in this column.
+- Write 0 | Rounded.
 - Write nothing here
 - Type it again in Excel | Cell A8. Save again, and the new value appears in the list.
 
 هل كل هذه المنازل العشرية مقصودة؟
 الصف الجديد 8، العمود c1
 في إكسل الآن: 0.3
-أكبر عدد للمنازل العشرية في هذا العمود حتى الآن: 0.
 * اعتماد 0.3 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- اعتماد 0 | كما كُتبت بقية القيم في هذا العمود.
+- اعتماد 0 | بعد التقريب.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A8. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
@@ -1269,7 +1267,7 @@ Excel keeps 15 digits. The others became 0 and cannot be brought back from the E
 Is a 0 missing in front?
 New row 6, column c3
 In Excel now: 5
-The other values in this column have 19 digits.
+Other values in this column have 19 digits.
 * Write 5 | Exactly these characters go into the CSV.
 - Write 0000000000000000005 | Written like the others in this column.
 - Write nothing here
@@ -1278,7 +1276,7 @@ The other values in this column have 19 digits.
 هل سقط صفر من بداية الرقم؟
 الصف الجديد 6، العمود c3
 في إكسل الآن: 5
-عدد الأرقام في بقية قيم هذا العمود: 19.
+عدد الأرقام في قيم أخرى من هذا العمود: 19.
 * اعتماد 5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 0000000000000000005 | كما كُتبت بقية القيم في هذا العمود.
 - تركها فارغة
@@ -1289,18 +1287,16 @@ The other values in this column have 19 digits.
 Are all these decimals meant?
 New row 4, column c1
 In Excel now: 46380.5
-The most decimals in this column so far: 0.
 - Write 46380.5 | Exactly these characters go into the CSV.
-- Write 46381 | Written like the others in this column.
+- Write 46381 | Rounded.
 - Write nothing here
 - Type it again in Excel | Cell A4. Save again, and the new value appears in the list.
 
 هل كل هذه المنازل العشرية مقصودة؟
 الصف الجديد 4، العمود c1
 في إكسل الآن: 46380.5
-أكبر عدد للمنازل العشرية في هذا العمود حتى الآن: 0.
 - اعتماد 46380.5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- اعتماد 46381 | كما كُتبت بقية القيم في هذا العمود.
+- اعتماد 46381 | بعد التقريب.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A4. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
@@ -1310,7 +1306,7 @@ Does this belong in the column c3?
 Row 4, v3.5, column c3
 In the file: 613.56
 In Excel now: 12,75
-All other values there are numbers or dates.
+The other values there look different.
 - Write 12,75 | Exactly these characters go into the CSV.
 - Write 12.75 | Written like the others in this column.
 - Write nothing here
@@ -1320,7 +1316,7 @@ All other values there are numbers or dates.
 الصف 4، v3.5، العمود c3
 في الملف: 613.56
 في إكسل الآن: 12,75
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 - اعتماد 12,75 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 12.75 | كما كُتبت بقية القيم في هذا العمود.
 - تركها فارغة
@@ -1371,7 +1367,7 @@ Excel counts days with numbers like this one: 46380 stands for 2026-12-24.
 Does this belong in the column c1?
 New row 7, column c1
 In Excel now: 12,50
-All other values there are numbers or dates.
+The other values there look different.
 - Write 12,50 | Exactly these characters go into the CSV.
 - Write 12.50 | Written like the others in this column.
 - Write nothing here
@@ -1380,7 +1376,7 @@ All other values there are numbers or dates.
 هل تناسب هذه القيمة العمود c1؟
 الصف الجديد 7، العمود c1
 في إكسل الآن: 12,50
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 - اعتماد 12,50 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 12.50 | كما كُتبت بقية القيم في هذا العمود.
 - تركها فارغة
@@ -1450,7 +1446,7 @@ Does this belong in the column c1?
 Row 14, v13.5, column c1
 In the file: 9.66
 In Excel now: 2026-01-05
-All other values there are numbers or dates.
+The other values there look different.
 - Write 2026-01-05 | Exactly these characters go into the CSV.
 - Write nothing here
 - Type it again in Excel | Cell A14. Save again, and the new value appears in the list.
@@ -1459,7 +1455,7 @@ All other values there are numbers or dates.
 الصف 14، v13.5، العمود c1
 في الملف: 9.66
 في إكسل الآن: 2026-01-05
-كل القيم الأخرى فيه أرقام أو تواريخ.
+القيم الأخرى فيه لا تشبهها.
 - اعتماد 2026-01-05 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A14. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -1611,7 +1607,7 @@ In Excel now: 7
 The cell has a number format of its own. Excel shows something else than it stores.
 * Keep 12.50 | The CSV stays as it is here.
 - Write 7 | Exactly these characters go into the CSV.
-- Write 00007 | Written like the others in this column.
+- Write 00007 | As Excel shows it in the cell.
 - Type it again in Excel | Cell B3. Save again, and the new value appears in the list.
 
 كيف تُكتب هذه القيمة؟
@@ -1621,7 +1617,7 @@ The cell has a number format of its own. Excel shows something else than it stor
 للخلية تنسيق خاص بها، فيعرض إكسل غير ما يخزّنه.
 * إبقاء 12.50 | يبقى ملف CSV هنا كما هو.
 - اعتماد 7 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- اعتماد 00007 | كما كُتبت بقية القيم في هذا العمود.
+- اعتماد 00007 | كما يعرضها إكسل في الخلية.
 - إعادة كتابتها في إكسل | الخلية B3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 85. stale: Some("12.50") -> "14.375"
