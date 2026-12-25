@@ -16,8 +16,8 @@ use windows::core::{PWSTR, Result};
 
 use super::draw::{self, How};
 use super::layout::{
-    Area, BEHIND_A_WARNING, Font, HEADER, PADDING, ROW, Ruler, UNBOUNDED, WARNING, column_widths,
-    in_front_of_a_cell, least_widths,
+    Area, BEHIND_A_WARNING, Font, HEADER, Need, PADDING, ROW, Ruler, UNBOUNDED, WARNING,
+    column_widths, font_of_column, in_front_of_a_cell, is_note, needs,
 };
 use super::look::Look;
 use super::parts::framed;
@@ -41,7 +41,7 @@ pub struct Listing {
     of_choices: bool,
     /// What a reader hears before the number of a line that waits for an answer. The sign says it to the eye.
     unclear: String,
-    least: Vec<i32>,
+    needs: Vec<Need>,
     widths: RefCell<Vec<i32>>,
     hovered: Slot<Option<(usize, usize)>>,
     tip: Option<Tip>,
@@ -139,14 +139,12 @@ impl Listing {
             (true, false) => Next::Mark,
             (false, false) => Next::MarkFromTheTop,
         };
-        let least = page
-            .list
-            .as_ref()
-            .map(|list| least_widths(list, &look.ruler, look.scale));
+        let list = page.list.as_ref();
+        let needs = list.map(|list| needs(list, &look.ruler, look.scale));
         let listing = Rc::new(Listing {
             handle,
             look,
-            least: least.unwrap_or_default(),
+            needs: needs.unwrap_or_default(),
             of_choices: page.list.is_none(),
             page,
             unclear,
@@ -326,7 +324,7 @@ impl Listing {
 
     /// The window has another width, or the scroll bar has come or gone.
     fn take_the_width(&self) {
-        let widths = column_widths(&self.columns(), &self.least, client_area(self.handle).w);
+        let widths = column_widths(&self.columns(), &self.needs, client_area(self.handle).w);
         if *self.widths.borrow() == widths {
             return;
         }
@@ -415,10 +413,7 @@ impl Listing {
             });
         };
         let cell = row.cells.get(column)?;
-        let is_a_note = columns
-            .iter()
-            .take(column)
-            .any(|before| before.kind == ColumnKind::New);
+        let is_a_note = is_note(&columns, column);
         Some(Shown {
             text: if cell.ours {
                 cell.text.as_str().into()
@@ -430,10 +425,9 @@ impl Listing {
             } else {
                 colours.text
             }, // nobody may take "(empty)" for a value
-            font: if kind == ColumnKind::New && !cell.ours {
-                Font::Strong
-            } else {
-                Font::Body
+            font: match cell.ours {
+                true => Font::Body,
+                false => font_of_column(kind),
             },
             to_the_end,
             with_sign: is_a_note && row.kind == RowKind::Unclear,

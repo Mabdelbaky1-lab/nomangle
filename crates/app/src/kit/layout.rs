@@ -142,19 +142,48 @@ pub fn lay_out(page: &Page, ruler: &dyn Ruler, scale: Scale, given: Option<(i32,
     Layout { least, ..layout }
 }
 
-/// So wide each column has to be at least: for its title, and for the longest of its numbers. A number that is cut looks like another number.
-pub fn least_widths(list: &List, ruler: &dyn Ruler, scale: Scale) -> Vec<i32> {
-    let wide = |text: &str| ruler.measure(Font::Body, text, UNBOUNDED).0;
-    let least = |(at, column): (usize, &Column)| {
-        let lines = list.rows.iter().filter(|row| row.kind != RowKind::Group);
-        let numbers = lines
-            .filter(|_| column.kind == ColumnKind::Number)
-            .filter_map(|row| row.cells.get(at));
-        let longest = numbers.max_by_key(|number| number.text.len());
-        let words = longest.map_or(0, |number| wide(&number.text));
-        scale.px(in_front_of_a_cell(at)) + words.max(wide(&column.title)) + scale.px(PADDING)
+/// The width that a column needs.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub struct Need {
+    /// For its title, and for the longest of its numbers. A number that is cut looks like another number.
+    pub least: i32,
+    /// For everything in it.
+    pub whole: i32,
+}
+
+pub fn needs(list: &List, ruler: &dyn Ruler, scale: Scale) -> Vec<Need> {
+    let wide = |font, text: &str| ruler.measure(font, text, UNBOUNDED).0;
+    let lines = || list.rows.iter().filter(|row| row.kind != RowKind::Group);
+    let one_is_unclear = lines().any(|row| row.kind == RowKind::Unclear);
+    let need = |(at, column): (usize, &Column)| {
+        let cells = lines().filter_map(|row| row.cells.get(at));
+        let longest = cells.max_by_key(|cell| cell.text.chars().count());
+        let words = longest.map_or(0, |cell| wide(font_of_column(column.kind), &cell.text));
+        let sign = match one_is_unclear && is_note(&list.columns, at) {
+            true => scale.px(WARNING) + scale.px(BEHIND_A_WARNING),
+            false => 0,
+        };
+        let around = scale.px(in_front_of_a_cell(at)) + scale.px(PADDING);
+        let title = around + wide(Font::Body, &column.title);
+        let whole = title.max(around + sign + words);
+        let is_a_number = column.kind == ColumnKind::Number;
+        let least = if is_a_number { whole } else { title };
+        Need { least, whole }
     };
-    list.columns.iter().enumerate().map(least).collect()
+    list.columns.iter().enumerate().map(need).collect()
+}
+
+pub fn font_of_column(kind: ColumnKind) -> Font {
+    match kind {
+        ColumnKind::New => Font::Strong,
+        ColumnKind::Plain | ColumnKind::Number => Font::Body,
+    }
+}
+
+/// What stands behind the new value says something about the change.
+pub fn is_note(columns: &[Column], at: usize) -> bool {
+    let before = columns.iter().take(at);
+    before.into_iter().any(|one| one.kind == ColumnKind::New)
 }
 
 /// The first column begins below the first letter of the headline.
@@ -162,32 +191,40 @@ pub fn in_front_of_a_cell(column: usize) -> i32 {
     if column == 0 { START } else { PADDING }
 }
 
-/// The widths of the columns: together exactly as wide as the list. What a narrow column needs comes from those that can spare it.
-pub fn column_widths(columns: &[Column], least: &[i32], width: i32) -> Vec<i32> {
+/// The widths of the columns: together exactly as wide as the list.
+pub fn column_widths(columns: &[Column], needs: &[Need], width: i32) -> Vec<i32> {
     let mut widths = by_share(columns, width);
+    lend(&mut widths, needs.iter().map(|need| need.least).collect());
+    lend(&mut widths, needs.iter().map(|need| need.whole).collect());
+    widths
+}
+
+/// What a narrow column needs comes from those that can spare it. When they cannot spare enough, nothing moves.
+fn lend(widths: &mut [i32], needed: Vec<i32>) {
     let sum = |more: fn(i32, i32) -> i32| -> i32 {
-        let pairs = widths.iter().zip(least);
-        pairs.map(|(wide, least)| more(*wide, *least).max(0)).sum()
+        let pairs = widths.iter().zip(&needed);
+        pairs
+            .map(|(wide, needed)| more(*wide, *needed).max(0))
+            .sum()
     };
     let (missing, spare) = (
-        sum(|wide, least| least - wide),
-        sum(|wide, least| wide - least),
+        sum(|wide, needed| needed - wide),
+        sum(|wide, needed| wide - needed),
     );
     if missing == 0 || missing > spare {
-        return widths;
+        return;
     }
     let (mut seen, mut given) = (0, 0);
-    for (wide, least) in widths.iter_mut().zip(least) {
-        if *wide < *least {
-            *wide = *least;
+    for (wide, needed) in widths.iter_mut().zip(needed) {
+        if *wide < needed {
+            *wide = needed;
             continue;
         }
-        seen += *wide - *least;
+        seen += *wide - needed;
         let gives = missing * seen / spare - given;
         given += gives;
         *wide -= gives;
     }
-    widths
 }
 
 fn by_share(columns: &[Column], width: i32) -> Vec<i32> {
@@ -1168,7 +1205,7 @@ mod tests {
         for page in ["changed-3", "changed-300", "home", "damage"] {
             let list = list_of(page);
             for width in [658, 741, 1519] {
-                let widths = column_widths(&list.columns, &[0; 9], width);
+                let widths = column_widths(&list.columns, &[], width);
                 assert_eq!(widths.iter().sum::<i32>(), width, "{page}");
                 assert!(widths.iter().all(|width| *width > 40), "{page}: {widths:?}");
             }
@@ -1180,11 +1217,11 @@ mod tests {
         let scale = Scale(96);
         let mut list = list_of("changed-3");
         let widths = |list: &List, width| {
-            let least = least_widths(list, &Rough(scale), scale);
-            let widths = column_widths(&list.columns, &least, width);
+            let needs = needs(list, &Rough(scale), scale);
+            let widths = column_widths(&list.columns, &needs, width);
             assert_eq!(widths.iter().sum::<i32>(), width);
-            for (at, (wide, least)) in widths.iter().zip(&least).enumerate() {
-                assert!(wide >= least, "column {at}: {widths:?}");
+            for (at, (wide, need)) in widths.iter().zip(&needs).enumerate() {
+                assert!(*wide >= need.least, "column {at}: {widths:?}");
             }
             widths
         };
@@ -1197,6 +1234,46 @@ mod tests {
             usual[0] < 16 + 7 * 6 + 7,
             "this test cannot fail: {usual:?}"
         );
+    }
+
+    #[test]
+    fn a_column_lends_its_room_to_one_that_would_cut_a_cell() {
+        let scale = Scale(96);
+        let mut list = list_of("changed-3");
+        let widths =
+            |list: &List| column_widths(&list.columns, &needs(list, &Rough(scale), scale), 658);
+        let by_share = widths(&list);
+        assert_eq!(by_share, column_widths(&list.columns, &[], 658));
+
+        let name = "x".repeat(45);
+        assert!(by_share[1] < 7 + 45 * 6 + 7, "this test cannot fail");
+        list.rows[1].cells[1].text = name;
+        let lent = widths(&list);
+        assert_eq!(lent[1], 7 + 45 * 6 + 7);
+        assert_eq!(lent.iter().sum::<i32>(), 658);
+        for (at, (wide, need)) in lent
+            .iter()
+            .zip(needs(&list, &Rough(scale), scale))
+            .enumerate()
+        {
+            assert!(*wide >= need.whole, "column {at}: {lent:?}");
+        }
+
+        list.rows[1].cells[1].text = "x".repeat(200);
+        assert_eq!(widths(&list), by_share, "it is cut in any case");
+    }
+
+    #[test]
+    fn the_sign_in_front_of_a_note_needs_room_too() {
+        let scale = Scale(96);
+        let mut list = list_of("unclear");
+        let note = list.columns.len() - 1;
+        let with_sign = needs(&list, &Rough(scale), scale)[note].whole;
+        for row in &mut list.rows {
+            row.kind = RowKind::Plain;
+        }
+        let without = needs(&list, &Rough(scale), scale)[note].whole;
+        assert_eq!(with_sign - without, WARNING + BEHIND_A_WARNING);
     }
 
     fn list_of(page: &str) -> List {
