@@ -1,0 +1,173 @@
+//! The commands, with the finished program and with a real terminal around it. A program that has windows gets no terminal from Windows, and no terminal waits
+//! for it. So neither its words nor the number at its end are a matter of course.
+#![cfg(windows)]
+
+use std::ffi::OsString;
+use std::fs::{self, File, OpenOptions};
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+use std::{env, thread};
+
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::System::Console::*;
+
+/// `WINBASE.H`: a terminal of its own that nobody sees.
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// What `check` says about this file in every region: the zeros in front, and the title of the column in its own letters.
+const CSV: &str = "الرمز;Name\r\n0104;Clay cup\r\n0105;Date syrup\r\n";
+const SAID: [&str; 4] = [
+    "list (2).csv: 3 rows, 2 columns",
+    "0104 -> 104",
+    "الرمز",
+    "none of this happens",
+];
+
+/// A folder with the CSV in it. The program is found by its name alone, as after an installation.
+struct Place(PathBuf);
+
+impl Place {
+    fn new(name: &str) -> Place {
+        let folder = env::temp_dir().join(format!("nomangle {name} {}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("list (2).csv"), CSV).unwrap();
+        Place(folder)
+    }
+
+    fn run(&self, program: &str, words: &[&str]) -> Command {
+        let ours = Path::new(env!("CARGO_BIN_EXE_nomangle")).parent().unwrap();
+        let known = env::var_os("PATH").unwrap_or_default();
+        let path = env::join_paths([ours.into()].into_iter().chain(env::split_paths(&known)));
+        let mut command = Command::new(program);
+        command
+            .args(words)
+            .current_dir(&self.0)
+            .env("PATH", path.unwrap())
+            .env("NOMANGLE_HOME", self.0.join("home"));
+        command
+    }
+
+    fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.0.join(name)).unwrap()
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn assert_says_everything(text: &str, place: &str) {
+    for part in SAID {
+        assert!(
+            text.contains(part),
+            "{place} does not say {part:?}: {text:?}"
+        );
+    }
+}
+
+/// The two ways of the first page, with the number for "done", for "nothing was touched" and for "no command of ours".
+#[test]
+fn a_script_can_wait_for_the_end_and_gets_the_number() {
+    let place = Place::new("script");
+    fs::write(
+        place.0.join("script.cmd"),
+        "@start /wait nomangle %*\r\n@exit /b %errorlevel%\r\n",
+    )
+    .unwrap();
+    for (words, number) in [
+        (&["check", "list (2).csv"][..], 0),
+        (&["check", "no such file.csv"], 2),
+        (&["--no-such-word"], 1),
+    ] {
+        let script = [&["/d", "/c", "script.cmd"], words].concat();
+        let status = place.run("cmd", &script).status().unwrap();
+        assert_eq!(status.code(), Some(number), "cmd: {words:?}");
+
+        let line = words.join("' '");
+        let line = format!("nomangle '{line}' | Out-Host; exit $LASTEXITCODE");
+        let shell = ["-NoProfile", "-NonInteractive", "-Command", &line];
+        let output = place.run("powershell", &shell).output().unwrap();
+        assert_eq!(output.status.code(), Some(number), "PowerShell: {words:?}");
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(said.contains(SAID[0]), number == 0, "PowerShell: {said}");
+    }
+    assert_eq!(place.read("list (2).csv"), CSV);
+    assert!(!place.0.join("home").exists(), "`check` keeps nothing");
+}
+
+/// Somebody types the command. This process has no terminal, or that of the person who runs the tests, so `the_other_half` gets one of its own.
+#[test]
+fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
+    let place = Place::new("terminal");
+    let half = [
+        OsString::from("the_other_half"),
+        "--exact".into(),
+        "--ignored".into(),
+    ];
+    let status = Command::new(env::current_exe().unwrap())
+        .args(half)
+        .env("PLACE", &place.0)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    assert!(status.unwrap().success());
+
+    assert_says_everything(&place.read("screen.txt"), "the screen");
+    for name in ["direct.txt", "waited.txt"] {
+        assert_says_everything(&place.read(name), name);
+    }
+}
+
+#[test]
+#[ignore = "started by the test above, in a terminal of its own"]
+fn the_other_half() {
+    let place = std::mem::ManuallyDrop::new(Place(env::var_os("PLACE").unwrap().into())); // the other one tidies up
+    let typed = "@nomangle check \"list (2).csv\"\r\n\
+         @nomangle check \"list (2).csv\" > direct.txt\r\n\
+         @start /wait nomangle check \"list (2).csv\" > waited.txt\r\n";
+    fs::write(place.0.join("typed.cmd"), typed).unwrap();
+    let terminal = || {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("CONOUT$")
+            .unwrap()
+    };
+    let status = place
+        .run("cmd", &["/d", "/c", "typed.cmd"])
+        .stdin(Stdio::null())
+        .stdout(terminal())
+        .stderr(terminal())
+        .status();
+    assert!(status.unwrap().success());
+
+    // the first two were not waited for
+    let end = Instant::now() + Duration::from_secs(20);
+    let is_there = |name| fs::metadata(place.0.join(name)).is_ok_and(|file| file.len() > 0);
+    while Instant::now() < end && !(screen(&terminal()).contains(SAID[3]) && is_there("direct.txt"))
+    {
+        thread::sleep(Duration::from_millis(100));
+    }
+    fs::write(place.0.join("screen.txt"), screen(&terminal())).unwrap();
+}
+
+/// All lines of the terminal one behind the other, so a line that was too long for it is whole here.
+fn screen(terminal: &File) -> String {
+    let (handle, mut size) = (
+        HANDLE(terminal.as_raw_handle()),
+        CONSOLE_SCREEN_BUFFER_INFO::default(),
+    );
+    // SAFETY: an open handle, and Windows writes no more letters than there is room for
+    unsafe {
+        GetConsoleScreenBufferInfo(handle, &mut size).unwrap();
+        let lines = usize::try_from(size.dwCursorPosition.Y).unwrap() + 1;
+        let mut letters = vec![0; lines * usize::try_from(size.dwSize.X).unwrap()];
+        let mut count = 0;
+        ReadConsoleOutputCharacterW(handle, &mut letters, COORD::default(), &mut count).unwrap();
+        String::from_utf16_lossy(&letters[..count as usize])
+    }
+}
