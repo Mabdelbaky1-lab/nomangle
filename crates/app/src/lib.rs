@@ -8,6 +8,8 @@ pub mod rights;
 pub mod trouble;
 
 #[cfg(windows)]
+pub mod claim;
+#[cfg(windows)]
 pub mod files;
 #[cfg(windows)]
 pub mod open_with;
