@@ -199,7 +199,7 @@ fn sorted_rows(csv: &str) -> Vec<&str> {
 }
 
 #[test]
-fn the_engine_makes_these_rows() {
+fn the_engine_makes_these_rows_and_the_list_names_every_new_value() {
     let (mut cases, mut other_order) = (0, 0);
     for case in common::lines("17-second-save.jsonl.gz") {
         let text = |name: &str| case[name].as_str().unwrap();
@@ -235,6 +235,33 @@ fn the_engine_makes_these_rows() {
             assert_eq!(json!(new), want["new"], "the CSV, {what}");
             let since = since(&disk, &review.standing(&outcome), outcome.open > 0);
             check_since(&since, &rows, &Rows::read(&want["rows"]), want, &what);
+
+            // the list for the person says the same as the comparison
+            let named = listed(&review, &outcome, &disk);
+            let named = named
+                .iter()
+                .map(|(_, change)| (change.old_row, &change.old, &change.new));
+            let changed = since
+                .changed
+                .iter()
+                .map(|(row, _, old, new)| (*row, old, new));
+            assert_eq!(
+                named.collect::<BTreeSet<_>>(),
+                changed.collect::<BTreeSet<_>>(),
+                "{what}"
+            );
+            let counts = groups(&review, &outcome, &disk).counts;
+            let all = [
+                since.changed.len(),
+                since.added.len(),
+                since.removed.len(),
+                since.columns_in.len(),
+            ];
+            assert_eq!(
+                [counts.cells, counts.added, counts.removed, counts.columns],
+                all,
+                "{what}"
+            );
 
             // nothing in the list, and other bytes: then only the order is new
             let new = new.unwrap();
