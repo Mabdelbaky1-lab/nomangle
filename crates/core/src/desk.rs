@@ -31,7 +31,7 @@ pub trait Disk {
     fn swap(&self, new: &Path, csv: &Path, old: &Path) -> io::Result<()>;
     /// `temp` gets the name `path`. An error when there is a file with this name.
     fn place(&self, temp: &Path, path: &Path) -> io::Result<()>;
-    /// `temp` gets the name `path`, whatever was there. Only for `state.json`.
+    /// `temp` gets the name `path`, whatever was there. Only for files of our own, like `state.json`.
     fn over(&self, temp: &Path, path: &Path) -> io::Result<()>;
     fn there(&self, path: &Path) -> bool;
     fn remove(&self, path: &Path) -> io::Result<()>;
@@ -122,7 +122,7 @@ pub struct Desk<D: Disk> {
 
 impl<D: Disk> Desk<D> {
     /// A person opens the CSV, and `data` is what stands there now. Backups from earlier days stay.
-    /// `NoBackup`: the folder cannot be written.
+    /// `NoBackup`: the folder cannot be written, or its `state.json` cannot be read just now.
     pub fn open(disk: D, folder: &Path, csv: &Path, data: &[u8]) -> Result<Desk<D>, Stop> {
         let mut desk = Desk::empty(disk, folder, csv);
         desk.recover()?;
@@ -133,7 +133,7 @@ impl<D: Disk> Desk<D> {
     }
 
     /// At every start, for every CSV that has a folder. After a break it finds out how far we came.
-    /// `None`: there is no `state.json`, or a damaged one.
+    /// `None`: there is no `state.json`, or a damaged one. `NoBackup`: it cannot be read just now.
     pub fn load(disk: D, folder: &Path, csv: &Path) -> Result<Option<Desk<D>>, Stop> {
         let mut desk = Desk::empty(disk, folder, csv);
         let is_known = desk.recover()?;
@@ -220,7 +220,7 @@ impl<D: Disk> Desk<D> {
 
     /// False: there is no `state.json`, or a damaged one.
     fn recover(&mut self) -> Result<bool, Stop> {
-        let Some(state) = self.read_state() else {
+        let Some(state) = self.read_state()? else {
             return Ok(false);
         };
         self.state = state;
@@ -240,14 +240,19 @@ impl<D: Disk> Desk<D> {
         Ok(true)
     }
 
-    /// A name that is not ours counts as damage: what is called a backup is removed one day.
-    fn read_state(&self) -> Option<State> {
-        let data = self.disk.read(&self.folder.join(STATE)).ok()?;
-        let state: State = serde_json::from_slice(&data).ok()?;
-        let mut backups = state.backups.iter();
-        backups
-            .all(|backup| number_of(&backup.file).is_some())
-            .then_some(state)
+    /// `None`: there is none, or a damaged one.
+    fn read_state(&self) -> Result<Option<State>, Stop> {
+        let path = self.folder.join(STATE);
+        let data = match self.disk.read(&path) {
+            Ok(data) => data,
+            // another program holds it: who goes on with an empty list forgets all backups
+            Err(_) if self.disk.there(&path) => return Err(Stop::NoBackup),
+            Err(_) => return Ok(None),
+        };
+        // a name that is not ours counts as damage: what is called a backup is removed one day
+        let is_ours = |backup: &Backup| number_of(&backup.file).is_some();
+        let state: Option<State> = serde_json::from_slice(&data).ok();
+        Ok(state.filter(|state| state.backups.iter().all(is_ours)))
     }
 
     /// The state gets its name when it is complete, so it is never half.
