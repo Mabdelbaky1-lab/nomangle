@@ -8,6 +8,7 @@ mod lists;
 mod order;
 mod search;
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::*;
@@ -20,12 +21,39 @@ pub struct Pair {
 
 /// A cell as something that can be hashed. A number by its bits: there is no NaN here, and no -0.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Key {
+pub enum Key<'a> {
     Empty,
     Number(u64),
-    Text(String),
+    Text(Cow<'a, str>),
     Bool(bool),
-    Error(Option<String>),
+    Error(Option<Cow<'a, str>>),
+}
+
+/// The rows of a table. A value is made when somebody asks for it: two lists of a million rows with
+/// all their values would need a gigabyte.
+pub trait List {
+    /// How many rows there are.
+    fn height(&self) -> usize;
+    /// No row has a value behind this column.
+    fn width(&self) -> usize;
+    fn key(&self, row: usize, column: usize) -> Key<'_>;
+}
+
+impl List for Vec<Vec<Key<'_>>> {
+    fn height(&self) -> usize {
+        self.len()
+    }
+
+    fn width(&self) -> usize {
+        self.iter().map(Vec::len).max().unwrap_or(0)
+    }
+
+    fn key(&self, row: usize, column: usize) -> Key<'_> {
+        match self.get(row).and_then(|row| row.get(column)) {
+            Some(Key::Text(text)) => Key::Text((&**text).into()),
+            key => key.cloned().unwrap_or(Key::Empty),
+        }
+    }
 }
 
 /// For every new row the old row that it was. `head`: the old row with the titles.
@@ -33,7 +61,7 @@ pub enum Key {
 /// This decides which old bytes can be used again, how a change is told, and where a row goes when
 /// rows were moved. What is written always comes from the workbook. `sure` decides whether the old
 /// text may be offered as an answer.
-pub fn match_rows(old: &[Vec<Key>], new: &[Vec<Key>], head: Option<usize>) -> Vec<Option<Pair>> {
+pub fn match_rows(old: &impl List, new: &impl List, head: Option<usize>) -> Vec<Option<Pair>> {
     let first = head.map_or(0, |head| head + 1);
     let lists = lists::Lists::new(old, new, first);
     let found = search::pairs(&lists);
@@ -49,11 +77,12 @@ pub fn match_rows(old: &[Vec<Key>], new: &[Vec<Key>], head: Option<usize>) -> Ve
     }
 }
 
-/// The first column that names every row, with texts or whole numbers: an order number, a product
-/// code. Empty rows do not count.
-pub fn key_column(rows: &[Vec<Key>]) -> Option<usize> {
-    let is_filled = |row: &&Vec<Key>| row.iter().any(|key| *key != Key::Empty);
-    let rows: Vec<&Vec<Key>> = rows.iter().filter(is_filled).collect();
+/// The first column that names every row from `first` on, with texts or whole numbers: an order
+/// number, a product code. Empty rows do not count.
+pub fn key_column(list: &impl List, first: usize) -> Option<usize> {
+    let width = list.width();
+    let is_filled = |row: &usize| (0..width).any(|at| list.key(*row, at) != Key::Empty);
+    let rows: Vec<usize> = (first..list.height()).filter(is_filled).collect();
     let can_name = |key: &Key| match key {
         Key::Empty => false,
         Key::Number(bits) => f64::from_bits(*bits).fract() == 0.0,
@@ -61,11 +90,10 @@ pub fn key_column(rows: &[Vec<Key>]) -> Option<usize> {
     };
     let names_all = |column: &usize| {
         let mut seen = HashSet::new();
-        let mut cells = rows.iter().map(|row| row.get(*column));
-        cells.all(|key| key.is_some_and(|key| can_name(key) && seen.insert(key)))
+        let mut cells = rows.iter().map(|row| list.key(*row, *column));
+        cells.all(|key| can_name(&key) && seen.insert(key))
     };
-    let shortest = rows.iter().map(|row| row.len()).min().unwrap_or(0);
-    (0..shortest).find(names_all).filter(|_| rows.len() > 1)
+    (0..width).find(names_all).filter(|_| rows.len() > 1)
 }
 
 /// The places of the longest rising part: the rows that kept their order. Of equally long ones the
@@ -90,15 +118,13 @@ pub fn longest_rise(numbers: &[usize]) -> Vec<usize> {
 /// Did somebody sort the rows? `order`: the numbers of the old rows as they stand now. The answer is
 /// the first column in which they are in order now and were not before, and whether its highest value
 /// stands first.
-pub fn sorted_by(old: &[Vec<Key>], order: &[usize]) -> Option<(usize, bool)> {
+pub fn sorted_by(old: &impl List, order: &[usize]) -> Option<(usize, bool)> {
     let mut before = order.to_vec();
     before.sort_unstable();
     let sorted = |rows: &[usize], column: usize| {
-        let cell = |row: &usize| old.get(*row).and_then(|row| row.get(column));
-        Sorted::of(rows.iter().map(|row| Rank::of(cell(row))))
+        Sorted::of(rows.iter().map(|row| Rank::of(old.key(*row, column))))
     };
-    let width = old.iter().map(Vec::len).max().unwrap_or(0);
-    (0..width).find_map(|column| {
+    (0..old.width()).find_map(|column| {
         let now = sorted(order, column);
         if !now.up && !now.down {
             return None;
@@ -122,12 +148,12 @@ enum Rank {
 }
 
 impl Rank {
-    fn of(key: Option<&Key>) -> Rank {
+    fn of(key: Key) -> Rank {
         match key {
-            None | Some(Key::Empty) => Rank::Empty,
-            Some(Key::Number(bits)) => Rank::Number(f64::from_bits(*bits)),
-            Some(Key::Text(text)) => Rank::Text(text.to_lowercase()),
-            Some(Key::Bool(_) | Key::Error(_)) => Rank::Other,
+            Key::Empty => Rank::Empty,
+            Key::Number(bits) => Rank::Number(f64::from_bits(bits)),
+            Key::Text(text) => Rank::Text(text.to_lowercase()),
+            Key::Bool(_) | Key::Error(_) => Rank::Other,
         }
     }
 }

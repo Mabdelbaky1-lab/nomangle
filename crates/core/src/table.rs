@@ -24,19 +24,19 @@ pub enum Put<'a> {
     Text(Cow<'a, str>),
 }
 
-impl From<Put<'_>> for Key {
-    fn from(put: Put<'_>) -> Key {
+impl<'a> From<Put<'a>> for Key<'a> {
+    fn from(put: Put<'a>) -> Key<'a> {
         match put {
             Put::Empty => Key::Empty,
             Put::Number(number) => Key::number(number),
-            Put::Text(text) => Key::Text(text.into_owned()),
+            Put::Text(text) => Key::Text(text),
         }
     }
 }
 
-impl Key {
+impl Key<'_> {
     /// There is only one zero in a sheet.
-    pub(crate) fn number(number: f64) -> Key {
+    pub(crate) fn number(number: f64) -> Self {
         Key::Number((number + 0.0).to_bits())
     }
 }

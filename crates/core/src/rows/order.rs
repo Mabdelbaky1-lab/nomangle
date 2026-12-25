@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::{Add, Range};
 
 use super::lists::{Lists, Price};
-use super::{Key, Pair, longest_rise, sorted_by};
+use super::{List, Pair, longest_rise, sorted_by};
 
 /// The most fields that `cheapest_steps` fills.
 const FIELDS: usize = 4_000_000;
@@ -15,7 +15,7 @@ const SIDE: usize = 64;
 /// looks like another one now? Then a change would go to a wrong place of the file.
 pub(super) fn moved_or_typed(
     lists: &Lists,
-    old_rows: &[Vec<Key>],
+    old_rows: &impl List,
     mut pairs: Vec<Option<Pair>>,
 ) -> Vec<Option<Pair>> {
     let numbers: Vec<usize> = pairs.iter().flatten().map(|pair| pair.old).collect();

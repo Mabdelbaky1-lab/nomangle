@@ -5,19 +5,20 @@ mod common;
 use nomangle_core::{Key, Pair, key_column, longest_rise, match_rows, sorted_by};
 use serde_json::Value;
 
-fn key(value: &Value) -> Key {
+fn key(value: &Value) -> Key<'_> {
     match value {
         Value::Null => Key::Empty,
         Value::Number(number) => Key::Number(number.as_f64().unwrap().to_bits()),
-        Value::String(text) => Key::Text(text.clone()),
-        Value::Array(error) => Key::Error(error[1].as_str().map(str::to_owned)),
+        Value::String(text) => Key::Text(text.into()),
+        Value::Array(error) => Key::Error(error[1].as_str().map(Into::into)),
         other => panic!("not a cell: {other}"),
     }
 }
 
-fn rows(value: &Value) -> Vec<Vec<Key>> {
-    let cells = |row: &Value| row.as_array().unwrap().iter().map(key).collect();
-    value.as_array().unwrap().iter().map(cells).collect()
+fn rows(value: &Value) -> Vec<Vec<Key<'_>>> {
+    let rows = value.as_array().unwrap().iter();
+    rows.map(|row| row.as_array().unwrap().iter().map(key).collect())
+        .collect()
 }
 
 /// `null`, `[3]` or `[3, "guess"]`, counted from 1
@@ -43,11 +44,11 @@ fn file_6_which_row_is_which() {
     assert!(cases.len() >= 435);
 }
 
-fn table(rows: &[&[&str]]) -> Vec<Vec<Key>> {
-    let cell = |text: &&str| match (text.is_empty(), text.parse::<f64>()) {
+fn table<'a>(rows: &[&[&'a str]]) -> Vec<Vec<Key<'a>>> {
+    let cell = |text: &&'a str| match (text.is_empty(), text.parse::<f64>()) {
         (true, _) => Key::Empty,
         (_, Ok(number)) => Key::Number(number.to_bits()),
-        _ => Key::Text(text.to_string()),
+        _ => Key::Text((*text).into()),
     };
     rows.iter()
         .map(|row| row.iter().map(cell).collect())
@@ -56,7 +57,7 @@ fn table(rows: &[&[&str]]) -> Vec<Vec<Key>> {
 
 #[test]
 fn a_name_is_different_in_every_row_and_never_missing() {
-    let name = |rows: &[&[&str]]| key_column(&table(rows));
+    let name = |rows: &[&[&str]]| key_column(&table(rows), 0);
     assert_eq!(name(&[&["x", "7"], &["x", "8"]]), Some(1));
     assert_eq!(name(&[&["x", "7"], &[], &["", ""], &["y", "8"]]), Some(0));
     assert_eq!(name(&[&["x", "7"], &["x", ""]]), None);

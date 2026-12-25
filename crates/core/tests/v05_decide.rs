@@ -107,16 +107,13 @@ fn the_smallest_number_of_steps() {
 
 #[test]
 fn cells_that_moved_to_the_side() {
-    let row = |text: &str| -> Vec<Key> {
-        let key = |text: &str| {
-            if text == "." {
-                Key::Empty
-            } else {
-                Key::Text(text.into())
-            }
-        };
-        text.split(' ').map(key).collect()
-    };
+    fn key(text: &str) -> Key<'_> {
+        match text {
+            "." => Key::Empty,
+            text => Key::Text(text.into()),
+        }
+    }
+    let row = |text: &'static str| -> Vec<Key> { text.split(' ').map(key).collect() };
     let old = row("1 a b c d");
     for (now, far) in [
         ("1 b c d .", 1),

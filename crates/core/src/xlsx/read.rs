@@ -96,16 +96,16 @@ impl Cell {
 }
 
 /// A cell as something that can be compared with the value that we put there.
-impl From<Option<&Cell>> for Key {
-    fn from(cell: Option<&Cell>) -> Key {
+impl<'a> From<Option<&'a Cell>> for Key<'a> {
+    fn from(cell: Option<&'a Cell>) -> Key<'a> {
         match cell.map(|cell| &cell.value) {
             None => Key::Empty,
             Some(Value::Number(number)) => Key::number(*number),
-            Some(Value::Text(text)) => Key::Text(text.to_string()),
+            Some(Value::Text(text)) => Key::Text((&**text).into()),
             Some(Value::Bool(value)) => Key::Bool(*value),
             // no error begins with a digit, so a day is never taken for one
-            Some(Value::Error(text)) => Key::Error(text.as_deref().map(str::to_owned)),
-            Some(Value::Date(day)) => Key::Error(Some(day.to_string())),
+            Some(Value::Error(text)) => Key::Error(text.as_deref().map(Into::into)),
+            Some(Value::Date(day)) => Key::Error(Some((&**day).into())),
         }
     }
 }

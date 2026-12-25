@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::{Key, Pair, key_column};
+use super::{Key, List, Pair, key_column};
 
 pub(super) const EMPTY: u32 = 0;
 /// The numbers of errors are odd, those of all other values are even.
@@ -56,9 +56,8 @@ pub(super) struct Price {
 }
 
 impl Lists {
-    pub fn new(old: &[Vec<Key>], new: &[Vec<Key>], first: usize) -> Lists {
-        let width = old.iter().chain(new).map(Vec::len).max().unwrap_or(0);
-        let width = width.max(1);
+    pub fn new(old: &impl List, new: &impl List, first: usize) -> Lists {
+        let width = old.width().max(new.width()).max(1);
         let [old_cells, new_cells] = number_cells(old, new, width);
         let [old_whole, new_whole] = number_rows([&old_cells, &new_cells], width);
         let grid = |cells: Vec<u32>, whole| Grid {
@@ -71,7 +70,7 @@ impl Lists {
             old: grid(old_cells, old_whole),
             new: grid(new_cells, new_whole),
             first,
-            name: key_column(old.get(first..).unwrap_or_default()),
+            name: key_column(old, first),
         }
     }
 
@@ -169,23 +168,32 @@ fn count_filled(row: &[u32]) -> usize {
 }
 
 /// Column by column, so that only the values of one column are remembered at a time.
-fn number_cells(old: &[Vec<Key>], new: &[Vec<Key>], width: usize) -> [Vec<u32>; 2] {
-    let mut cells = [old, new].map(|rows| vec![EMPTY; rows.len() * width]);
-    let mut numbers: HashMap<&Key, u32> = HashMap::new();
+fn number_cells(old: &impl List, new: &impl List, width: usize) -> [Vec<u32>; 2] {
+    let mut cells = [old.height(), new.height()].map(|rows| vec![EMPTY; rows * width]);
+    let [old_cells, new_cells] = &mut cells;
+    let mut numbers: HashMap<Key, u32> = HashMap::new();
     for column in 0..width {
         numbers.clear();
-        for (rows, cells) in [old, new].into_iter().zip(&mut cells) {
-            for (row, cells) in rows.iter().zip(cells.chunks_exact_mut(width)) {
-                let next = (numbers.len() as u32 + 1) * 2;
-                cells[column] = match row.get(column) {
-                    None | Some(Key::Empty) => EMPTY,
-                    Some(key @ Key::Error(_)) => *numbers.entry(key).or_insert(next | ERROR),
-                    Some(key) => *numbers.entry(key).or_insert(next),
-                };
-            }
-        }
+        number_column(old, column, old_cells.chunks_exact_mut(width), &mut numbers);
+        number_column(new, column, new_cells.chunks_exact_mut(width), &mut numbers);
     }
     cells
+}
+
+fn number_column<'a, 'b>(
+    list: &'a impl List,
+    column: usize,
+    rows: impl Iterator<Item = &'b mut [u32]>,
+    numbers: &mut HashMap<Key<'a>, u32>,
+) {
+    for (row, cells) in rows.enumerate() {
+        let next = (numbers.len() as u32 + 1) * 2;
+        cells[column] = match list.key(row, column) {
+            Key::Empty => EMPTY,
+            key @ Key::Error(_) => *numbers.entry(key).or_insert(next | ERROR),
+            key => *numbers.entry(key).or_insert(next),
+        };
+    }
 }
 
 fn number_rows(cells: [&[u32]; 2], width: usize) -> [Vec<u32>; 2] {
