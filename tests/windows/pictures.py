@@ -16,11 +16,13 @@ import contextlib
 import ctypes
 import html
 import itertools
+import os
 import pathlib
 import struct
 import subprocess
 import sys
 import time
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import win                                                                          # noqa: E402
@@ -60,13 +62,17 @@ def one(exe, folder, name, language, theme, scale, read=False):
 
 
 def why(exe, name, language, theme, scale):
-    """the same window once more, and this time somebody listens to what the program says"""
+    """the same window once more, and this time somebody listens to what the program says, and to what Windows says about its end"""
     command = [str(exe), name, '--lang', language, '--theme', theme, '--scale', str(scale)]
     try:
         told = subprocess.run(command, capture_output=True, timeout=5)
     except subprocess.TimeoutExpired:
         return 'it runs and says nothing'
-    return 'it ends with %#x and says: %s' % (told.returncode & 0xFFFFFFFF, (told.stdout + told.stderr).decode('utf-8', 'replace').strip())
+    time.sleep(2)                                                                   # Windows writes its report after the end
+    ask = "(Get-WinEvent -MaxEvents 1 -FilterHashtable @{LogName='Application'; ProviderName='Application Error'}).Message"
+    report = subprocess.run(['powershell', '-NoProfile', '-Command', ask], capture_output=True, timeout=60)
+    return 'it ends with %#x and says: %s\nThe last report of Windows: %s' % (
+        told.returncode & 0xFFFFFFFF, (told.stdout + told.stderr).decode('utf-8', 'replace').strip(), report.stdout.decode('utf-8', 'replace').strip())
 
 
 @contextlib.contextmanager
@@ -86,24 +92,34 @@ def arabic_digits():
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, old[name]) if name in old else winreg.DeleteValue(key, name)
 
 
+def take_theme(file):
+    """What a click on a theme in the settings of Windows does. Starting the file would do it too, but open the settings"""
+    ole, words, manager = ctypes.WinDLL('ole32'), ctypes.WinDLL('oleaut32'), win.P()
+    words.SysAllocString.restype, words.SysAllocString.argtypes = win.P, (win.W,)
+    ole.CoInitialize(None)
+    name, kind = (uuid.UUID(one).bytes_le for one in ('c04b329e-5823-4415-9c93-ba44688947b0', '0646ebbe-c1b7-4045-8fd0-ffd65d3fc792'))
+    answer = ole.CoCreateInstance(name, None, 1, kind, ctypes.byref(manager))
+    assert answer == 0, 'the object for themes: %#x' % (answer & 0xFFFFFFFF)
+    answer = win.method(manager, 4, win.P)(words.SysAllocString(str(file)))         # 4: ApplyTheme
+    assert answer == 0, 'the theme %s: %#x' % (file, answer & 0xFFFFFFFF)
+
+
 @contextlib.contextmanager
-def high_contrast():
+def high_contrast(take_theme=take_theme):
     """This Windows draws every button, every box and the edge of every window in high contrast, until the end of the block"""
-    class Contrast(ctypes.Structure):
-        _fields_ = [('size', win.D), ('flags', win.D), ('scheme', win.P)]
-
-    def call(action, contrast):
-        win.need(win.user.SystemParametersInfoW(action, contrast.size, ctypes.byref(contrast), 3), 'SystemParametersInfoW')
-
-    old, name = Contrast(ctypes.sizeof(Contrast)), ctypes.create_unicode_buffer('High Contrast Black')
-    call(0x42, old)                                                                 # SPI_GETHIGHCONTRAST
-    call(0x43, Contrast(old.size, old.flags | 1, ctypes.addressof(name)))
+    import winreg
+    themes = pathlib.Path(os.environ['SystemRoot']) / 'Resources'
+    old = themes / 'Themes' / 'aero.theme'
+    with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes') as key:
+        known = pathlib.Path(winreg.QueryValueEx(key, 'CurrentTheme')[0])
+        old = known if known.exists() else old
+    take_theme(themes / 'Ease of Access Themes' / 'hcblack.theme')
     try:
         win.wait('the black ground of high contrast', 30, lambda: win.user.GetSysColor(5) == 0)
         time.sleep(3)                                                               # the parts of the theme follow one after the other
         yield
     finally:
-        call(0x43, Contrast(old.size, old.flags & ~1, old.scheme))
+        take_theme(old)
 
 
 def careless():
@@ -167,21 +183,26 @@ def page(folder, names):
 
 
 def take(exe, folder, names, looks):
-    """-> how many windows could not be shown"""
+    """-> how many pictures are missing because their window could not be shown"""
     bad = in_a_row = 0
-    for name, (theme, scale), language in itertools.product(names, looks, BOTH):
-        try:
-            one(exe, folder, name, language, theme, scale, read=(theme, scale) == ('light', 100))
-            in_a_row = 0
-        except (AssertionError, OSError) as reason:
-            bad, in_a_row = bad + 1, in_a_row + 1
-            file = file_of(name, language, theme, scale)
-            print('WRONG: %s: %s' % (file, reason))
-            win.screen(str(folder / ('wrong-%s.png' % file)))
-            print(why(exe, name, language, theme, scale))
-            if in_a_row == 3:
-                print('Three in a row: the others are not worth the time')
-                break
+    for name in names:
+        wrong = 0
+        for (theme, scale), language in itertools.product(looks, BOTH):
+            try:
+                one(exe, folder, name, language, theme, scale, read=(theme, scale) == ('light', 100))
+            except (AssertionError, OSError) as reason:
+                wrong += 1
+                file = file_of(name, language, theme, scale)
+                print('WRONG: %s: %s' % (file, reason))
+                win.screen(str(folder / ('wrong-%s.png' % file)))
+                print(why(exe, name, language, theme, scale))
+                if wrong == 2:
+                    print('The other pictures of this window are not worth the time')
+                    break
+        bad, in_a_row = bad + wrong, in_a_row + 1 if wrong else 0
+        if in_a_row == 3:
+            print('Three windows in a row: the others are not worth the time')
+            break
     return bad
 
 

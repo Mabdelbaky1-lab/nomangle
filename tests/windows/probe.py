@@ -240,6 +240,12 @@ def reading(top):
 
 # ---------------------------------------------------------------- text in two directions
 
+VALUES = ('14-5', '+5%', '-5%', '5%', '-0.50', '+1.5', '14.', '.5', '5-', '$5.00', '(12)', '1,234.50', '2026-12-24', '12:30', '1/2', '+966 11 000 0000',
+          '#VALUE!', 'a-b', 'R&D <a>x</a>', 'list (2).csv')
+MORE_SIGNS = {'U+202A U+200E U+202C': '\u202a\u200e%s\u202c', 'U+202A U+200E U+200E U+202C': '\u202a\u200e%s\u200e\u202c',
+              'U+200E U+202A U+202C U+200E': '\u200e\u202a%s\u202c\u200e'}
+
+
 def text(top):
     right, pictures = 0x20000, top / 'text'                                         # DT_RTLREADING
     pictures.mkdir(exist_ok=True)
@@ -254,6 +260,16 @@ def text(top):
     say('In the English line "Price 14-5 now" the signs change', ', '.join(
         n for n in list(signs)[1:] if win.plain('Price %s now' % (signs[n] % '14-5')) != win.plain('Price 14-5 now')) or 'nothing')
 
+    for place, words, how, mirrored in (('in an Arabic line', line, right, False), ('in a line of an Arabic window', line, 0, True),
+                                        ('alone in a cell of an Arabic window', '%s', 0, True)):
+        must = {value: win.plain(words % ('\u202d%s\u202c' % value), how, mirrored=mirrored) for value in VALUES}
+        for name, sign in dict(signs, **MORE_SIGNS).items():
+            wrong = [value for value in VALUES if win.plain(words % (sign % value), how, mirrored=mirrored) != must[value]]
+            say('%s: with %s these are wrong' % (place, name), '  '.join(wrong) or 'none')
+    for number, value in enumerate(VALUES):
+        for name, sign in dict(signs, **MORE_SIGNS, must='\u202d%s\u202c').items():
+            win.plain(line % (sign % value), 0, str(pictures / ('value %02d %s.png' % (number, name))), mirrored=True)
+
     from pictures import arabic_digits
     code = 'import sys; sys.path.insert(0, %r); import win; sys.stdout.buffer.write(win.plain(sys.argv[1]))' % str(pathlib.Path(__file__).resolve().parent)
 
@@ -266,12 +282,31 @@ def text(top):
         say('... with U+206F in front', 'as 123' if new_program('\u206f123') == usual else 'other picture than 123')
 
 
+# ---------------------------------------------------------------- high contrast
+
+def contrast(_):
+    """It is a theme of Windows. Can a script switch it on, and off again?"""
+    import pictures
+
+    def colours():
+        return ' '.join('%06x' % win.user.GetSysColor(number) for number in (5, 8, 13, 14, 15, 18, 26))
+
+    say('The colours of windows, texts, marked lines, buttons and links', colours())
+    for way in (pictures.take_theme, os.startfile):
+        try:
+            with pictures.high_contrast(way):
+                say('... in high contrast, switched on with ' + way.__name__, colours())
+            say('... afterwards', colours())
+        except (AssertionError, OSError) as reason:
+            say('... switched on with ' + way.__name__, 'NO: %s, %s' % (reason, colours()))
+
+
 def main():
     windows_functions()
     top = win.new_folder('nomangle probe')
     version = sys.getwindowsversion()
     say('Windows', '%d.%d.%d, Python %s' % (version.major, version.minor, version.build, sys.version.split()[0]))
-    for part in (tools, swapping, reading, in_the_network, on_a_stick, text):
+    for part in (tools, swapping, reading, in_the_network, on_a_stick, text, contrast):
         try:
             part(top)
         except Exception as reason:                                                 # one question without an answer does not stop the others

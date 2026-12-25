@@ -33,6 +33,7 @@ if WINDOWS:
             (user, 'SetCursorPos', B, (ctypes.c_int, ctypes.c_int)), (gdi, 'CreateCompatibleDC', H, (H,)), (gdi, 'SelectObject', H, (H, H)),
             (gdi, 'CreateDIBSection', H, (H, P, wintypes.UINT, P, H, D)), (gdi, 'DeleteObject', B, (H,)), (gdi, 'DeleteDC', B, (H,)),
             (gdi, 'BitBlt', B, (H,) + (ctypes.c_int,) * 4 + (H, ctypes.c_int, ctypes.c_int, D)), (user, 'GetSystemMetrics', ctypes.c_int, (ctypes.c_int,)),
+            (gdi, 'SetLayout', D, (H, D)), (user, 'GetSysColor', D, (ctypes.c_int,)),
             (dwm, 'DwmGetWindowAttribute', ctypes.c_long, (H, D, P, D)), (kernel, 'CloseHandle', B, (H,)),
             (user, 'DrawTextW', ctypes.c_int, (H, W, ctypes.c_int, P, wintypes.UINT)), (gdi, 'CreateFontW', H, (ctypes.c_int,) * 5 + (D,) * 8 + (W,)),
             (kernel, 'WaitForSingleObject', D, (H, D)), (kernel, 'GetExitCodeProcess', B, (H, P)), (kernel, 'TerminateProcess', B, (H, wintypes.UINT)),
@@ -271,11 +272,13 @@ def as_on_the_screen(taken):
     return equal / (len(lines) * (last - first))
 
 
-def plain(words, how=0, path=None):
+def plain(words, how=0, path=None, mirrored=False):
     """a line of text the way Windows draws it for a program that takes no special care, as colours. how: the flags of DrawText"""
     font, box = need(gdi.CreateFontW(-24, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, 'Segoe UI'), 'CreateFontW'), wintypes.RECT(0, 0, 400, 40)
 
     def draw(_, page):
+        if mirrored:
+            gdi.SetLayout(page, 1)                                                  # LAYOUT_RTL, as in an Arabic window
         old = gdi.SelectObject(page, font)
         done = user.DrawTextW(page, words, -1, ctypes.byref(box), how | 0x800)      # DT_NOPREFIX: & is a letter
         gdi.SelectObject(page, old)
