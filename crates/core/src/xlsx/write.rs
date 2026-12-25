@@ -160,7 +160,10 @@ pub(crate) fn mark_name(sha256: &str, column: usize) -> String {
     )
 }
 
-const TOP: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+const TOP: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    "\n"
+);
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const OFFICE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PACKAGE: &str = "http://schemas.openxmlformats.org/package/2006";
@@ -186,8 +189,8 @@ pub fn write_workbook<W: Write + Seek>(
             ("sharedStrings", "sharedStrings.xml"),
         ]),
     )?;
-    parts.begin("xl/worksheets/sheet1.xml")?;
     let mut used = Used::new(table);
+    parts.begin("xl/worksheets/sheet1.xml")?;
     write_sheet(table, layout, &mut used, &mut parts.0)?;
     parts.write("xl/styles.xml", &used.styles.xml())?;
     parts.begin("xl/sharedStrings.xml")?;
@@ -215,54 +218,47 @@ impl<W: Write + Seek> Parts<W> {
 }
 
 fn content_types() -> String {
+    let kind = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+    let part = |(part, name): (&str, &str)| {
+        format!(r#"<Override PartName="/xl/{part}.xml" ContentType="{kind}.{name}+xml"/>"#)
+    };
     let parts = [
         ("workbook", "sheet.main"),
         ("worksheets/sheet1", "worksheet"),
         ("styles", "styles"),
         ("sharedStrings", "sharedStrings"),
     ];
-    let overrides = parts.map(|(part, kind)| {
-        format!(
-            "<Override PartName=\"/xl/{part}.xml\" \
-             ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.{kind}+xml\"/>"
-        )
-    });
-    format!(
-        "{TOP}<Types xmlns=\"{PACKAGE}/content-types\">\
-         <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
-         <Default Extension=\"xml\" ContentType=\"application/xml\"/>{}</Types>",
-        overrides.concat()
-    )
+    let mut out = format!(r#"{TOP}<Types xmlns="{PACKAGE}/content-types">"#);
+    out += r#"<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>"#;
+    out += r#"<Default Extension="xml" ContentType="application/xml"/>"#;
+    out += &parts.map(part).concat();
+    out + "</Types>"
 }
 
 /// `rId1` and so on, in this order.
 fn relationships(targets: &[(&str, &str)]) -> String {
-    let one = |(number, (kind, target)): (usize, &(&str, &str))| {
-        format!(
-            "<Relationship Id=\"rId{}\" Type=\"{OFFICE}/{kind}\" Target=\"{target}\"/>",
-            number + 1
-        )
-    };
-    let all: String = targets.iter().enumerate().map(one).collect();
-    format!("{TOP}<Relationships xmlns=\"{PACKAGE}/relationships\">{all}</Relationships>")
+    let mut out = format!(r#"{TOP}<Relationships xmlns="{PACKAGE}/relationships">"#);
+    for (id, (kind, target)) in (1..).zip(targets) {
+        out += &format!(r#"<Relationship Id="rId{id}" Type="{OFFICE}/{kind}" Target="{target}"/>"#);
+    }
+    out + "</Relationships>"
 }
 
 fn workbook(table: &Table, sheet: &str) -> String {
+    let name = xml_text(sheet).replace('"', "&quot;");
     let in_formula = xml_text(&sheet.replace('\'', "''"));
-    let mark = |column: usize| {
-        let (name, letters) = (mark_name(&table.sha256, column), column_letters(column));
-        format!(
-            "<definedName name=\"{name}\" hidden=\"1\">'{in_formula}'!${letters}:${letters}</definedName>"
-        )
-    };
-    let marks: String = (0..table.width).map(mark).collect();
-    format!(
-        "{TOP}<workbook xmlns=\"{MAIN}\" xmlns:r=\"{OFFICE}\"><workbookPr/><bookViews>\
-         <workbookView xWindow=\"0\" yWindow=\"500\" windowWidth=\"28800\" windowHeight=\"16000\"/></bookViews>\
-         <sheets><sheet name=\"{}\" sheetId=\"1\" r:id=\"rId1\"/></sheets>\
-         <definedNames>{marks}</definedNames><calcPr calcId=\"191029\"/></workbook>",
-        xml_text(sheet).replace('"', "&quot;")
-    )
+    let mut out = format!(r#"{TOP}<workbook xmlns="{MAIN}" xmlns:r="{OFFICE}"><workbookPr/>"#);
+    out += r#"<bookViews><workbookView xWindow="0" yWindow="500" windowWidth="28800" windowHeight="16000"/></bookViews>"#;
+    out += &format!(
+        r#"<sheets><sheet name="{name}" sheetId="1" r:id="rId1"/></sheets><definedNames>"#
+    );
+    for column in 0..table.width {
+        let (mark, letters) = (mark_name(&table.sha256, column), column_letters(column));
+        out += &format!(
+            r#"<definedName name="{mark}" hidden="1">'{in_formula}'!${letters}:${letters}</definedName>"#
+        );
+    }
+    out + r#"</definedNames><calcPr calcId="191029"/></workbook>"#
 }
 
 fn write_sheet<'a>(
@@ -272,97 +268,94 @@ fn write_sheet<'a>(
     out: &mut impl Write,
 ) -> io::Result<()> {
     let last_column = column_letters(table.width.saturating_sub(1));
+    let last_row = table.rows.len().max(1);
+    write!(out, r#"{TOP}<worksheet xmlns="{MAIN}" xmlns:r="{OFFICE}">"#)?;
+    write!(out, r#"<dimension ref="A1:{last_column}{last_row}"/>"#)?;
+    write!(out, "{}", sheet_view(table, layout))?;
+    write!(out, r#"<sheetFormatPr defaultRowHeight="15"/>"#)?;
     write!(
         out,
-        "{TOP}<worksheet xmlns=\"{MAIN}\" xmlns:r=\"{OFFICE}\"><dimension ref=\"A1:{last_column}{}\"/>{}\
-         <sheetFormatPr defaultRowHeight=\"15\"/>{}<sheetData>",
-        table.rows.len().max(1),
-        sheet_view(table, layout),
-        columns(table, layout, &mut used.styles),
+        "{}<sheetData>",
+        columns(table, layout, &mut used.styles)
     )?;
     let mut line = String::new();
     for row in 0..table.rows.len() {
-        let number = row + 1;
         line.clear();
-        line += &format!("<row r=\"{number}\">");
+        line += &format!(r#"<row r="{}">"#, row + 1);
         for cell in cells_of_row(table, row) {
-            let (letters, style) = (
-                column_letters(cell.column),
-                used.styles.number((cell.form, cell.bold)),
-            );
-            line += &match cell.value {
-                Put::Empty => continue,
-                // `{value}` is the shortest text that is this number, and never has an exponent
-                Put::Number(value) => {
-                    format!("<c r=\"{letters}{number}\" s=\"{style}\"><v>{value}</v></c>")
-                }
-                Put::Text(text) => {
-                    let text = used.texts.number(text);
-                    format!("<c r=\"{letters}{number}\" s=\"{style}\" t=\"s\"><v>{text}</v></c>")
-                }
-            };
+            line += &xml_cell(cell, used);
         }
         line += "</row>";
         out.write_all(line.as_bytes())?;
     }
+    write!(out, "</sheetData>")?;
     write!(
         out,
-        "</sheetData><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>\
-         <ignoredErrors><ignoredError sqref=\"A1:{last_column}1048576\" numberStoredAsText=\"1\"/></ignoredErrors></worksheet>"
-    )
+        r#"<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>"#
+    )?;
+    // no green corner in a column of numbers that are texts, all the way down to the last row of Excel
+    write!(
+        out,
+        r#"<ignoredErrors><ignoredError sqref="A1:{last_column}1048576" numberStoredAsText="1"/></ignoredErrors>"#
+    )?;
+    write!(out, "</worksheet>")
+}
+
+fn xml_cell<'a>(cell: Out<'a>, used: &mut Used<'a>) -> String {
+    let place = column_letters(cell.column) + &(cell.row + 1).to_string();
+    let style = used.styles.number((cell.form, cell.bold));
+    match cell.value {
+        Put::Empty => String::new(),
+        // `{number}` is the shortest text that is this number, and it never has an exponent
+        Put::Number(number) => format!(r#"<c r="{place}" s="{style}"><v>{number}</v></c>"#),
+        Put::Text(text) => {
+            let text = used.texts.number(text);
+            format!(r#"<c r="{place}" s="{style}" t="s"><v>{text}</v></c>"#)
+        }
+    }
 }
 
 /// The titles stay in place while a person scrolls, or what stayed in place last time.
 fn sheet_view(table: &Table, layout: &Layout) -> String {
-    let own = (
-        0,
-        table
-            .head
-            .filter(|_| table.titles)
-            .map_or(0, |head| head + 1),
-    );
-    let (left, above) = layout.frozen.unwrap_or(own);
-    let (left, above) = (
-        left.min(table.width.saturating_sub(1)),
-        above.min(table.rows.len().max(1)),
-    );
+    let titles = table.head.filter(|_| table.titles);
+    let (left, above) = layout
+        .frozen
+        .unwrap_or((0, titles.map_or(0, |head| head + 1)));
+    let left = left.min(table.width.saturating_sub(1));
+    let above = above.min(table.rows.len().max(1));
     let corner = format!("{}{}", column_letters(left), above + 1);
+    let pane = match (left, above) {
+        (0, 0) => "",
+        (0, _) => "bottomLeft",
+        (_, 0) => "topRight",
+        _ => "bottomRight",
+    };
+
     let direction = if right_to_left(table) {
-        " rightToLeft=\"1\""
+        r#" rightToLeft="1""#
     } else {
         ""
     };
-    let pane = match (left > 0, above > 0) {
-        (true, true) => "bottomRight",
-        (true, false) => "topRight",
-        (false, true) => "bottomLeft",
-        (false, false) => "",
-    };
-    let split = |name: &str, count: usize| {
-        if count > 0 {
-            format!(" {name}=\"{count}\"")
-        } else {
-            String::new()
+    let mut out =
+        format!(r#"<sheetViews><sheetView{direction} tabSelected="1" workbookViewId="0">"#);
+    if !pane.is_empty() {
+        out += "<pane";
+        if left > 0 {
+            out += &format!(r#" xSplit="{left}""#);
         }
-    };
-    let (frozen, of_pane) = if pane.is_empty() {
-        (String::new(), String::new())
-    } else {
-        let splits = split("xSplit", left) + &split("ySplit", above);
-        let frozen = format!(
-            "<pane{splits} topLeftCell=\"{corner}\" activePane=\"{pane}\" state=\"frozen\"/>"
-        );
-        (frozen, format!(" pane=\"{pane}\""))
-    };
-    let others = if pane == "bottomRight" {
-        "<selection pane=\"topRight\"/><selection pane=\"bottomLeft\"/>"
-    } else {
-        ""
-    };
-    format!(
-        "<sheetViews><sheetView{direction} tabSelected=\"1\" workbookViewId=\"0\">{frozen}{others}\
-         <selection{of_pane} activeCell=\"{corner}\" sqref=\"{corner}\"/></sheetView></sheetViews>"
-    )
+        if above > 0 {
+            out += &format!(r#" ySplit="{above}""#);
+        }
+        out += &format!(r#" topLeftCell="{corner}" activePane="{pane}" state="frozen"/>"#);
+    }
+    if pane == "bottomRight" {
+        out += r#"<selection pane="topRight"/><selection pane="bottomLeft"/>"#;
+    }
+    out += "<selection";
+    if !pane.is_empty() {
+        out += &format!(r#" pane="{pane}""#);
+    }
+    out + &format!(r#" activeCell="{corner}" sqref="{corner}"/></sheetView></sheetViews>"#)
 }
 
 fn columns(table: &Table, layout: &Layout, styles: &mut Styles) -> String {
@@ -375,19 +368,19 @@ fn columns(table: &Table, layout: &Layout, styles: &mut Styles) -> String {
             *own = *width;
         }
     }
-    let is_hidden = |column: &usize| layout.hidden.contains(column);
-    let all_hidden = (0..table.width).all(|column| is_hidden(&column));
+    let is_hidden = |column: usize| layout.hidden.contains(&column);
+    let one_is_left = !(0..table.width).all(is_hidden);
     let mut out = String::from("<cols>");
     for (column, (form, width)) in table.forms.iter().zip(widths).enumerate() {
+        let number = column + 1;
         let style = styles.number((CellForm::of_column(form), false));
-        let hidden = if is_hidden(&column) && !all_hidden {
-            " hidden=\"1\""
+        let hidden = if one_is_left && is_hidden(column) {
+            r#" hidden="1""#
         } else {
             ""
         };
-        let number = column + 1;
         out += &format!(
-            "<col min=\"{number}\" max=\"{number}\" width=\"{width}\" style=\"{style}\"{hidden} customWidth=\"1\"/>"
+            r#"<col min="{number}" max="{number}" width="{width}" style="{style}"{hidden} customWidth="1"/>"#
         );
     }
     out + "</cols>"
@@ -418,62 +411,62 @@ impl Used<'_> {
 /// A form, and whether it is bold.
 struct Styles(Vec<(CellForm, bool)>);
 
+/// Everything around the number forms that Excel wants to see. Font 1 is the bold one.
+const FONTS: &str = concat!(
+    r#"<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>"#,
+    r#"<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>"#,
+    r#"<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>"#,
+    r#"<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"#,
+    r#"<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>"#,
+);
+const CELL_STYLES: &str = concat!(
+    r#"<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/>"#,
+    r#"<tableStyles count="0" defaultTableStyle="TableStyleMedium9" defaultPivotStyle="PivotStyleLight16"/>"#,
+);
+/// The first number that Excel leaves for forms of our own.
+const OWN_FORMS: usize = 164;
+
 impl Styles {
     fn number(&mut self, style: (CellForm, bool)) -> usize {
-        self.0
-            .iter()
-            .position(|known| *known == style)
-            .unwrap_or_else(|| {
-                self.0.push(style);
-                self.0.len() - 1
-            })
+        let known = self.0.iter().position(|known| *known == style);
+        known.unwrap_or_else(|| {
+            self.0.push(style);
+            self.0.len() - 1
+        })
     }
 
     fn xml(&self) -> String {
         let mut own: Vec<CellForm> = vec![];
-        for (form, _) in &self.0 {
-            if form.built_in().is_none() && !own.contains(form) {
+        let mut formats = String::new();
+        for (form, bold) in &self.0 {
+            let id = form.built_in().unwrap_or_else(|| {
+                let known = own.iter().position(|known| known == form);
+                OWN_FORMS + known.unwrap_or(own.len())
+            });
+            if id == OWN_FORMS + own.len() {
                 own.push(*form);
             }
+            formats += &format!(r#"<xf numFmtId="{id}" fontId="{}""#, u8::from(*bold));
+            formats += r#" fillId="0" borderId="0" xfId="0""#;
+            if *form != CellForm::General {
+                formats += r#" applyNumberFormat="1""#;
+            }
+            if *bold {
+                formats += r#" applyFont="1""#;
+            }
+            formats += "/>";
         }
-        let numbers: String = (164..)
-            .zip(&own)
-            .map(|(id, form)| format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>", form.code()))
-            .collect();
-        let numbers = match own.len() {
-            0 => String::new(),
-            count => format!("<numFmts count=\"{count}\">{numbers}</numFmts>"),
-        };
-        let id_of = |form: CellForm| {
-            let own_id = || 164 + own.iter().position(|known| *known == form).unwrap_or(0);
-            form.built_in().unwrap_or_else(own_id)
-        };
-        let one = |(form, bold): &(CellForm, bool)| {
-            format!(
-                "<xf numFmtId=\"{}\" fontId=\"{}\" fillId=\"0\" borderId=\"0\" xfId=\"0\"{}{}/>",
-                id_of(*form),
-                u8::from(*bold),
-                if *form == CellForm::General {
-                    ""
-                } else {
-                    " applyNumberFormat=\"1\""
-                },
-                if *bold { " applyFont=\"1\"" } else { "" },
-            )
-        };
-        let all: String = self.0.iter().map(one).collect();
-        format!(
-            "{TOP}<styleSheet xmlns=\"{MAIN}\">{numbers}\
-             <fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/><family val=\"2\"/></font>\
-             <font><b/><sz val=\"11\"/><name val=\"Calibri\"/><family val=\"2\"/></font></fonts>\
-             <fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill>\
-             <fill><patternFill patternType=\"gray125\"/></fill></fills>\
-             <borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\
-             <cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>\
-             <cellXfs count=\"{}\">{all}</cellXfs>\
-             <cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles><dxfs count=\"0\"/>\
-             <tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium9\" defaultPivotStyle=\"PivotStyleLight16\"/></styleSheet>",
-            self.0.len()
+        let mut out = format!(r#"{TOP}<styleSheet xmlns="{MAIN}">"#);
+        if !own.is_empty() {
+            out += &format!(r#"<numFmts count="{}">"#, own.len());
+            for (id, form) in (OWN_FORMS..).zip(&own) {
+                out += &format!(r#"<numFmt numFmtId="{id}" formatCode="{}"/>"#, form.code());
+            }
+            out += "</numFmts>";
+        }
+        let count = self.0.len();
+        out + &format!(
+            r#"{FONTS}<cellXfs count="{count}">{formats}</cellXfs>{CELL_STYLES}</styleSheet>"#
         )
     }
 }
@@ -500,7 +493,7 @@ impl<'a> Texts<'a> {
         let (uses, count) = (self.uses, self.in_order.len());
         write!(
             out,
-            "{TOP}<sst xmlns=\"{MAIN}\" count=\"{uses}\" uniqueCount=\"{count}\">"
+            r#"{TOP}<sst xmlns="{MAIN}" count="{uses}" uniqueCount="{count}">"#
         )?;
         for text in &self.in_order {
             let keep = text.trim() != text.as_ref() || text.contains('\n') || text.contains("  ");
