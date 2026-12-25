@@ -200,9 +200,9 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | `nomangle undo FILE.csv` | bring back the version from before the last writing; `--list` shows all versions |
 | `nomangle remove` | delete the entry under **Open with** and the settings |
 
-The output is in English; `--lang ar` switches to Arabic. Exit codes: 0 done, 1 wrong command, 2 not possible and the file was not touched, 3 a mistake in NoMangle, 4 changes that are not written yet.
+The output is in English; `--lang ar` switches to Arabic. Exit codes: 0 done, 1 wrong command, 2 not possible and the file was not touched, 3 something went wrong that must not happen, 4 changes that are not written yet.
 
-A terminal does not wait for a program with windows. In a script write `start /wait nomangle check FILE.csv`, in PowerShell `nomangle check FILE.csv | Out-Host`.
+A terminal does not wait for a program with a window. Typed by hand, write `start /wait nomangle check FILE.csv`, in PowerShell `nomangle check FILE.csv | Out-Host`. A script (`.cmd`) waits by itself.
 
 ## Check the download
 

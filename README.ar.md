@@ -213,9 +213,9 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 | <code dir="ltr">nomangle undo FILE.csv</code> | استعادة النسخة التي سبقت آخر حفظ، ومع <code dir="ltr">--list</code> تظهر كل النسخ |
 | <code dir="ltr">nomangle remove</code> | حذف المدخل من «فتح باستخدام» مع الإعدادات |
 
-مخرجات الأوامر بالإنجليزية لأن بعض نوافذ الأوامر تعكس ترتيب الحروف العربية. أضف <code dir="ltr">--lang ar</code> لتظهر بالعربية. ورموز الخروج هي: 0 تم الأمر، و1 أمر غير معروف، و2 لم يكن ممكنًا ولم يُمس الملف، و3 خطأ في NoMangle نفسه، و4 تغييرات لم تُحفظ بعد.
+مخرجات الأوامر بالإنجليزية لأن بعض نوافذ الأوامر تعكس ترتيب الحروف العربية. أضف <code dir="ltr">--lang ar</code> لتظهر بالعربية. ورموز الخروج هي: 0 تم الأمر، و1 أمر غير معروف، و2 لم يكن ممكنًا ولم يُمس الملف، و3 حدث ما لا ينبغي أن يحدث، و4 تغييرات لم تُحفظ بعد.
 
-ولا تنتظر نافذة الأوامر انتهاء برنامج له نوافذ. فاكتب في ملفات الأوامر <code dir="ltr">start /wait nomangle check FILE.csv</code>، وفي PowerShell اكتب <code dir="ltr">nomangle check FILE.csv | Out-Host</code>.
+ولا تنتظر نافذة الأوامر برنامجًا له نافذة. فعند الكتابة باليد اكتب <code dir="ltr">start /wait nomangle check FILE.csv</code>، وفي PowerShell اكتب <code dir="ltr">nomangle check FILE.csv | Out-Host</code>. أما ملف الأوامر (<code dir="ltr">.cmd</code>) فينتظر من نفسه.
 
 ## التحقق من الملف
 
