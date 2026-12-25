@@ -360,7 +360,7 @@ pub struct Holder {
 
 /// The same with the names of the programs. With a path of more than 260 letters Windows finds nobody.
 ///
-/// Never for a workbook: for a part of a millisecond this question stands in the way of who opens the file, and Excel does that at the end of each save.
+/// Never for a workbook: for a part of a millisecond this question stands in the way of who opens the file, and a save of Excel could fail.
 pub fn holders(file: &Path) -> io::Result<Vec<Holder>> {
     let (mut session, mut key) = (0, [0_u16; CCH_RM_SESSION_KEY as usize + 1]);
     // SAFETY: `key` is as long as Windows asks. The session is ended whatever comes in between: one person can have only 64 of them
