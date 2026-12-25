@@ -15,7 +15,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, Result};
 
 use super::layout::{Area, Font, Ruler, Scale};
-use super::parts::held;
 use super::signs::{self, Paint, Shape};
 
 /// 0xRRGGBB, as the drawings write a colour, to the order of Windows.
@@ -53,17 +52,16 @@ pub fn ask_for_digits() {
     DIGITS_ARE_REPLACED.store(!never, Ordering::Relaxed);
 }
 
-/// A text as it goes to Windows, so that every value keeps its order, and its digits stay 0 to 9. None of the signs for that is seen.
-pub fn for_windows(text: &str) -> Cow<'_, str> {
-    let held = held(text);
+/// Every text goes to Windows in this way: the sign in front, which nobody sees, lets the digits 0 to 9 stay what they are.
+pub fn with_our_digits(text: &str) -> Cow<'_, str> {
     match DIGITS_ARE_REPLACED.load(Ordering::Relaxed) {
-        true => format!("\u{206f}{held}").into(),
-        false => held,
+        true => format!("\u{206f}{text}").into(),
+        false => text.into(),
     }
 }
 
 fn letters_of(text: &str) -> Vec<u16> {
-    for_windows(text).encode_utf16().collect()
+    with_our_digits(text).encode_utf16().collect()
 }
 
 pub struct Brush(pub HBRUSH);

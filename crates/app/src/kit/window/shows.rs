@@ -44,7 +44,7 @@ impl Window {
         }
         self.leave_the_full_screen(&page);
         self.take_the_form(&page);
-        let title = draw::for_windows(&page.title).into_owned();
+        let title = draw::with_our_digits(&page.title).into_owned();
         // SAFETY: the text lives as long as the call
         let _ = unsafe { SetWindowTextW(self.handle, &HSTRING::from(title)) };
         let draw = self.exchange(Because::OfThePage, is_new_page)?;

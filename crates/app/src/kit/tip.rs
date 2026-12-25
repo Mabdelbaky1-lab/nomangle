@@ -63,7 +63,7 @@ impl Tip {
     }
 
     fn tell(&self, message: u32, area: Area, text: &str) {
-        let text = HSTRING::from(draw::for_windows(text).as_ref());
+        let text = HSTRING::from(draw::with_our_digits(text).as_ref());
         let mut tool = TTTOOLINFOW {
             cbSize: size_of::<TTTOOLINFOW>() as u32,
             uFlags: TTF_SUBCLASS, // it watches the mouse itself

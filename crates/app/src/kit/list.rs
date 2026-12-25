@@ -6,7 +6,7 @@ use std::cell::{Cell as Slot, RefCell};
 use std::rc::Rc;
 
 use nomangle_flow::page::{Column, ColumnKind, Page, Row, RowKind, id};
-use nomangle_flow::texts::unframed;
+use nomangle_flow::texts::{isolated, unframed};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Controls::*;
@@ -21,7 +21,6 @@ use super::layout::{
     column_widths, font_of_column, in_front_of_a_cell, is_note, needs, together,
 };
 use super::look::Look;
-use super::parts::framed;
 use super::signs::Shape;
 use super::tip::Tip;
 use super::win32::{client_area, control, send, send_to};
@@ -422,7 +421,7 @@ impl Listing {
                 .get(column)
                 .copied()?;
             return Some(Shown {
-                text: framed(text),
+                text: text.into(),
                 ink,
                 font: Font::Body,
                 to_the_end,
@@ -432,10 +431,9 @@ impl Listing {
         let cell = row.cells.get(column)?;
         let is_a_note = is_note(&columns, column);
         Some(Shown {
-            text: if cell.ours {
-                cell.text.as_str().into()
-            } else {
-                framed(&cell.text)
+            text: match cell.ours {
+                true => cell.text.as_str().into(),
+                false => isolated(&cell.text).into(),
             },
             ink: if cell.ours && !is_a_note {
                 colours.dim
@@ -746,7 +744,7 @@ impl Listing {
                 .measure(shown.font, &shown.text, UNBOUNDED)
                 .0
                 > room;
-        is_cut.then(|| whole.map_or(shown.text.into_owned(), |whole| framed(whole).into_owned()))
+        is_cut.then(|| whole.map_or(shown.text.into_owned(), isolated))
     }
 
     fn on_message(&self, message: u32, number: usize, lparam: LPARAM) -> Option<isize> {

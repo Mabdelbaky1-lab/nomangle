@@ -14,7 +14,7 @@ use windows::Win32::UI::Controls::TDM_CLICK_BUTTON;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::*;
-use crate::kit::draw::for_windows;
+use crate::kit::draw::with_our_digits;
 use crate::kit::win32::{first_window, send, text_of};
 use crate::testing::Patience;
 
@@ -83,7 +83,7 @@ impl Player {
                         IsWindowVisible(window).as_bool(),
                     )
                 };
-                thread == self.thread && is_seen && text_of(window) == *for_windows(title)
+                thread == self.thread && is_seen && text_of(window) == *with_our_digits(title)
             };
             if let Some(window) = first_window(fits) {
                 return window;

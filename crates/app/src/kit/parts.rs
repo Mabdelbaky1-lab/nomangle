@@ -1,9 +1,6 @@
 //! What stands in each control of a page. Windows gives a meaning to an `&` and to an `<a>`; here every text gets the form in which it is seen as it is.
 
-use std::borrow::Cow;
-
 use nomangle_flow::page::{Page, Text, Tone, id};
-use nomangle_flow::texts::isolated;
 
 use super::layout::{Font, Layout, Part, text_of};
 
@@ -181,30 +178,6 @@ fn read_aloud(page: &Page) -> String {
     lines.collect::<Vec<_>>().join("\r\n")
 }
 
-/// A value with its frame for the direction. When there is one already, the flow has put it there: the core makes every such sign of a file visible.
-/// (asks/windows.md, 2: the cells of `home` and the lines of `alphabet` do not say it in the same way.)
-pub fn framed(text: &str) -> Cow<'_, str> {
-    if text.contains('\u{202c}') {
-        text.into()
-    } else {
-        isolated(text).into()
-    }
-}
-
-/// Inside of a line of the other direction Windows turns the first sign of a value around when it is neither a letter nor a digit: `-0.50` reads 0.50- there.
-/// One sign more behind the opening one of the frame holds it in its place (asks/windows.md, 1).
-pub fn held(text: &str) -> Cow<'_, str> {
-    const SIGNS: [(char, char); 2] = [('\u{202a}', '\u{200e}'), ('\u{202b}', '\u{200f}')];
-    let mut held = Cow::from(text);
-    for (open, side) in SIGNS {
-        if held.contains(open) {
-            let (alone, both) = (open.to_string(), format!("{open}{side}"));
-            held = held.replace(&both, &alone).replace(&alone, &both).into(); // never twice, when the flow says it by itself one day
-        }
-    }
-    held
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,25 +314,19 @@ mod tests {
         }
     }
 
+    /// The list puts one around each value when it draws it. In all other texts they stand already.
     #[test]
-    fn a_value_gets_one_frame_and_no_second_one() {
-        assert_eq!(framed("14-5"), "\u{202a}14-5\u{202c}");
-        assert_eq!(framed(&framed("14-5")), "\u{202a}14-5\u{202c}");
-        assert_eq!(framed("a\u{202e}b"), "\u{202a}a<U+202E>b\u{202c}");
-    }
-
-    #[test]
-    fn a_value_that_begins_with_a_sign_is_held_in_its_place() {
-        assert_eq!(
-            held("من \u{202a}-0.50\u{202c} إلى \u{202a}+5%\u{202c}"),
-            "من \u{202a}\u{200e}-0.50\u{202c} إلى \u{202a}\u{200e}+5%\u{202c}"
-        );
-        assert_eq!(
-            held("From \u{202b}(قهوة)\u{202c}"),
-            "From \u{202b}\u{200f}(قهوة)\u{202c}"
-        );
-        let once = held("\u{202a}+5%\u{202c}").into_owned();
-        assert_eq!(held(&once), once);
-        assert_eq!(held("+5%"), "+5%");
+    fn no_cell_of_a_list_comes_with_a_frame() {
+        for (lang, name) in Lang::ALL
+            .into_iter()
+            .flat_map(|lang| NAMES.map(|name| (lang, name)))
+        {
+            let page = samples::page(name, lang).unwrap();
+            let rows = page.list.iter().flat_map(|list| &list.rows);
+            let framed = rows
+                .flat_map(|row| &row.cells)
+                .find(|cell| cell.all().contains('\u{202c}') || cell.text.contains('\u{202c}'));
+            assert_eq!(framed, None, "{name}, {}", lang.name());
+        }
     }
 }
