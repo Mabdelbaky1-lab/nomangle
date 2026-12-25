@@ -14,6 +14,8 @@ The one thing that must never happen: Excel gets an error because we were readin
 
 The last round has its CSV in a network folder of this machine, with the right that offices usually give there: "Change". It allows to
 write files, but not to change who may read them, and a program that swaps files must cope with that.
+
+After these ten calm days come the bad moments: see bad_moments.py.
 """
 import argparse
 import concurrent.futures
@@ -339,6 +341,7 @@ def main():
     given = words.parse_args()
     if not (os.environ.get('GITHUB_ACTIONS') or given.yes_change_this_pc):
         sys.exit('This test takes the .xlsx files of this PC for a few minutes. Start it with --yes-change-this-pc if that is all right.')
+    import bad_moments                                                              # not above: it takes its Excel from here
     exe, top = given.exe.resolve(), win.new_folder('nomangle like excel')
     real = given.real.read_bytes() if given.real.exists() else None
     place = top / 'قائمة الأسعار'                                                     # a space and Arabic letters in the path
@@ -352,6 +355,7 @@ def main():
     register(True)
     try:
         bad = side_by_side({', '.join(one): functools.partial(day, *one) for one in days}, place, 4, given.only)
+        bad += side_by_side(bad_moments.rounds(exe), place, bad_moments.AT_ONCE, given.only)
     finally:
         register(False)
         win.keep(top)
