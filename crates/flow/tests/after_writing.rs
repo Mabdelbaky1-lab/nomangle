@@ -256,19 +256,32 @@ fn a_csv_whose_rows_nobody_knows_is_not_written_over() {
     assert_eq!(office.text(CSV), SHOP);
 }
 
-/// Our note about the rows is gone. The CSV is ours, but which of its rows is which?
+/// Our note about the rows is damaged, or it speaks of rows that are not there. The CSV is ours, but which of its rows is which?
 #[test]
 fn without_the_note_about_the_rows_nothing_is_written() {
-    let mut office = shop_with_a_written_price();
-    let notes = files_of(&office.pc, CSV).into_iter();
-    let notes: Vec<String> = notes.filter(|name| name.starts_with("rows-")).collect();
-    assert!(!notes.is_empty());
-    for note in notes {
-        office.pc.write(folder_of(CSV).join(note), "{");
+    let damages: [fn(&str) -> String; 2] = [
+        |note| note[..note.len() / 2].to_owned(),
+        |note| {
+            let mut note: Value = serde_json::from_str(note).unwrap();
+            assert!(note["lines"].is_array());
+            note["lines"] = json!([[0, 4_000_000_000_u64]]);
+            note.to_string()
+        },
+    ];
+    for damage in damages {
+        let mut office = shop_with_a_written_price();
+        let notes = files_of(&office.pc, CSV).into_iter();
+        let notes: Vec<String> = notes.filter(|name| name.starts_with("rows-")).collect();
+        assert!(!notes.is_empty());
+        for name in notes {
+            let path = folder_of(CSV).join(name);
+            let note = damage(&office.text(&path));
+            office.pc.write(path, note);
+        }
+        office.types(&[(2, 3, price("3.5")), (4, 3, price("6"))]);
+        assert_eq!(office.name(), "conflict");
+        assert_eq!(office.text(CSV), dearer());
     }
-    office.types(&[(2, 3, price("3.5")), (4, 3, price("6"))]);
-    assert_eq!(office.name(), "conflict");
-    assert_eq!(office.text(CSV), dearer());
 }
 
 /// Undo changes the CSV and not the workbook. So the next save shows all of it once more, and she can write it again.
@@ -427,6 +440,24 @@ fn going_on_shows_and_does_not_write() {
     office.types(&[(2, 3, price("3.5")), (4, 3, price("6"))]);
     let both = dearer().replace("5.00", "6.00");
     assert_eq!((office.name(), office.text(CSV)), ("written", both));
+}
+
+/// The box is ticked, and she has saved something when our window was not there any more. Nobody has seen that yet.
+#[test]
+fn what_was_saved_without_us_is_shown_first() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.types(&[(2, 3, price("3.5"))]);
+    office.window.tick();
+    office.writes();
+    office.closes_early();
+    let both = [(2, 3, price("3.5")), (4, 3, price("6"))];
+    office.saves_unheard(&office::typed(&office.table(), &both));
+    office.pc.close(&office.workbook);
+
+    let office = next_morning(&office.pc);
+    assert_eq!(office.name(), "changed-3");
+    assert_eq!(office.window.is_ticked(), Some(true));
+    assert_eq!(office.text(CSV), dearer());
 }
 
 /// The box is ticked, and she saves the same thing once more after "Not now".
