@@ -2,10 +2,13 @@
 
     python tests/windows/whole_way.py target/release/nomangle.exe --pictures pictures
 
-A person opens a CSV, changes three cells, adds a row, saves, looks at the list, writes, closes and takes it back. Once in
-English and once in Arabic. What stands in the CSV afterwards is compared byte for byte with what must stand there.
+A person opens a CSV, changes three cells, adds a row, saves, looks at the list and writes. Then she types a date into a price, takes that
+back, takes back a price that is written already, writes again, closes, and brings the version before back. Once in English and once in Arabic.
+What stands in the CSV afterwards is compared byte for byte with what must stand there.
 """
 import argparse
+import csv as csv_files
+import functools
 import json
 import os
 import pathlib
@@ -21,7 +24,6 @@ from like_excel import LATER, WRITE, NoMangle, terminal                         
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROGRAM = pathlib.Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'LibreOffice' / 'program'
-
 
 QUIET = """<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -50,18 +52,59 @@ def office(*steps):
     return [json.loads(line) for line in done.stdout.decode('utf-8').splitlines() if line.startswith('[')]
 
 
+def one_by_one(rounds, pictures):
+    """rounds: {name: function(running)}. LibreOffice is one program for all of them, so they do not run side by side. running: what must be
+    stopped when something goes wrong. -> how many went wrong"""
+    bad, table = 0, start_office()
+    try:
+        for name, play in rounds.items():
+            running = []
+            if not table.running():
+                table = start_office()
+            try:
+                play(running)
+                print('%s: ok' % name)
+            except (AssertionError, OSError, subprocess.TimeoutExpired) as reason:
+                bad += 1
+                print('%s: WRONG: %s' % (name, reason))
+                win.screen(str(pictures / ('wrong-%s.png' % name)))
+            finally:
+                for stop in running:
+                    stop()
+    finally:
+        try:
+            office(['quit'])
+            table.end(30)
+        except (AssertionError, subprocess.TimeoutExpired):
+            table.stop()
+    if entries():
+        bad += 1
+        print('WRONG: the program wrote into the registry although nobody asked for "Open with": %s' % entries())
+    return bad
+
+
+def look(nm, picture):
+    """a picture of our window, and what a screen reader finds in it. picture: the path without its end"""
+    time.sleep(0.5)
+    win.picture(nm.window(), '%s.png' % picture)
+    told = win.reader(nm.program.pid)
+    pathlib.Path('%s.txt' % picture).write_text(told, 'utf-8')
+    return told
+
+
+def said(key, language):
+    """what the program says, as it stands in texts.csv"""
+    with open(HERE.parents[1] / 'texts.csv', encoding='utf-8-sig', newline='') as file:
+        return next(line for line in csv_files.DictReader(file) if line['key'] == key)[{'en': 'english', 'ar': 'arabic'}[language]]
+
+
 def way(exe, csv, folder, language, pictures, running):
     folder.mkdir(parents=True)
     file, before = folder / csv.name, csv.read_bytes()
     file.write_bytes(before)
 
-    def look(name):
-        """a picture of our window, and what a screen reader finds in it"""
-        time.sleep(0.5)
-        win.picture(nm.window(), str(pictures / ('way-%s-%s.png' % (name, language))))
-        told = win.reader(nm.program.pid)
-        (pictures / ('way-%s-%s.txt' % (name, language))).write_text(told, 'utf-8')
-        return told
+    def see(name):
+        return look(nm, pictures / ('way-%s-%s' % (name, language)))
 
     code, told = terminal(exe, folder / 'home', 'check', file, '--lang', language)
     assert code == 0 and file.read_bytes() == before and not (folder / 'home').exists(), 'check must only read'
@@ -70,7 +113,7 @@ def way(exe, csv, folder, language, pictures, running):
     nm = NoMangle(exe, file, folder / 'home', language)
     running.append(nm.program.stop)
     office(['open', csv.stem])
-    look('waiting')
+    see('waiting')
 
     office(['open', csv.stem], ['type', 'J2', 'plain'], ['save'])                   # one word typed again: nothing changed
     nm.next('nothing', 0, 60)
@@ -84,13 +127,13 @@ def way(exe, csv, folder, language, pictures, running):
     told = nm.next('changes', 0, 60)
     assert (told['changed'], told['added'], told['removed'], told['unclear']) == ('3', '1', '0', '0'), told
     assert win.user.GetForegroundWindow() == front, 'our window took the keyboard away from the table'
-    seen = look('changed')
+    seen = see('changed')
     for word in ('14.00', 'Example Shop LLC', '1-3', '0501234567'):
         assert word in seen, 'a screen reader cannot find %s in the list' % word
     assert file.read_bytes() == before, 'the CSV changed before the person said yes'
     win.press(nm.window(), WRITE)
     nm.next('written', 0)
-    look('written')
+    see('written')
     wanted = before.replace(b',13.50,910', b',14.00,910').replace(b',Example Shop Ltd,', b',Example Shop LLC,').replace(b',MARCH1,', b',1-3,') \
         + b'900001,,,"0501234567",,,,,,,,\r\n'
     assert file.read_bytes() == wanted, 'the CSV is not what it must be:\n%s' % file.read_text('utf-8-sig')
@@ -99,7 +142,7 @@ def way(exe, csv, folder, language, pictures, running):
     told = nm.next('changes', 1, 60)
     assert told['unclear'] == '1', 'the date in the price was not noticed'
     assert (told['changed'], told['added']) == ('0', '0'), 'what is written already is no change any more: %s' % told
-    look('unclear')
+    see('unclear')
     try:
         win.press(nm.window(), WRITE)                                               # there is nothing clear to write
     except AssertionError:
@@ -109,11 +152,19 @@ def way(exe, csv, folder, language, pictures, running):
     office(['open', csv.stem], ['undo'], ['save'])                                  # the person sees it and takes it back
     nm.next('nothing', 1, 60)
 
+    office(['open', csv.stem], ['type', 'G2', '13.5'], ['save'])                    # the price from the beginning, although 14.00 is written already
+    told = nm.next('changes', 2, 60)
+    assert (told['changed'], told['added'], told['unclear']) == ('1', '0', '0'), 'what she has taken back is not in the list: %s' % told
+    assert said('changed.restored', language) in see('back'), 'the list does not say that the first value is back'
+    win.press(nm.window(), WRITE)
+    nm.next('written', 1)
+    assert file.read_bytes() == wanted.replace(b',14.00,910', b',13.50,910'), 'the price that she has taken back is still in the CSV'
+
     office(['open', csv.stem], ['close'])
     code = nm.program.end(60)
     assert code == 0, 'the program ended with %d' % code
     code, told = terminal(exe, folder / 'home', 'undo', file, '--lang', language)
-    assert code == 0 and file.read_bytes() == before, 'undo did not bring back the old file'
+    assert code == 0 and file.read_bytes() == wanted, 'undo did not bring back the file from before the last writing'
     print(told)
     left = [p.name for p in folder.iterdir() if p.name not in (file.name, 'home')]
     assert not left, 'files stay behind next to the CSV: %s' % left
@@ -124,38 +175,17 @@ def main():
     words.add_argument('exe', type=pathlib.Path)
     words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('vectors/real-excel/1-utf8-bom-comma-crlf.csv'))
     words.add_argument('--pictures', type=pathlib.Path, default=pathlib.Path('pictures'))
-    given, bad = words.parse_args(), 0
+    given = words.parse_args()
     given.pictures.mkdir(parents=True, exist_ok=True)
     top = win.new_folder('nomangle way')
     place = top / 'قائمة الأسعار'
     win.large_screen()
-    table = start_office()
+    rounds = {'the whole way, %s' % language: functools.partial(way, given.exe.resolve(), given.csv.resolve(), place / language, language, given.pictures)
+              for language in ('en', 'ar')}
     try:
-        for language in ('en', 'ar'):
-            running = []
-            if not table.running():
-                table = start_office()
-            try:
-                way(given.exe.resolve(), given.csv.resolve(), place / language, language, given.pictures, running)
-                print('whole way, %s: ok' % language)
-            except (AssertionError, OSError, subprocess.TimeoutExpired) as reason:
-                bad += 1
-                print('whole way, %s: WRONG: %s' % (language, reason))
-                win.screen(str(given.pictures / ('wrong-%s.png' % language)))
-            finally:
-                for stop in running:
-                    stop()
+        return 1 if one_by_one(rounds, given.pictures) else 0
     finally:
-        try:
-            office(['quit'])
-            table.end(30)
-        except (AssertionError, subprocess.TimeoutExpired):
-            table.stop()
         win.keep(top)
-    if entries():
-        bad += 1
-        print('WRONG: the program wrote into the registry although nobody asked for "Open with": %s' % entries())
-    return 1 if bad else 0
 
 
 if __name__ == '__main__':
