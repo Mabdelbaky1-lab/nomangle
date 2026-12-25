@@ -37,6 +37,7 @@ pub(super) fn check(
     check.every_old_row_is_there_once(order)?;
     check.list_names_every_change()?;
     if !check.file.is_same {
+        check.line_ends_are_the_old_ones()?;
         check.texts_are_those_of_the_cells()?;
     }
     Ok(())
@@ -321,6 +322,24 @@ impl Check<'_> {
         Ok(())
     }
 
+    /// No list names a line end, so nothing may have happened to them.
+    fn line_ends_are_the_old_ones(&self) -> Result<(), Refused> {
+        let (old, new) = (&self.review.table.rows, &self.file.rows);
+        let has_none = |row: &RawRow| row.end == LineEnd::None;
+        let had_none = old.last().is_none_or(has_none);
+        let is_other = |(line, row): (&Line, &RawRow)| {
+            let before = line.source.and_then(|at| old.get(at));
+            !has_none(row) && before.is_some_and(|old| !has_none(old) && old.end != row.end)
+        };
+        // only the last row can have none. An empty line needs one, or it is no line
+        let ends_otherwise =
+            |row: &RawRow| has_none(row) != had_none && !self.file.line(row).is_empty();
+        if self.lines().any(is_other) || new.last().is_some_and(ends_otherwise) {
+            return failed("the new file has other line ends");
+        }
+        Ok(())
+    }
+
     fn texts_are_those_of_the_cells(&self) -> Result<(), Refused> {
         for (line, row) in self.lines() {
             let Some(at) = line.row else { continue };
@@ -390,3 +409,6 @@ fn days_since_1899(iso: &str) -> Option<f64> {
     // 30 December 1899 is day 0, two days before the new year of 1900
     Some((to_new_year(year) + in_year - to_new_year(1900) + 1) as f64)
 }
+
+#[cfg(test)]
+mod tests;
