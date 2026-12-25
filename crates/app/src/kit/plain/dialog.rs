@@ -159,9 +159,8 @@ impl Plain {
     }
 
     fn stands_there(&self, handle: HWND) {
-        if self.handle.replace(handle) != handle {
-            self.takes_files(handle);
-        }
+        self.handle.set(handle);
+        self.takes_files(handle);
         if let Some(next) = self.next.take() {
             self.shown.replace(Some(next));
         }
@@ -170,7 +169,7 @@ impl Plain {
         self.greys_out();
     }
 
-    /// The first page says that a file can be dropped on this window, and a box of Windows does not tell that by itself.
+    /// The first page says that a file can be dropped on this window, and a box of Windows does not tell that by itself. Twice for the same box is as good as once.
     fn takes_files(&self, handle: HWND) {
         accept_files(handle);
         listen(handle, Some(on_message), self as *const Plain as usize);

@@ -187,18 +187,24 @@ fn a_tick_of_the_person_leaves_the_box_as_it_is() {
     }
 }
 
+/// Also when another page has taken the place of the first one.
 #[test]
 fn files_can_be_dropped_on_the_box() {
-    let files = [r"C:\one.csv", r"C:\two.csv"];
-    let story = plays(vec![
-        shows(&sample("first")),
+    fn drops(file: &'static str) -> Step {
         Box::new(move |plain| {
             assert_ne!(outer_style_of(plain.handle()) & WS_EX_ACCEPTFILES.0, 0);
-            send(plain.handle(), WM_DROPFILES, dropping(&files).0, 0);
-        }),
+            send(plain.handle(), WM_DROPFILES, dropping(&[file]).0, 0);
+        })
+    }
+    let (first, second) = (r"C:\one.csv", r"C:\two.csv");
+    let story = plays(vec![
+        shows(&sample("first")),
+        drops(first),
+        shows(&sample("home")),
+        drops(second),
     ]);
     story.end.unwrap();
-    assert_eq!(story.dropped, files.map(PathBuf::from));
+    assert_eq!(story.dropped, [first, second].map(PathBuf::from));
 }
 
 /// Else the program would open one box after the other, without an end.
