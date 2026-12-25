@@ -1,4 +1,4 @@
-//! `CORE.md`, chapter 13. Backup, writing, undo
+//! The backup, the writing and the way back. Chapter 13 of `docs/core.md`.
 //!
 //! The order of the steps is the rule. Whatever breaks off, and wherever:
 //! - the CSV is the complete old file or the complete new one, never half of one;
@@ -12,7 +12,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+
+use crate::table::fingerprint;
 
 /// So many backups of one CSV stay, and always the very first one.
 const KEEP: usize = 20;
@@ -460,9 +461,4 @@ fn name_of(number: u64) -> String {
 fn number_of(file: &str) -> Option<u32> {
     let number = file.strip_prefix("backup-")?.strip_suffix(".csv")?;
     number.parse().ok()
-}
-
-fn fingerprint(data: &[u8]) -> String {
-    let bytes = Sha256::digest(data);
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

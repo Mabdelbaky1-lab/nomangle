@@ -6,7 +6,8 @@ targets = ["x86_64-pc-windows-msvc"]
 yanked = "deny"
 
 [licenses]
-allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Zlib", "Unicode-3.0", "Unlicense"]
+# Only what is needed. Each of these lets everybody use NoMangle as it is; THIRD-PARTY.txt has the texts
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Zlib", "Unicode-3.0"]
 unused-allowed-license = "allow"
 
 [bans]

@@ -1,4 +1,4 @@
-//! `CORE.md`, chapter 8. Which row is which
+//! Which row of the sheet is which row of the CSV. Chapter 8 of `docs/core.md`.
 //!
 //! A row has no mark, so every row of the sheet gets the old row that it probably was. One thought
 //! decides every doubt: a wrong "nothing was moved" is harmless, because then the file follows the

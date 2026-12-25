@@ -1,4 +1,4 @@
-//! `CORE.md`, chapter 10.7 Answers are remembered
+//! Answers are remembered. Chapter 10 of `docs/core.md`.
 
 use crate::*;
 
