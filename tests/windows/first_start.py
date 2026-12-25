@@ -69,7 +69,7 @@ def double_click(file):
     before = set(OPENED.glob('*.txt'))
     like_the_explorer('import os, sys; os.startfile(sys.argv[1])', file)
     new = win.wait('a double click opens a CSV with the program of this PC', 20, lambda: set(OPENED.glob('*.txt')) - before)
-    assert new.pop().read_text('utf-8') == str(file)
+    assert win.read(new.pop()).decode('utf-8') == str(file)
 
 
 def started_by_a_double_click(file, ours):

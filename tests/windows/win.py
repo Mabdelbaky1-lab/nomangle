@@ -72,6 +72,19 @@ def wait(what, seconds, look, pause=0.1):
         time.sleep(pause)
 
 
+def read(file, seconds=10):
+    """What stands in a file that another program is giving its name just now. For a moment after that the other one still holds it, and Windows says
+    "Permission denied"; or the old file has gone already, and the new one has not come yet"""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            return file.read_bytes()
+        except (FileNotFoundError, PermissionError):
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.02)
+
+
 def new_folder(name):
     """For one test. Not with tempfile.mkdtemp: since Python 3.12.4 its folders are open only to their owner, and that is the group of
     administrators here. The program under test runs with the rights of a normal person and could not read them"""

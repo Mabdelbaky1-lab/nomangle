@@ -160,7 +160,7 @@ class NoMangle:
 
     def opened(self):
         """the workbooks in the home of this program that Windows was asked to open since it started"""
-        paths = [pathlib.Path(note.read_text('utf-8')) for note in sorted(set(OPENED.glob('*.txt')) - self.old_notes)]
+        paths = [pathlib.Path(win.read(note).decode('utf-8')) for note in sorted(set(OPENED.glob('*.txt')) - self.old_notes)]
         return [path for path in paths if self.home.exists() and os.path.samefile(str(path.parent), str(self.home))]
 
     def workbook(self):

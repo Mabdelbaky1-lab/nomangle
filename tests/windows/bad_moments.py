@@ -236,7 +236,7 @@ def without_a_question(day):
     for number in range(1, 31):
         day.save(C3='Example Shop %d' % number)
         time.sleep(number * 7 % 10 / 10)
-    win.wait('the last save is written', 30, lambda: day.file.read_bytes() == with_these(day.before, {'C3': 'Example Shop 30'}))
+    win.wait('the last save is written', 30, lambda: win.read(day.file) == with_these(day.before, {'C3': 'Example Shop 30'}))
     time.sleep(2)
     day.must_hold(C3='Example Shop 30')
     lists, written = len(day.nm.states('changes')), len(day.nm.states('written'))
