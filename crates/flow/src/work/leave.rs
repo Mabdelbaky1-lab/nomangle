@@ -1,0 +1,93 @@
+//! When the window may go. It never goes in silence while something in the workbook does not stand in the CSV.
+
+use crate::folder::Old;
+use crate::session::Act;
+use crate::texts::Words;
+use crate::world::World;
+
+use super::compare::NotCompared;
+use super::{Above, Below, Excel, Step, Work};
+
+impl Work {
+    /// "Not now", "Close", "Decide later", Esc and the X.
+    pub(super) fn close<W: World>(&mut self, world: &W, w: Words) -> Step {
+        let in_excel = self.is_in_excel(world);
+        match &self.below {
+            Below::List(_) if !in_excel => self.ask(Above::CloseUnwritten),
+            Below::List(_) | Below::Stuck(_) | Below::Conflict { .. } if in_excel => {
+                self.below = Below::Waiting;
+                self.look_at_the_csv(world); // what was in the way stands in this window too
+                Step::Show(vec![Act::BackToExcel])
+            }
+            Below::Stuck(_) | Below::Conflict { .. } | Below::Undone { .. } if !in_excel => {
+                self.end(world, 4)
+            }
+            Below::Rescue(_) => self.end(world, 3),
+            _ if in_excel => self.ask(Above::CloseEarly),
+            _ => self.leave(world, w),
+        }
+    }
+
+    /// Nobody holds the workbook for three seconds.
+    pub(super) fn closed<W: World>(&mut self, world: &W, w: Words) -> Step {
+        self.excel = Excel::Closed;
+        if let Some(Above::CloseEarly | Above::Silent | Above::NotStarted(_)) = self.above {
+            self.above = None; // that is settled
+        }
+        if self.above.is_some() || !self.is_free_to_leave() {
+            return Step::Quiet; // the person has something before her, and when she is done with it, this is asked again
+        }
+        match self.leave(world, w) {
+            Step::Show(mut acts) => {
+                acts.push(Act::Appear);
+                Step::Show(acts)
+            }
+            step => step,
+        }
+    }
+
+    /// Excel is closed, and nothing stands in the window that waits for the person.
+    pub(super) fn is_free_to_leave(&self) -> bool {
+        let waits = matches!(
+            self.below,
+            Below::List(_) | Below::Stuck(_) | Below::Conflict { .. } | Below::Rescue(_)
+        );
+        self.excel == Excel::Closed && !waits
+    }
+
+    /// People save and close in one go. So the workbook is looked at once more, and only when everything in it stands in the CSV, the window goes.
+    pub(super) fn leave<W: World>(&mut self, world: &W, w: Words) -> Step {
+        let workbook = match self.folder.old_workbook(world) {
+            Ok(Old::NothingNew) => return self.end(world, 0),
+            Ok(Old::Perhaps(workbook)) => workbook,
+            Ok(Old::InExcel) => {
+                self.excel = Excel::Open;
+                return Step::Show(vec![]);
+            }
+            Err(why) => {
+                self.not_compared(world, w, NotCompared::own(w, &why));
+                return Step::Show(vec![]);
+            }
+        };
+        self.compare(world, w, &workbook);
+        match &self.below {
+            Below::Waiting | Below::Same { .. } => self.end(world, 0),
+            Below::List(save) if save.new_csv().is_some() => self.ask(Above::CloseUnwritten),
+            _ => Step::Show(vec![]),
+        }
+    }
+
+    pub(super) fn is_all_written<W: World>(&self, world: &W) -> bool {
+        if !world.there(&self.workbook) {
+            return true;
+        }
+        let workbook = world.read(&self.workbook);
+        workbook.is_ok_and(|workbook| self.folder.has_nothing_new(&workbook))
+    }
+
+    pub(super) fn end<W: World>(&mut self, world: &W, code: i32) -> Step {
+        self.folder.close(world);
+        world.release(&self.folder.card.csv);
+        Step::End(code)
+    }
+}

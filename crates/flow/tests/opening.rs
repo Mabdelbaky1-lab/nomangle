@@ -1,4 +1,4 @@
-//! From the path of a CSV to the workbook in Excel: chapter 2 of the plan, and every doubtful case before the first save.
+//! From the path of a CSV to the workbook in Excel, and every doubtful case before the first save.
 
 mod checks;
 mod fake;

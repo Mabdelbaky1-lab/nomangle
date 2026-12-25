@@ -1,4 +1,4 @@
-//! The save after a writing, in words: chapter 5 of the plan. Now the CSV on the disk is not the one that the workbook was made from, and everything that the
+//! The save after a writing, in words. Now the CSV on the disk is not the one that the workbook was made from, and everything that the
 //! window says is about the one on the disk. The 576 saves of file 17 are in `second_save.rs`; here stands one short story for each rule.
 
 mod checks;

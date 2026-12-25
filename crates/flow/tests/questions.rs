@@ -1,4 +1,4 @@
-//! The questions in the window: chapter 4 of the plan. Nobody decides for the person, no click counts twice, and an answer is never lost.
+//! The questions in the window. Nobody decides for the person, no click counts twice, and an answer is never lost.
 
 mod checks;
 mod fake;

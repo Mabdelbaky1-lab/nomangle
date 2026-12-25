@@ -1,4 +1,4 @@
-//! The window beside Excel, from the first save to the end: chapters 3 and 4 of the plan, played with the real engine.
+//! The window beside Excel, from the first save to the end, played with the real engine.
 
 mod checks;
 mod fake;

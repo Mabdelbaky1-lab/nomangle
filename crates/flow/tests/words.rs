@@ -84,13 +84,18 @@ fn quoted(program: &str) -> Vec<String> {
     found
 }
 
-/// What every file of `crates/flow/src` has between quotation marks. The samples are no program: they are written by hand.
+/// What every file of the flow has between quotation marks. The samples are no program: they are written by hand.
 fn in_the_flow() -> Vec<String> {
     let mut found = Vec::new();
-    for file in std::fs::read_dir(root().join("crates/flow/src")).unwrap() {
-        let path = file.unwrap().path();
-        if path.file_name().is_some_and(|name| name != "samples.rs") {
-            found.extend(quoted(&std::fs::read_to_string(path).unwrap()));
+    let mut folders = vec![root().join("crates/flow/src")];
+    while let Some(folder) = folders.pop() {
+        for file in std::fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.file_name().is_some_and(|name| name != "samples.rs") {
+                found.extend(quoted(&std::fs::read_to_string(path).unwrap()));
+            }
         }
     }
     assert!(found.len() > 100, "the program was not found");

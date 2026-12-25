@@ -1,4 +1,4 @@
-//! From the path of a CSV to its workbook in Excel, or to a question, or to the reason why not. Chapter 2 of the plan.
+//! From the path of a CSV to its workbook in Excel, or to a question, or to the reason why not.
 //!
 //! While a question stands in the window, the CSV is ours alone already: nobody opens it a second time behind it, and nobody deletes our copies.
 

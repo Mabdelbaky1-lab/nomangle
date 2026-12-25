@@ -1,4 +1,4 @@
-//! Something is in the way: chapter 6 of the plan. Whatever it is, the CSV is as it was, the work is still in the workbook, and the window says both and offers
+//! Something is in the way. Whatever it is, the CSV is as it was, the work is still in the workbook, and the window says both and offers
 //! the way out.
 
 mod checks;
