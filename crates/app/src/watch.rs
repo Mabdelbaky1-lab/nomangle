@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nomangle_core::{Limits, Workbook};
 use nomangle_flow::world::Held;
 use sha2::{Digest, Sha256};
 
@@ -35,7 +36,12 @@ pub trait Eyes {
     fn outline(&self) -> Option<Outline>;
     fn read(&self) -> io::Result<Vec<u8>>;
     /// Is it a complete workbook, or is somebody still writing?
-    fn is_whole(&self, data: &[u8]) -> bool;
+    fn is_whole(&self, data: &[u8]) -> bool {
+        match Workbook::open(data, &Limits::default()) {
+            Ok(_) => true,
+            Err(refused) => !refused.try_again(),
+        }
+    }
     /// Excel and LibreOffice put a small file beside a workbook as long as they have it open.
     fn owner_file(&self) -> bool;
     /// Asks Windows, and that takes longer than the others.

@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use nomangle_core::{Limits, Workbook};
 use nomangle_flow::world::Held;
 use windows::Win32::Foundation::{ERROR_NOTIFY_ENUM_DIR, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Storage::FileSystem::*;
@@ -29,13 +28,6 @@ impl Eyes for OnDisk {
     /// In a network folder Excel cannot finish its save while we have the old file open. So this is one quick try, and never a wait.
     fn read(&self) -> io::Result<Vec<u8>> {
         fs::read(&self.0)
-    }
-
-    fn is_whole(&self, data: &[u8]) -> bool {
-        match Workbook::open(data, &Limits::default()) {
-            Ok(_) => true,
-            Err(refused) => !refused.try_again(),
-        }
     }
 
     fn owner_file(&self) -> bool {
