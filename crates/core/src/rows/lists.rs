@@ -1,4 +1,4 @@
-//! The two lists of rows, and what is the same in them
+//! The two lists of rows, and what is the same in them.
 
 use std::collections::HashMap;
 

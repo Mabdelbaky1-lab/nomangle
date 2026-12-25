@@ -36,6 +36,7 @@ impl ColName {
             .map(|title| ColName::New(name(title)))
             .collect()
     }
+
     /// The title of a new column as a person knows it. An old one has its title in the table.
     pub fn title(&self) -> Option<&str> {
         match self {
@@ -150,12 +151,14 @@ pub struct Since {
     pub removed: Vec<usize>,
     pub columns_in: Vec<ColName>,
     pub columns_out: Vec<ColName>,
-    /// Something that is on the disk already would go back to the opened state, only because a question is open. Then nothing may be written.
+    /// Something that is on the disk already would go back to the opened state, only because a question is open. Then nothing
+    /// may be written.
     pub takes_back: bool,
 }
 
 impl Since {
-    /// Nothing to show. When the bytes are other ones all the same, only the order of the rows is new.
+    /// Nothing to show. When the bytes are other ones all the same, only the order of the rows is new, or a question is open
+    /// about every value of a new column.
     pub fn is_empty(&self) -> bool {
         self.changed.is_empty()
             && self.added.is_empty()

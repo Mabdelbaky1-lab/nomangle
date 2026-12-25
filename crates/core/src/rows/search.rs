@@ -1,4 +1,4 @@
-//! Steps 1 to 6: which rows belong together. Every step only looks at the rows that are still free
+//! Steps 1 to 6: which rows belong together. Every step only looks at the rows that are still free.
 
 use std::cmp::Reverse;
 use std::collections::{HashMap, VecDeque};
@@ -263,15 +263,10 @@ impl<'a> Search<'a> {
         let columns: Vec<Holders> = (0..old.width)
             .map(|column| Holders::new(old, column, &free))
             .collect();
-        let mut seen = vec![false; old.len()];
+        let mut shared = vec![0; old.len()];
         let mut offers = Vec::new();
         for row in rows {
-            let mut candidates = candidates(new.row(row), row, &columns);
-            candidates.retain(|&old| !std::mem::replace(&mut seen[old], true));
-            for &old in &candidates {
-                seen[old] = false;
-            }
-            offers.extend(self.offers(row, &candidates));
+            offers.extend(self.offers(row, &columns, &mut shared));
         }
         offers.sort_unstable();
         for Offer { new, old, sure, .. } in offers {
@@ -281,30 +276,72 @@ impl<'a> Search<'a> {
         }
     }
 
-    fn offers(&self, new: usize, candidates: &[usize]) -> Vec<Offer> {
-        let lists = self.lists;
-        let offer = |&old: &usize| Offer {
-            equal: Reverse(lists.equal_cells(old, new)),
-            way: old.abs_diff(new),
-            new,
-            old,
-            sure: false,
+    /// The best old rows for this new one. Rare values lead to them. When there is no rare one, only
+    /// the old rows near this place count. `shared` is for counting, and full of zeros before and after.
+    fn offers(&self, new: usize, columns: &[Holders], shared: &mut [usize]) -> Vec<Offer> {
+        let row = self.lists.new.row(new);
+        let holders = |column: &usize| columns[*column].of(row[*column]);
+        let filled = (0..columns.len()).filter(|&column| row[column] != EMPTY);
+        let (rare, frequent): (Vec<usize>, Vec<usize>) =
+            filled.partition(|column| holders(column).len() <= MANY);
+
+        let mut candidates = Vec::new();
+        for &old in rare.iter().flat_map(holders) {
+            if shared[old] == 0 {
+                candidates.push(old);
+            }
+            shared[old] += 1;
+        }
+        if candidates.is_empty() {
+            let shortest = frequent.iter().map(holders).min_by_key(|rows| rows.len());
+            candidates.extend(near(new, shortest.unwrap_or_default()));
+        }
+        let offer = |old: usize| {
+            let equal = std::mem::take(&mut shared[old]);
+            Some(Offer {
+                equal: Reverse(self.half_equal(equal, &frequent, old, new)?),
+                way: old.abs_diff(new),
+                new,
+                old,
+                sure: false,
+            })
         };
-        let mut best: Vec<Offer> = candidates.iter().map(offer).collect();
-        if best.len() > OFFERS {
-            best.select_nth_unstable(OFFERS);
-            best.truncate(OFFERS);
+        self.best(candidates.into_iter().filter_map(offer).collect())
+    }
+
+    /// How many cells are equal, when they are half of the new row: these `equal` ones, and those in
+    /// the other `columns`. In a wide sheet too few columns are left after a short look at most rows.
+    fn half_equal(
+        &self,
+        mut equal: usize,
+        columns: &[usize],
+        old: usize,
+        new: usize,
+    ) -> Option<usize> {
+        let half = self.lists.new.filled[new].div_ceil(2);
+        let (old, new) = (self.lists.old.row(old), self.lists.new.row(new));
+        for (done, &column) in columns.iter().enumerate() {
+            if equal + columns.len() - done < half {
+                return None;
+            }
+            equal += usize::from(old[column] == new[column]);
         }
-        best.sort_unstable();
-        let second = best.get(1).map(|offer| offer.equal);
-        if let Some(first) = best.first_mut() {
+        (equal >= half).then_some(equal)
+    }
+
+    fn best(&self, mut offers: Vec<Offer>) -> Vec<Offer> {
+        if offers.len() > OFFERS {
+            offers.select_nth_unstable(OFFERS);
+            offers.truncate(OFFERS);
+        }
+        offers.sort_unstable();
+        let second = offers.get(1).map(|offer| offer.equal);
+        if let Some(first) = offers.first_mut() {
             let clearly = second.is_none_or(|second| first.equal < second);
-            first.sure = clearly && lists.name.is_none();
+            first.sure = clearly && self.lists.name.is_none();
         }
-        best.retain(|offer| {
-            offer.equal.0 * 2 >= lists.new.filled[new] && lists.half(offer.old, new)
-        });
-        best
+        offers.retain(|offer| self.lists.half(offer.old, offer.new));
+        offers
     }
 
     /// An empty row belongs to the first free empty old row between its neighbours. It never makes a
@@ -409,25 +446,10 @@ impl Holders {
     }
 }
 
-/// The old rows that share a value with this new row; some of them twice. Rare values lead to them.
-/// When there is no rare one, only the old rows near this place count.
-fn candidates(row: &[u32], place: usize, columns: &[Holders]) -> Vec<usize> {
-    let filled = row
-        .iter()
-        .zip(columns)
-        .filter(|(value, _)| **value != EMPTY);
-    let mut lists: Vec<&[usize]> = filled
-        .map(|(value, holders)| holders.of(*value))
-        .filter(|rows| !rows.is_empty())
-        .collect();
-    lists.sort_by_key(|rows| rows.len());
-    let rare = lists.partition_point(|rows| rows.len() <= MANY);
-    if rare > 0 {
-        return lists[..rare].concat();
-    }
-    let rows = lists.first().copied().unwrap_or_default();
-    let near = rows.partition_point(|&row| row < place);
-    rows[near.saturating_sub(NEAR)..rows.len().min(near + NEAR)].to_vec()
+/// Up and down from this place, `NEAR` of these rows.
+fn near(place: usize, rows: &[usize]) -> &[usize] {
+    let next = rows.partition_point(|&row| row < place);
+    &rows[next.saturating_sub(NEAR)..rows.len().min(next + NEAR)]
 }
 
 /// The filled rows that stand only once among these, by their contents.

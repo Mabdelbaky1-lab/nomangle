@@ -59,7 +59,7 @@ fn file_5_decide() {
         wrong.len(),
         wrong.join("\n")
     );
-    assert!(count >= 3317);
+    assert!(count >= 3384);
 }
 
 #[test]

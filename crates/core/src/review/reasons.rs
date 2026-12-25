@@ -1,4 +1,4 @@
-//! What deserves a second look, in words that need no decision. Nothing here changes what is written. Chapter 10.5 of `docs/core.md`.
+//! What deserves a second look, in words that need no decision. Nothing here changes what is written. Chapter 11.3 of `docs/core.md`.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::{BuildHasher, RandomState};

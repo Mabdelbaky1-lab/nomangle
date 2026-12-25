@@ -181,12 +181,20 @@ def _pattern(separator):
 
 def read_rows(text, separator, limit=None, first_line=1):
     """-> [(raw fields, line end)]. The fields stay as they are, with their quotes. No text at all: no row"""
+    rows, quote = rows_before_open_quote(text, separator, limit)
+    if quote is not None:
+        raise Refused('open-quote', line=len(re.findall('\r\n|\n|\r', text[:quote])) + first_line)
+    return rows
+
+
+def rows_before_open_quote(text, separator, limit=None):
+    """-> (rows, the place of the quote that is opened behind them and never closed, or None)"""
     match, rows, fields, pos, size = _pattern(separator).match, [], [], 0, len(text)
     while pos < size:
         m = match(text, pos)
         raw, stop = m.group(1), m.group(3)
         if raw[:1] == '"' and m.group(2) is None:
-            raise Refused('open-quote', line=len(re.findall('\r\n|\n|\r', text[:pos])) + first_line)
+            return rows, pos
         pos = m.end()
         fields.append(raw)
         if stop == separator:
@@ -197,7 +205,7 @@ def read_rows(text, separator, limit=None, first_line=1):
         fields = []
         if limit and len(rows) >= limit:
             break
-    return rows
+    return rows, None
 
 
 def text_of(raw):
@@ -213,20 +221,19 @@ def text_of(raw):
 
 def find_separator(text):
     """The separator that gives the most even rows, in the first 200 rows that are not blank. One that leaves text behind closing quotes in
-    more than one row of ten comes last: "a";"1,50";"x" read with a comma"""
+    more than one row of ten comes after the others: "a";"1,50";"x" read with a comma. Last comes one with a quote that is never closed. When
+    it is the best all the same, reading the file says where that quote is"""
     best, scores = ',', {}
     for s in SEPARATORS:
-        try:
-            rows = [f for f, _ in read_rows(text, s, 200) if f != ['']]
-        except Refused:
-            continue
+        rows, quote = rows_before_open_quote(text, s, 200)
+        rows = [f for f, _ in rows if f != ['']]
         widths = collections.Counter(map(len, rows))
         if widths:
             width, count = max(widths.items(), key=lambda w: (w[1], w[0]))
             if width > 1:
                 torn = sum(any(r[:1] == '"' and text_of(r) == r for r in f) for f in rows)
-                scores[s] = (torn * 10 <= len(rows), count / len(rows), s == '\t', width, -SEPARATORS.index(s))
-    if ',' in scores and any(v[1] >= scores[','][1] for s, v in scores.items() if s != ','):
+                scores[s] = (quote is None, torn * 10 <= len(rows), count / len(rows), s == '\t', width, -SEPARATORS.index(s))
+    if ',' in scores and any(v[2] >= scores[','][2] for s, v in scores.items() if s != ','):
         lines = [re.sub('"[^"]*"', '', line) for line in re.split('\r\n|\n|\r', text, 200)[:200]]
         commas = [m for line in lines for m in re.finditer(',', line)]
         if all(re.match('[0-9],[0-9]', m.string[max(0, m.start() - 1):m.end() + 1]) for m in commas):

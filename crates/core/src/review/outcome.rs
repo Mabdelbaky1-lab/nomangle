@@ -1,4 +1,4 @@
-//! The new CSV out of its rows, and what is to be said about it. Chapters 10.4 and 10.5 of `docs/core.md`.
+//! The new CSV out of its rows, and what is to be said about it. Chapters 10.2, 10.4 and 10.6 of `docs/core.md`.
 
 use std::collections::HashMap;
 
