@@ -231,6 +231,35 @@ mod tests {
         assert!(old.is_some_and(|label| label.text.contains("R&D <a>x</a> {n}"))); // a label is told to leave every sign as it is
     }
 
+    /// A choice is a line of the person's file, and a link can be the name of a file.
+    #[test]
+    fn a_choice_and_a_link_look_the_same_as_the_value_too() {
+        let mut page = samples::page("alphabet", Lang::En).expect("a page");
+        page.choices[1].text = "R&D".into();
+        page.small = vec![Text {
+            text: "R&D.csv".into(),
+            link: Some((id::LINK, 0..7)),
+            ..Text::default()
+        }];
+        let of = |part| all(&page).into_iter().find(|one| one.part == part);
+        let (choice, link) = (of(Part::Choice(1)), of(Part::SmallLink(0)));
+        let seen_and_heard = choice.map(|one| (one.text, one.heard));
+        assert_eq!(seen_and_heard, Some(("R&&D".into(), Some("R&D".into()))));
+        assert_eq!(link.map(|one| one.text), Some("<a>R&&D.csv</a>".into()));
+    }
+
+    #[test]
+    fn a_small_line_is_grey_below_a_list_and_as_the_flow_says_elsewhere() {
+        let is_grey = |name, tone| {
+            let mut page = samples::page(name, Lang::En).expect("a page");
+            page.small[0].tone = tone;
+            is_quiet(&page, Part::Small(0))
+        };
+        assert!(is_grey("changed-3", Tone::Plain));
+        assert!(is_grey("alphabet", Tone::Quiet));
+        assert!(!is_grey("alphabet", Tone::Plain));
+    }
+
     #[test]
     fn whoever_hears_the_window_hears_what_the_others_see() {
         let hard = all(&samples::hard(Lang::En)).into_iter();
