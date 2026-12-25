@@ -36,7 +36,7 @@ impl Review {
         partners: &Partners,
         before: &Before,
     ) {
-        let mut below = self.table.first()..self.old_count;
+        let below = self.table.first()..self.old_count;
         let is_filled = |column: &&usize| {
             below
                 .clone()

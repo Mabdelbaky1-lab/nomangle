@@ -11,8 +11,6 @@ mod search;
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use crate::*;
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pair {
     pub old: usize,
