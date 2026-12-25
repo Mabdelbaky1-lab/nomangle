@@ -233,7 +233,7 @@ q.decimals.note,more decimals than usual here,منازل عشرية أكثر م�
 q.decimals.head,Are all these decimals meant?,هل كل هذه المنازل العشرية مقصودة؟,"question, headline"
 q.decimals.why,The most decimals in this column so far: {n}.,أكبر عدد للمنازل العشرية في هذا العمود حتى الآن: {n}.,"question, explanation"
 q.comma.note,comma or point?,بفاصلة أم بنقطة؟,"note in the group ""Questions"""
-q.comma.head,With a comma or with a point?,بفاصلة عشرية أم بنقطة؟,"question, headline"
+q.comma.head,With a comma or with a point?,بفاصلة أم بنقطة؟,"question, headline"
 q.comma.why,The other numbers in this column have a comma.,بقية الأرقام في هذا العمود مكتوبة بفاصلة.,"question, explanation"
 q.spelling.note,written in which form?,كيف تُكتب؟,"note in the group ""Questions"""
 q.spelling.head,In which form should this number be written?,كيف يُكتب هذا الرقم؟,"question, headline"

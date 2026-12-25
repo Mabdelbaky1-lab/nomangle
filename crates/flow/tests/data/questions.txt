@@ -490,7 +490,7 @@ The other numbers in this column have a comma.
 - Write 3950.5 | Exactly these characters go into the CSV.
 - Type it again in Excel | Cell B4. Save again, and the new value appears in the list.
 
-بفاصلة عشرية أم بنقطة؟
+بفاصلة أم بنقطة؟
 الصف 4، v3.5، العمود c2
 في الملف: 950.00
 في إكسل الآن: 3950.5
@@ -1111,7 +1111,7 @@ The other numbers in this column have a comma.
 - Write nothing here
 - Type it again in Excel | Cell D2. Save again, and the new value appears in the list.
 
-بفاصلة عشرية أم بنقطة؟
+بفاصلة أم بنقطة؟
 الصف الجديد 2، العمود c4
 في إكسل الآن: 0.99
 بقية الأرقام في هذا العمود مكتوبة بفاصلة.
