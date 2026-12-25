@@ -4,6 +4,7 @@
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
+use std::io::Write;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -74,19 +75,20 @@ fn assert_says_everything(text: &str, place: &str) {
 #[test]
 fn a_script_can_wait_for_the_end_and_gets_the_number() {
     let place = Place::new("script");
-    fs::write(
-        place.0.join("script.cmd"),
-        "@start /wait nomangle %*\r\n@exit /b %errorlevel%\r\n",
-    )
-    .unwrap();
+    for (name, start) in [("a.cmd", "start /wait"), ("b.cmd", "start /b /wait")] {
+        let lines = format!("@{start} nomangle %*\r\n@exit /b %errorlevel%\r\n");
+        fs::write(place.0.join(name), lines).unwrap();
+    }
     for (words, number) in [
         (&["check", "list (2).csv"][..], 0),
         (&["check", "no such file.csv"], 2),
         (&["--no-such-word"], 1),
     ] {
-        let script = [&["/d", "/c", "script.cmd"], words].concat();
-        let status = place.run("cmd", &script).status().unwrap();
-        assert_eq!(status.code(), Some(number), "cmd: {words:?}");
+        for name in ["a.cmd", "b.cmd"] {
+            let script = [&["/d", "/c", name], words].concat();
+            let status = place.run("cmd", &script).status().unwrap();
+            assert_eq!(status.code(), Some(number), "{name}: {words:?}");
+        }
 
         let line = words.join("' '");
         let line = format!("nomangle '{line}' | Out-Host; exit $LASTEXITCODE");
@@ -116,10 +118,19 @@ fn in_a_terminal_the_words_stand_on_the_screen_and_a_file_gets_them_as_utf8() {
         .status();
     assert!(status.unwrap().success());
 
-    assert_says_everything(&place.read("screen.txt"), "the screen");
+    let screen = place.read("screen.txt");
+    assert_says_everything(&screen, "the screen");
     for name in ["direct.txt", "waited.txt"] {
         assert_says_everything(&place.read(name), name);
     }
+    let other = place.read("other.txt");
+    let _ = writeln!(
+        std::io::stderr(),
+        "start /wait, into a file: {} letters. On the screen: {} times",
+        other.len(),
+        screen.matches(SAID[0]).count()
+    );
+    assert!(other.contains(SAID[3]) || screen.matches(SAID[3]).count() == 2);
 }
 
 #[test]
@@ -128,7 +139,8 @@ fn the_other_half() {
     let place = std::mem::ManuallyDrop::new(Place(env::var_os("PLACE").unwrap().into())); // the other one tidies up
     let typed = "@nomangle check \"list (2).csv\"\r\n\
          @nomangle check \"list (2).csv\" > direct.txt\r\n\
-         @start /wait nomangle check \"list (2).csv\" > waited.txt\r\n";
+         @start /b /wait nomangle check \"list (2).csv\" > waited.txt\r\n\
+         @start /wait nomangle check \"list (2).csv\" > other.txt\r\n";
     fs::write(place.0.join("typed.cmd"), typed).unwrap();
     let terminal = || {
         OpenOptions::new()
