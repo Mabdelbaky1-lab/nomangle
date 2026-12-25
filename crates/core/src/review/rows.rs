@@ -131,15 +131,13 @@ impl Review {
         row.width = filled.unwrap_or(0).max(least);
         let is_title = self.is_title_row(row.source);
         let lost = LazyCell::new(|| swallowed.places(number));
-        for (at, &column) in partners.alive.iter().enumerate() {
+        for &column in &partners.alive {
             if column >= row.width {
                 break;
             }
             let cell = self.cell(number, column);
-            let put = row
-                .source
-                .map_or(&Key::Empty, |source| partners.put(source, at));
-            if holds(cell, put) {
+            let put = row.source.map_or(Key::Empty, |old| self.put(old, column));
+            if holds(cell, &put) {
                 continue;
             }
             let was = row.source.map(|source| self.table.text_at(source, column));
@@ -202,8 +200,15 @@ struct Kinds<'a> {
 
 impl<'a> Kinds<'a> {
     fn of(review: &'a Review, partners: &'a Partners) -> Kinds<'a> {
-        let rows = partners.old.iter().skip(review.table.first());
-        let filled = rows.map(|row| row.iter().filter(|key| **key != Key::Empty).count());
+        let is_filled = |row: usize, column: usize| !review.table.text_at(row, column).is_empty();
+        let count = |row| {
+            let columns = partners
+                .alive
+                .iter()
+                .take(review.old_length(row, &partners.alive));
+            columns.filter(|column| is_filled(row, **column)).count()
+        };
+        let filled = (review.table.first()..review.old_count).map(count);
         Kinds {
             review,
             partners,
@@ -217,8 +222,10 @@ impl<'a> Kinds<'a> {
     fn kind(&self, row: usize, is_behind_a_gap: bool) -> Option<Kind> {
         let is_blank = self.review.is_blank(row);
         if let Some(pair) = self.partners.pair(row) {
-            let mut put = self.partners.old.get(pair.old).into_iter().flatten();
-            return if is_blank && put.any(|key| *key != Key::Empty) {
+            let length = self.review.old_length(pair.old, &self.partners.alive);
+            let mut columns = self.partners.alive.iter().take(length);
+            let was_filled = |column| self.review.put(pair.old, column) != Key::Empty;
+            return if is_blank && columns.any(|column| was_filled(*column)) {
                 Some(Kind::EmptiedRow)
             } else {
                 let is_shifted = self.partners.shifted.contains(&row);
@@ -254,8 +261,13 @@ impl<'a> Kinds<'a> {
         let Some(head) = self.review.table.head.filter(|_| self.head.is_some()) else {
             return false;
         };
-        let mut cells = self.partners.alive.iter().enumerate();
-        cells.all(|(at, column)| holds(self.review.cell(row, *column), self.partners.put(head, at)))
+        let mut columns = self.partners.alive.iter();
+        columns.all(|column| {
+            holds(
+                self.review.cell(row, *column),
+                &self.review.put(head, *column),
+            )
+        })
     }
 
     /// A remark, a total, or a formula that was dragged too far.

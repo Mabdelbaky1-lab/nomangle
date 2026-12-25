@@ -177,18 +177,28 @@ impl Review {
     fn moved_by(&self, now: &[usize]) -> Option<(usize, bool)> {
         let first = self.table.first();
         let now: Vec<usize> = now.iter().copied().filter(|old| *old >= first).collect();
-        let value = |row, column| match &*self.table.text_at(row, column) {
-            "" => Key::Empty,
-            text => match as_number(text) {
-                Some((value, _)) => Key::number(value),
-                None => Key::Text(text.into()),
-            },
-        };
-        // one column after the other: all of them together would need more room than the whole table
-        (0..self.table.width).find_map(|column| {
-            let rows = (0..self.old_count).map(|row| vec![value(row, column)]);
-            let (_, down) = sorted_by(&rows.collect::<Vec<_>>(), &now)?;
-            Some((column, down))
-        })
+        sorted_by(&AsRead(&self.table), &now)
+    }
+}
+
+/// The values of the CSV as a person reads them: a number is a number, also in a column of texts.
+struct AsRead<'a>(&'a Table);
+
+impl List for AsRead<'_> {
+    fn height(&self) -> usize {
+        self.0.rows.len()
+    }
+
+    fn width(&self) -> usize {
+        self.0.width
+    }
+
+    fn key(&self, row: usize, column: usize) -> Key<'_> {
+        let text = self.0.text_at(row, column);
+        match as_number(&text) {
+            _ if text.is_empty() => Key::Empty,
+            Some((value, _)) => Key::number(value),
+            None => Key::Text(text),
+        }
     }
 }

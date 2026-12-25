@@ -7,7 +7,7 @@ mod made;
 
 use made::{Made, item, keep_or};
 use nomangle_core::{
-    Choice, Col, ColName, ColumnSummary, Item, Kind, LookAt, Notice, Step, Waiting,
+    AddedRow, Choice, Col, ColName, ColumnSummary, Item, Kind, LookAt, Notice, Step, Waiting,
 };
 use nomangle_flow::asking::asks;
 use nomangle_flow::listing::Listing;
@@ -287,14 +287,11 @@ fn what_waits_stands_below_its_question() {
     made.wait(12, NAME, "tea");
     let new_row = item(51, None, "#N/A", &[(Choice::Empty, "")]);
     made.ask(Kind::Error, Some(PRICE), vec![new_row]);
-    let row = |row: usize, name: &str| Waiting::Added {
-        row: row - 1,
-        cells: vec![name.into(), String::new(), "8".into()],
-    };
-    // two rows without a question of their own: one of them may have taken the place of the row that is gone
+    // rows without a question of their own: one of them may have taken the place of the row that is gone
     made.outcome.waiting.extend([
-        row(52, "other"),
-        row(51, "new"),
+        new_rows(52, 1, ["other", "", "8"]),
+        new_rows(53, 3, ["", "", ""]),
+        new_rows(51, 1, ["new", "", "8"]),
         Waiting::Removed {
             old_row: 29,
             cells: vec![],
@@ -314,6 +311,9 @@ fn what_waits_stands_below_its_question() {
             "51||Price|–|#N/A|an Excel error",
             "51||new row|–|new, 8|waits for your answer",
             "52||new row|–|other, 8|waits for your answer",
+            "53||new row|–|(empty)|waits for your answer",
+            "54||new row|–|(empty)|waits for your answer",
+            "55||new row|–|(empty)|waits for your answer",
             "30|n30|row removed|p30, s30|–|waits for your answer",
             "All other changes (1)",
             "2|n2|Price|p2|9.00|",
@@ -330,7 +330,7 @@ fn what_waits_stands_below_its_question() {
         Some(2),
     ];
     assert_eq!(listing.opens[..8], first, "Enter opens the question");
-    assert_eq!(listing.opens[8..], [None; 4]);
+    assert_eq!(listing.opens[8..], [None; 7]);
     assert_eq!(listing.page.list.as_ref().unwrap().selected, Some(1));
     assert_eq!(button(&listing.page), ("&Write 1 change", true));
     let headline = unframed(&listing.page.headline);
@@ -345,14 +345,30 @@ fn what_is_in_the_file_already_does_not_wait() {
     made.ask(Kind::Date, Some(PRICE), vec![date]);
     made.wait(12, STOCK, "s12"); // written before: the CSV has it
     made.sources[39] = None; // an added row that was written before
-    let cells = ["n40", "p40", "s40"].map(str::to_owned).to_vec();
-    made.outcome.waiting.push(Waiting::Added { row: 60, cells });
+    let written = ["n40", "p40", "s40"];
+    made.outcome.waiting.push(new_rows(61, 1, written));
     let gone = Waiting::Removed {
         old_row: 39,
         cells: vec![],
     };
     made.outcome.waiting.push(gone);
     assert_eq!(read(&listed(&made).page).len(), 1, "only the question");
+
+    // the same row once more is another one, and the file does not have it
+    made.outcome.waiting.push(new_rows(62, 1, written));
+    let lines = read(&listed(&made).page);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[1].starts_with("62||new row|"), "{lines:?}");
+}
+
+/// `row`: its number in Excel. Only empty rows wait together.
+fn new_rows(row: usize, count: usize, cells: [&str; 3]) -> Waiting {
+    Waiting::Added(AddedRow {
+        row: row - 1,
+        cells: cells.map(str::to_owned).to_vec(),
+        count,
+        look: vec![],
+    })
 }
 
 #[test]

@@ -66,7 +66,7 @@ fn file_4_number_forms() {
 #[test]
 fn file_4_texts_in_the_xml() {
     group("plain_text:", 9, |given| json!(plain_text(text(&given[0]))));
-    group("xml_text:", 7, |given| json!(xml_text(text(&given[0]))));
+    group("xml_text:", 8, |given| json!(xml_text(text(&given[0]))));
 }
 
 #[test]

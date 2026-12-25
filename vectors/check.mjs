@@ -1,6 +1,6 @@
-// check.mjs: the rules of CORE.md a second time, written from that text: chapters 2 to 4, 6 to 10 and 11.3. (Not here: writing the workbook, the last check, answers
+// check.mjs: the rules of docs/core.md a second time, written from that text: chapters 2 to 4, 6 to 10 and 11.3. (Not here: writing the workbook, the last check, answers
 // after the next save, the list in groups, damage, backup.) It also shows how to read the files.      Run with Node 26, no packages:
-//      node check.mjs              compares files 1 to 10 and 16 here
+//      node check.mjs              compares files 1 to 10, 16 and 18 here
 //      node check.mjs more.gz      compares a file made by ../reference/make_vectors.py --more or ../reference/books.py
 import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'

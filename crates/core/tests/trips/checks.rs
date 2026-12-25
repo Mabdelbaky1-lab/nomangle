@@ -239,7 +239,7 @@ impl Trip {
             *count.entry(row).or_default() += 1;
         }
         let new_ones = outcome.waiting.iter().filter_map(|waiting| match waiting {
-            Waiting::Added { row, .. } => Some(*row),
+            Waiting::Added(added) => Some(added.row),
             _ => None,
         });
         let new_ones: BTreeSet<usize> = new_ones.collect();

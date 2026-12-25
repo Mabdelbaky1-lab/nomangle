@@ -645,8 +645,8 @@ pub(crate) fn percent_text(value: f64) -> String {
     Fifteen::of(value).times_100().text(0) + "%"
 }
 
-/// `SPEC.md` 4.1: an answer never jumps over a question. What we would suggest is given to the rules once more, as if it had
-/// been typed. When they ask, we follow their suggestion, and when they have none, we have none either.
+/// An answer never jumps over a question (chapter 9.7). What we would suggest is given to the rules once more, as if it had been
+/// typed. When they ask, we follow their suggestion, and when they have none, we have none either.
 fn follow(first: Decision, old: Option<&str>, typed: impl Fn(&str) -> Decision) -> Decision {
     let Some(suggested) = lead_of(&first).map(str::to_owned) else {
         return first;
