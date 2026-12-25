@@ -3,6 +3,8 @@
 mod common;
 mod excel;
 
+use std::collections::BTreeSet;
+
 use common::report::{self, Way};
 use nomangle_core::*;
 use serde_json::{Value, json};
@@ -111,31 +113,85 @@ fn work(case: &Value) -> (Vec<u8>, Vec<Value>) {
     }
 }
 
+fn review(csv: Vec<u8>, sheet: &[Value], now: Option<&[Option<usize>]>) -> Review {
+    let table = common::table(&csv).unwrap();
+    let book = excel::after_work(&table, sheet, now.unwrap_or(&excel::unmoved(&table)));
+    let allowed = Allowed {
+        deleted: now.is_some(),
+        ..Allowed::default()
+    };
+    Review::new(&book, csv, Some(&table.note()), allowed, &Limits::default()).unwrap()
+}
+
+/// Every case with its review and what its answers make of it.
+fn cases() -> impl Iterator<Item = (Value, Review, Outcome)> {
+    let mut file = common::json("11-changes.json");
+    let cases: Vec<Value> = serde_json::from_value(file["cases"].take()).unwrap();
+    assert_eq!(cases.len(), 7);
+    println!("{} cases", cases.len());
+    cases.into_iter().map(|case| {
+        let (csv, sheet) = work(&case);
+        let review = review(csv, &sheet, None);
+        let outcome = Way::of(&case).result(&review).unwrap();
+        (case, review, outcome)
+    })
+}
+
 #[test]
 fn the_list_is_the_one_that_a_person_reads() {
-    let file = common::json("11-changes.json");
-    let cases = file["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 7);
-    for case in cases {
-        let (csv, sheet) = work(case);
-        let table = common::table(&csv).unwrap();
-        let book = excel::after_work(&table, &sheet, &excel::unmoved(&table));
-        let note = table.note();
-        let review = Review::new(
-            &book,
-            csv,
-            Some(&note),
-            Allowed::default(),
-            &Limits::default(),
-        )
-        .unwrap();
-        let outcome = Way::of(case).result(&review).unwrap();
-        assert_eq!(
-            groups_json(&review, &outcome),
-            case["groups"],
-            "{}",
-            case["name"]
-        );
+    for (case, review, outcome) in cases() {
+        let groups = groups_json(&review, &outcome);
+        assert_eq!(groups, case["groups"], "{}", case["name"]);
     }
-    println!("{} cases", cases.len());
+}
+
+/// "Price: 298 up, 1 down" stands above the list and counts the whole column. In the list itself the
+/// cells that deserve a second look have a sum of their own.
+#[test]
+fn the_sum_of_a_column_counts_all_its_changes() {
+    let counts = |sum: &ColumnSummary| [sum.count, sum.up, sum.down, sum.filled, sum.emptied];
+    let mut divided = 0;
+    for (case, review, outcome) in cases() {
+        let disk = review.opened();
+        let groups = groups(&review, &outcome, &disk);
+        let (Listed::Columns(first), Listed::Columns(rest)) = (groups.first, groups.rest) else {
+            continue;
+        };
+        let sums = sums(&listed(&review, &outcome, &disk));
+        let columns: BTreeSet<Col> = first.iter().chain(&rest).map(|sum| sum.column).collect();
+        assert!(columns.into_iter().eq(sums.iter().map(|sum| sum.column)));
+        for sum in &sums {
+            let parts = first.iter().chain(&rest);
+            let parts: Vec<_> = parts.filter(|part| part.column == sum.column).collect();
+            let mut together = [0; 5];
+            for part in parts.iter().map(|part| counts(part)) {
+                together = std::array::from_fn(|number| together[number] + part[number]);
+            }
+            assert_eq!(counts(sum), together, "{} {:?}", case["name"], sum.column);
+            divided += usize::from(parts.len() > 1);
+        }
+    }
+    assert!(divided > 0, "no column stands in both parts of a list");
+}
+
+/// "Type it again in Excel. Cell C2": a column has the letter of its place in the sheet now.
+#[test]
+fn a_column_is_found_where_it_stands_now() {
+    let csv = "id,item,color,price\r\n1,Example Pen,blue,2.50\r\n2,Example Cup,red,4.00\r\n";
+    let note = |text| json!({"2": ["s", text]});
+    let sheet = [json!([1, note("note")]), json!([2, note("new")]), json!(3)];
+    let now = [Some(0), Some(2), None, Some(3)];
+    let review = review(csv.into(), &sheet, Some(&now));
+    let old: Vec<Option<usize>> = (0..5)
+        .map(|column| review.place(Col::Old(column)))
+        .collect();
+    assert_eq!(old, [Some(0), Some(2), None, Some(3), None]);
+    assert_eq!(review.place(Col::New(1)), Some(1));
+    let new: Vec<(Col, ColName)> = review.new_columns().collect();
+    assert_eq!(new, [(Col::New(1), ColName::New("note".into()))]);
+
+    let outcome = review
+        .result(Answers::Given(&[]), Order::Old, Rest::Stay)
+        .unwrap();
+    assert_eq!(Names::new(&review, &outcome).columns(), [Some(0), Some(1)]);
 }

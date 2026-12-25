@@ -3,6 +3,7 @@
 
 groups() gives facts only, for the window, the command line and the tests. words() is one way to say them in English."""
 import collections
+import itertools
 import re
 
 import nomangle_core as core
@@ -162,14 +163,32 @@ def count(n, one, more):
     return '%s %s' % (format(n, ','), one if n == 1 else more)
 
 
-def show(text):
+def visible(text):
     """What nobody would see is made visible"""
     if text == '':
         return '(empty)'
+    number = lambda m: ''.join('<U+%04X>' % ord(c) for c in m.group())
     text = text.replace('\r\n', '\n').replace('\n', '\u23ce').replace('\t', '\u2192')
     text = re.sub('^ +| +$', lambda m: '\u00b7' * len(m.group()), text)
-    text = core._hidden.sub(lambda m: ''.join('<U+%04X>' % ord(c) for c in m.group()), text)
+    return re.sub('[\u0085\u2028\u2029]', number, core._hidden.sub(number, text))
+
+
+def short(text):
     return text if len(text) <= 60 else text[:57] + '...'
+
+
+def show(text):
+    return short(visible(text))
+
+
+def show_pair(old, new):
+    """The old and the new text beside each other. Would they look the same, both are cut in front instead"""
+    both = [visible(old), visible(new)]
+    shown = [short(text) for text in both]
+    if shown[0] != shown[1] or both[0] == both[1]:
+        return shown
+    same = next(n for n, (a, b) in enumerate(itertools.zip_longest(*both)) if a != b)
+    return [short('...' + text[max(same - 20, 0):]) for text in both]
 
 
 def head(g, file):
@@ -190,7 +209,7 @@ def words(result, file='orders.csv', limit=3):
 
     def cell(c):
         look = ', '.join(LOOK[l[0]].format(n=format(l[1], ',') if len(l) > 1 else '') for l in c['look'])
-        return '    %s, %s: %s \u2192 %s%s' % (where(c), title(c['column']), show(c['old']), show(c['new']), '   (%s)' % look if look else '')
+        return '    %s, %s: %s \u2192 %s%s' % (where(c), title(c['column']), *show_pair(c['old'], c['new']), '   (%s)' % look if look else '')
 
     def column(c):
         if c['count'] <= limit:                                     # three lines need no summary
@@ -202,7 +221,7 @@ def words(result, file='orders.csv', limit=3):
         if c['step']:
             kind, value, n = c['step']
             more.append('%s by %s%s' % ('all' if n == c['count'] else 'most', value, ' %' if kind == 'percent' else ''))
-        more += ['%s, %s' % ('%s \u2192 %s' % (show(a), show(b)), count(n, 'time', 'times')) for a, b, n in c['same']]
+        more += ['%s \u2192 %s, %s' % (*show_pair(a, b), count(n, 'time', 'times')) for a, b, n in c['same']]
         if c['part']:
             more.append('"%s" became "%s", %s' % (c['part'][0], c['part'][1], count(c['part'][2], 'time', 'times')))
         more += ['%s %s' % (format(c[k], ','), t) for k, t in (('filled', 'were empty'), ('emptied', 'are empty now')) if c[k]]
@@ -213,8 +232,8 @@ def words(result, file='orders.csv', limit=3):
     def question(q, i):
         where_now = 'column %s' % core.column_letters(-q['column']) if q['kind'] == 'column' else (
             ', '.join(([where(i)] if i['row'] else []) + ([title(q['column'])] if q['column'] else [])))
-        now = show(i['now']) if q['kind'] != 'blank-row' else ''
-        done = STAYS[i['answer']].format(old=show(i['old'] or ''), now=now) if i['answer'] else 'open'
+        old, now = show_pair(i['old'] or '', i['now']) if q['kind'] != 'blank-row' else ('', '')
+        done = STAYS[i['answer']].format(old=old, now=now) if i['answer'] else 'open'
         return '    %s%s   %s' % (where_now, ': Excel has %s' % now if now else '', '(%s)' % done)
 
     for heading, settled in (('Not clear, please decide', False), ('Decided', True)):

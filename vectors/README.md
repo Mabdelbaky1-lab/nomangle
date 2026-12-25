@@ -27,7 +27,7 @@ They were made by a first version of the rules in Python, always with the same b
 | `15-answers.jsonl.gz` | 20 | answers are remembered by what they are about, after the next save and after sorting |
 | `16-books.jsonl.gz` | 150 | random work in whole workbooks, many things at once, with random answers, seed 2026. The expected result is what the reference says, and the second program says the same |
 | `17-second-save.jsonl.gz` | 576 | the save after a writing: what the list shows against the CSV on the disk, and when the button must be grey |
-| `18-two-doubts.jsonl.gz` | 98 | a second round of attacks, by somebody who did not write the rules, in the form of file 8: two things are wrong with one value, two accidents happened to one column, or a barcode was read into the wrong cell |
+| `18-two-doubts.jsonl.gz` | 98 | a second round of attacks, in the form of file 8: two things are wrong with one value, two accidents happened to one column, or a barcode was read into the wrong cell |
 
 About 5.1 MB together.
 
@@ -72,6 +72,7 @@ A test compares **the bytes of the new CSV, the questions with their answers, an
     python3 accidents.py 8000 1                        # values that move without their row: what is asked and what is written, without a file
     python3 books.py 5000 7 more.gz                    # 5,000 workbooks with random work and random answers, as in file 16
     python3 books.py --damaged 5000 7 more.gz          # the same with small damage inside their XML: read right, or refused
+    python3 second_save.py 6000 1                      # 6,000 days with many saves: does anything that is written go back by itself?
 
 ## About `real-excel/`
 

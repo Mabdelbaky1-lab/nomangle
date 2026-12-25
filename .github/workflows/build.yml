@@ -1,13 +1,15 @@
 # Builds and tests NoMangle. A tag like v1.0.0 also prepares the release, as a draft: a person presses "Publish".
 #
-# core      the part that reads, compares and writes files, on Linux and macOS, and the words of program, pages and packages
+# core      the part that reads, compares and writes files, on Linux and macOS; the same rules as Python and as JavaScript programs;
+#           words and numbers of program, pages and packages; security notices
 # windows   everything else, on a real Windows: size and promises of the .exe, a PC without Excel, saving the way Excel does,
 #           "Open with", pictures of all windows, and the whole way with LibreOffice in the place of Excel
 #
 # The scripts are in tests/windows. They run on every Windows PC with Python, not only here.
 #
-# While the repository is private, every minute costs. Then nothing runs by itself: start it by hand and choose the smallest part that answers the question.
-# As soon as it is public, the machines are free and everything runs with every push.
+# While the repository is private, every minute costs: Windows nearly twice as much as Linux, macOS ten times. Then nothing runs by itself, only a tag
+# does: start it by hand and choose the smallest part that answers the question. As soon as it is public, the machines are free and everything runs
+# with every push.
 name: build
 
 on:
@@ -21,21 +23,24 @@ on:
         description: windows-2022 looks like Windows 10. Run it once before each release
         type: choice
         options: [windows-2025, windows-2022]
+        default: windows-2025
       only:
         description: "build: form, hints, tests, the .exe. The others are the same and one part more"
         type: choice
         options: [build, files, first, pictures, whole, all, core]
+        default: build
       names:
         description: "pictures: only these windows, for example changed-3,ask. Empty: all"
         type: string
   schedule:
-    - cron: '17 5 * * 1'        # Mondays, only the core: a security notice can come without a change of ours
+    - cron: '17 5 * * 1'        # Mondays, only the core on Linux: a security notice can come without a change of ours
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # The same part, started once more on the same branch, ends the older run. Another part does not, and nothing ends a release
+  group: build-${{ github.event_name }}-${{ github.ref }}-${{ inputs.windows }}-${{ inputs.only }}-${{ inputs.names }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
@@ -47,12 +52,17 @@ env:
 jobs:
   core:
     name: core, ${{ matrix.on }}
-    if: ${{ !(github.event_name == 'push' && github.event.repository.private && !startsWith(github.ref, 'refs/tags/')) && contains('all core', inputs.only || 'all') }}
+    # By hand, for a tag, or when the repository is public. On a Monday GitHub may leave out which one it is. Then this job runs, and nothing else
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' && contains('all core', inputs.only)
+      || github.event_name != 'workflow_dispatch' && (startsWith(github.ref, 'refs/tags/') || !github.event.repository.private) }}
     strategy:
       fail-fast: false
       matrix:
-        # A minute of macOS costs ten times a minute of Linux while the repository is private. Then it runs only by hand.
-        on: ${{ fromJSON((github.event_name == 'schedule' || (github.event.repository.private && github.event_name != 'workflow_dispatch')) && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+        # macOS only when it costs nothing, or when somebody asks for everything
+        on: >-
+          ${{ fromJSON(github.event_name != 'schedule' && (!github.event.repository.private || inputs.only == 'all')
+          && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 15
     steps:
@@ -63,12 +73,27 @@ jobs:
         run: rustup toolchain install
       - name: Tests of the core
         run: cargo test --locked --package nomangle-core --package nomangle-flow
-      - name: Words and pages, the same in both languages and in every package
+      - name: The same rules as Python programs
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: python3 -I reference/test_reference.py
+      - name: The same rules as a third program, in JavaScript
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
-          python3 -I tools/make_texts.py --check
-          python3 -I tools/check_pages.py .
-          python3 -I tests/words.py
+          newest="$(ls -d "$RUNNER_TOOL_CACHE"/node/*/x64/bin | sort --version-sort | tail -n 1)"        # it needs Node 22 or newer
+          PATH="${newest:+$newest:}$PATH" node vectors/check.mjs
+      - name: Words, numbers and pages, the same in both languages and in every package
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        env:
+          LAST_LOOK: ${{ startsWith(github.ref, 'refs/tags/') && '--release' || '' }}        # no release while something on a page is open
+        run: |
+          failed=0
+          python3 -I tools/make_texts.py --check || failed=1
+          python3 -I tools/check_pages.py $LAST_LOOK || failed=1
+          python3 -I tests/words.py || failed=1
+          python3 -I tests/page_numbers.py || failed=1
+          python3 -I tests/examples.py || failed=1
+          python3 -I tests/licences.py || failed=1
+          exit $failed
       - name: Security notices, licences, no crate for the network
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         env:
@@ -84,7 +109,9 @@ jobs:
 
   windows:
     name: Windows
-    if: ${{ github.event_name != 'schedule' && inputs.only != 'core' && !(github.event_name == 'push' && github.event.repository.private && !startsWith(github.ref, 'refs/tags/')) }}
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' && inputs.only != 'core'
+      || contains('push pull_request', github.event_name) && (startsWith(github.ref, 'refs/tags/') || !github.event.repository.private) }}
     runs-on: ${{ inputs.windows || 'windows-2025' }}
     timeout-minutes: 45
     defaults:
@@ -92,6 +119,10 @@ jobs:
         shell: bash             # stops at the first error, PowerShell looks only at the last command
     env:
       NM_KEEP: ${{ github.workspace }}\logs
+      COMPILED: |
+        ~/.cargo/registry/index
+        ~/.cargo/registry/cache
+        target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,26 +130,38 @@ jobs:
       - name: Rust, the version of rust-toolchain.toml
         run: rustup toolchain install
       - name: Compiled crates of the last time
+        id: crates
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}       # a release is always built from nothing
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
-          key: ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml') }}
+          path: ${{ env.COMPILED }}
+          key: >-
+            ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml')
+            }}-${{ contains('all pictures', inputs.only || 'all') && 'pictures' || 'program' }}
+          restore-keys: ${{ inputs.windows || 'windows-2025' }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml') }}-
 
+      # From here on every step runs, also when one before it has failed: one run shows everything.
       - name: Form of the code
         run: cargo fmt --all --check
       - name: Hints of the compiler are errors
+        if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets --all-features --locked -- --deny warnings
       - name: Tests
+        if: ${{ !cancelled() }}
         run: cargo test --workspace --locked
       - name: Build
         id: build
+        if: ${{ !cancelled() }}
         run: cargo build --release --locked --bin nomangle
+      - name: Keep the program, before anything else runs on this machine
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nomangle
+          path: target/release/nomangle.exe
+          if-no-files-found: error
+          retention-days: 7
 
-      # From here on every test runs, also when one before it has failed: one run shows everything.
       - name: The .exe keeps its promises
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python tests/windows/exe.py target/release/nomangle.exe --limit-mb 5
@@ -140,12 +183,14 @@ jobs:
           python tests/windows/pictures.py target/pictures/nomangle-pictures.exe pictures "$NAMES"
 
       - name: LibreOffice of the last time
+        id: kept
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all whole', inputs.only || 'all') }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: libreoffice.msi
           key: libreoffice-26.8.4.1
       - name: LibreOffice
+        id: office
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all whole', inputs.only || 'all') }}
         shell: pwsh
         env:
@@ -160,14 +205,19 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all whole', inputs.only || 'all') }}
         run: python tests/windows/whole_way.py target/release/nomangle.exe --pictures pictures
 
-      - name: Keep the program
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Kept also when a test has failed. Else every run on a day with mistakes compiles and downloads everything again
+      - name: Keep the compiled crates for the next time
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.crates.outcome == 'success' && steps.crates.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: nomangle
-          path: target/release/nomangle.exe
-          if-no-files-found: error
-          retention-days: 7
+          path: ${{ env.COMPILED }}
+          key: ${{ steps.crates.outputs.cache-primary-key }}
+      - name: Keep LibreOffice for the next time
+        if: ${{ !cancelled() && steps.office.outcome == 'success' && steps.kept.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: libreoffice.msi
+          key: ${{ steps.kept.outputs.cache-primary-key }}
       - name: Keep pictures and logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -181,7 +231,7 @@ jobs:
 
   release:
     name: Draft of the release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}        # and only when both jobs are green
     needs: [core, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10

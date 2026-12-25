@@ -366,8 +366,8 @@ case(G, 'a day as the title of a new column, counted from 1904', do(call('insert
      'asked column, date', answers=[['column', -4, None, 'in']], how={'epoch1904': True})
 case(G, 'a column deleted', call('delete_column', CODE), 'refused column-deleted')
 case(G, 'a column moved', call('move_column', PRICE, 2), 'refused column-moved')
-case(G, 'a column deleted, version 1.1', call('delete_column', CODE), 'written', allowed=['added', 'deleted'])
-case(G, 'a column moved, version 1.1', call('move_column', PRICE, 2), 'written', allowed=['added', 'moved'])
+case(G, 'a column deleted, when it is switched on', call('delete_column', CODE), 'written', allowed=['added', 'deleted'])
+case(G, 'a column moved, when it is switched on', call('move_column', PRICE, 2), 'written', allowed=['added', 'moved'])
 case(G, 'a title changed', put(1, CUSTOMER, 'client'), 'written (title)')
 case(G, 'the marks are lost, all titles are there', lambda b, s: None, 'same', how={'names': False})
 TWICE = 'no,name,name\n1,Example A,Example B\n2,Example C,Example D\n'
@@ -551,8 +551,8 @@ REASONS = {
         'a day as the title of a new column, counted from 1904': 'the question names the day that the sheet shows',
         'a column deleted': 'perhaps only to see more of the others. A lost column is not noticed for weeks',
         'a column moved': 'the next program may count columns and not read titles',
-        'a column deleted, version 1.1': 'after a question',
-        'a column moved, version 1.1': 'after a question',
+        'a column deleted, when it is switched on': 'after a question',
+        'a column moved, when it is switched on': 'after a question',
         'a title changed': 'a clear change. It stands at the top of the list',
         'the marks are lost, all titles are there': 'the titles say it as clearly',
         'the marks are lost, and one title is a number': 'compared with the value that we put there: 0.50 is 0.5 in Excel',
@@ -635,8 +635,8 @@ EXACT = [Exact(name, csv.encode(), edit, new and new.encode(), options) for name
      'no,item,price\r\n3,Example Bag,13.00\r\n4,Example Map,7.25\r\n1,Example Pen,2.50\r\n2,Example Cup,0.99\r\n5,Example Box,1.50\r\n', {'order': 'new'}),
     ('a new column with numbers: as they stand there, also one that could be a day', LIST, do(*[put(y, 4, v) for y, v in enumerate(('stock', 25000, 2.5, 46380, 7), 1)]),
      'no,item,price,stock\r\n1,Example Pen,2.50,25000\r\n2,Example Cup,0.99,2.5\r\n3,Example Bag,12.00,46380\r\n4,Example Map,7.25,7\r\n', {'answers': [['column', -4, None, 'in']]}),
-    ('version 1.1: a deleted column, and an empty line in the file', 'no,note\n1,one\n\n2,two\n', call('delete_column', 1), 'note\none\n\ntwo\n', {'allowed': ['added', 'deleted']}),
-    ('version 1.1: a deleted column, and a row that had nothing else', 'no,item,qty\n1,Example Pen,2\n2\n3,Example Bag,4\n', call('delete_column', 1),
+    ('switched on: a deleted column, and an empty line in the file', 'no,note\n1,one\n\n2,two\n', call('delete_column', 1), 'note\none\n\ntwo\n', {'allowed': ['added', 'deleted']}),
+    ('switched on: a deleted column, and a row that had nothing else', 'no,item,qty\n1,Example Pen,2\n2\n3,Example Bag,4\n', call('delete_column', 1),
      'item,qty\nExample Pen,2\n""\nExample Bag,4\n', {'allowed': ['added', 'deleted']}),
     ('a new column goes in, and an empty row between the others has something only there', LIST, do(call('insert_row', 3), *[put(y, 4, v) for y, v in enumerate(('size', 'M', 'ask', 'L'), 1)]),
      'no,item,price,size\r\n1,Example Pen,2.50,M\r\n,,,ask\r\n2,Example Cup,0.99,L\r\n3,Example Bag,12.00,\r\n4,Example Map,7.25,\r\n',
@@ -681,11 +681,11 @@ EXACT = [Exact(name, csv.encode(), edit, new and new.encode(), options) for name
      'no,size,item,price\r\n1,M,Example Pen,2.50\r\n2,1-2,Example Mug,0.99\r\n3,,Example Bag,12.00\r\n4,,Example Map,7.25\r\n',
      {'answers': [['column', -2, None, 'in'], ['date', -2, 3, {'text': '1-2'}], ['date', 2, 3, {'text': 'Example Mug'}]]}),
     ('the same, and only the new column has its answer: the old one is still open', LIST, days_in_two, None, {'answers': [['column', -2, None, 'in'], ['date', -2, 3, {'text': '1-2'}]]}),
-    ('version 1.1: the first column moved to the end, and short rows: every value stays below its title', SHORT, call('move_column', 1, 4),
+    ('switched on: the first column moved to the end, and short rows: every value stays below its title', SHORT, call('move_column', 1, 4),
      'item,qty,note,no\nExample Pen,2,x,1\nExample Cup,,,2\n\nExample Bag,4,y,3\n,,,5\n', {'allowed': ['added', 'moved']}),
-    ('version 1.1: the second column moved to the end', SHORT, call('move_column', 2, 4),
+    ('switched on: the second column moved to the end', SHORT, call('move_column', 2, 4),
      'no,qty,note,item\n1,2,x,Example Pen\n2,,,Example Cup\n\n3,4,y,Example Bag\n5\n', {'allowed': ['added', 'moved']}),
-    ('version 1.1: the last column moved to the front', SHORT, call('move_column', 4, 1),
+    ('switched on: the last column moved to the front', SHORT, call('move_column', 4, 1),
      'note,no,item,qty\nx,1,Example Pen,2\n,2,Example Cup\n\ny,3,Example Bag,4\n,5\n', {'allowed': ['added', 'moved']}),
     ('two invoices with the same line, and the line of the first one changed', INVOICES, do(put(3, 3, 5), put(7, 3, 8)), INVOICES.replace('One,\nline,Pen,2', 'One,\nline,Pen,5').replace('Bag,7', 'Bag,8'), {}),
     ('the line of the first one deleted', INVOICES, do(call('delete_row', 3), put(6, 3, 8)), INVOICES.replace('One,\nline,Pen,2\n', 'One,\n').replace('Bag,7', 'Bag,8'), {}),
