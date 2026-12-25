@@ -10,6 +10,8 @@ pub(super) struct Asking<'a> {
     /// Every question gets the answer that we suggest.
     is_suggested: bool,
     pub(super) open: usize,
+    /// Of all questions.
+    pub(super) count: usize,
     /// In the order in which the window shows them.
     asked: BTreeMap<(Kind, Option<Col>), Vec<Item>>,
 }
@@ -40,6 +42,7 @@ impl<'a> Asking<'a> {
             given: given.iter().map(about).collect(),
             is_suggested: matches!(answers, Answers::Suggested),
             open: 0,
+            count: 0,
             asked: BTreeMap::new(),
         }
     }
@@ -54,6 +57,7 @@ impl<'a> Asking<'a> {
             answer = suggested.map(|(choice, text)| (Reply::Choice(*choice), text.clone()));
         }
         self.open += usize::from(answer.is_none());
+        self.count += 1;
         let suggested = suggested.map(|(choice, _)| *choice);
         let item = Item {
             row: ask.row,

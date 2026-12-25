@@ -7,6 +7,9 @@ use super::asking::{Ask, Asking};
 use super::rows::{Row, is_wide};
 use super::*;
 
+/// The old text, the new one, what every answer writes, and the answer.
+const TEXTS_OF_A_QUESTION: usize = 6;
+
 /// A row of the new file.
 #[derive(Clone)]
 pub(super) struct Draft<'a> {
@@ -16,6 +19,16 @@ pub(super) struct Draft<'a> {
     pub(super) fields: Fields<'a>,
     /// Something waits for an answer, and the old row was put back.
     pub(super) is_put_back: bool,
+}
+
+impl Draft<'_> {
+    /// So many of its fields had to be made.
+    fn new_fields(&self) -> usize {
+        match &self.fields {
+            Fields::Old => 0,
+            Fields::New(fields) => fields.len(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -37,6 +50,9 @@ pub(super) struct Writer<'a> {
     pub(super) columns: Vec<(usize, Col)>,
     /// The new file has the columns of the old one, in their order, and no others.
     pub(super) has_old_columns: bool,
+    /// So many texts may still be made. One value far to the right makes every row longer, and a million nearly empty rows are
+    /// a million questions.
+    room: usize,
     pub(super) changed: Vec<Change>,
     pub(super) added: Vec<AddedRow>,
     pub(super) removed: Vec<RemovedRow>,
@@ -94,6 +110,7 @@ impl<'a> Writer<'a> {
             inside: vec![],
             columns: vec![],
             has_old_columns: false,
+            room: review.most_texts,
             changed: vec![],
             added: vec![],
             removed: vec![],
@@ -132,13 +149,20 @@ impl<'a> Writer<'a> {
         inside
     }
 
+    fn spend(&mut self, texts: usize) -> Result<(), Refused> {
+        let most = self.review.most_texts;
+        let room = self.room.checked_sub(texts);
+        self.room = room.ok_or_else(|| Refused::TooLarge(format!("over {most} texts")))?;
+        Ok(())
+    }
+
     /// The rows of the new file, as they stand in the sheet. Behind them the empty lines from the end of the old file.
-    pub(super) fn drafts(&mut self) -> Vec<Draft<'a>> {
+    pub(super) fn drafts(&mut self) -> Result<Vec<Draft<'a>>, Refused> {
         let review = self.review;
         let mut is_there = vec![false; review.old_count];
         let mut made = Vec::with_capacity(review.rows.len());
         for shown in self.rows() {
-            let row = self.make(&shown);
+            let row = self.make(&shown)?;
             if row.draft.is_some()
                 && let Some(is_there) = row.row.source.and_then(|old| is_there.get_mut(old))
             {
@@ -152,7 +176,7 @@ impl<'a> Writer<'a> {
         let together = self.must_wait_together(&made, !gone.is_empty());
         let mut drafts = vec![];
         for row in made {
-            self.take(row, together, &mut drafts);
+            self.take(row, together, &mut drafts)?;
         }
         if together {
             let cells = |old: &usize| Waiting::Removed {
@@ -160,9 +184,9 @@ impl<'a> Writer<'a> {
                 cells: review.old_texts(*old),
             };
             self.waiting.extend(gone.iter().map(cells));
-            drafts = self.with_gone_rows(drafts, &std::mem::take(&mut gone));
+            drafts = self.with_gone_rows(drafts, &std::mem::take(&mut gone))?;
         }
-        self.put_titles_on_top(&mut drafts, &mut gone);
+        self.put_titles_on_top(&mut drafts, &mut gone)?;
         self.removed = gone
             .into_iter()
             .map(|old| RemovedRow {
@@ -170,8 +194,10 @@ impl<'a> Writer<'a> {
                 cells: review.old_texts(old),
             })
             .collect();
-        drafts.extend((review.old_count..review.table.rows.len()).map(|old| self.old_draft(old)));
-        drafts
+        for old in review.old_count..review.table.rows.len() {
+            drafts.push(self.old_draft(old)?);
+        }
+        Ok(drafts)
     }
 
     /// A row that has something only in new columns is an empty row while they stay out, and below all others it is none. When one of
@@ -219,8 +245,8 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn make(&mut self, shown: &Shown<'a>) -> Made<'a> {
-        let row = shown.row;
+    fn make(&mut self, shown: &Shown<'a>) -> Result<Made<'a>, Refused> {
+        let (row, asked) = (shown.row, self.asking.count);
         let (mut what, mut waits) = (Some(What::New), false);
         if let Some(kind) = shown.kind {
             let answer = self.ask_about_row(shown, kind);
@@ -243,7 +269,7 @@ impl<'a> Writer<'a> {
         if let (Some(What::Empty), Some(old)) = (what, row.source) {
             self.unlike.emptied.insert(old);
         }
-        match what {
+        let made = match what {
             Some(what) => self.line(row, shown.count, what),
             None => Made {
                 row,
@@ -253,7 +279,12 @@ impl<'a> Writer<'a> {
                 added: None,
                 waits,
             },
-        }
+        };
+        let shown_whole = if shown.kind.is_some() { row.width } else { 0 };
+        let fields = made.draft.as_ref().map_or(0, Draft::new_fields);
+        let asked = (self.asking.count - asked) * TEXTS_OF_A_QUESTION;
+        self.spend(shown_whole + fields + asked)?;
+        Ok(made)
     }
 
     fn ask_about_row(&mut self, shown: &Shown<'_>, kind: Kind) -> Option<(Reply, String)> {
@@ -335,16 +366,21 @@ impl<'a> Writer<'a> {
     }
 
     /// The row goes into the file, or it waits and the old one stands there.
-    fn take(&mut self, made: Made<'a>, together: bool, drafts: &mut Vec<Draft<'a>>) {
+    fn take(
+        &mut self,
+        made: Made<'a>,
+        together: bool,
+        drafts: &mut Vec<Draft<'a>>,
+    ) -> Result<(), Refused> {
         let Some(draft) = made.draft else {
-            return; // left out
+            return Ok(()); // left out
         };
         let row = made.row;
         if !made.waits && !(together && !self.is_known(row)) {
             self.changed.extend(made.changed);
             self.added.extend(made.added);
             drafts.extend(std::iter::repeat_n(draft, made.count));
-            return;
+            return Ok(());
         }
         self.unlike.rows.insert(row.row);
         self.waiting
@@ -360,9 +396,10 @@ impl<'a> Writer<'a> {
             self.waiting.extend(new);
             drafts.push(Draft {
                 row: Some(row.row),
-                ..self.old_draft(old)
+                ..self.old_draft(old)?
             });
         }
+        Ok(())
     }
 
     fn new_cells(&self, draft: &Draft<'_>, row: usize, old_row: usize) -> Vec<Waiting> {
@@ -392,23 +429,29 @@ impl<'a> Writer<'a> {
     }
 
     /// An old row as it was. Only its columns can be others.
-    fn old_draft(&self, old: usize) -> Draft<'a> {
-        Draft {
+    fn old_draft(&mut self, old: usize) -> Result<Draft<'a>, Refused> {
+        let draft = Draft {
             source: Some(old),
             row: None,
             fields: self.old_fields(old),
             is_put_back: true,
-        }
+        };
+        self.spend(draft.new_fields())?;
+        Ok(draft)
     }
 
     /// Removed rows that wait: each one stands behind the nearest old row before it.
-    fn with_gone_rows(&self, drafts: Vec<Draft<'a>>, gone: &[usize]) -> Vec<Draft<'a>> {
+    fn with_gone_rows(
+        &mut self,
+        drafts: Vec<Draft<'a>>,
+        gone: &[usize],
+    ) -> Result<Vec<Draft<'a>>, Refused> {
         let there: HashSet<usize> = drafts.iter().filter_map(|draft| draft.source).collect();
         let mut behind: BTreeMap<Option<usize>, Vec<Draft<'a>>> = BTreeMap::new();
         let (mut last, mut missing) = (None, gone.iter().copied().peekable());
         for old in 0..self.review.old_count {
             if missing.next_if_eq(&old).is_some() {
-                behind.entry(last).or_default().push(self.old_draft(old));
+                behind.entry(last).or_default().push(self.old_draft(old)?);
             } else if there.contains(&old) {
                 last = Some(old);
             }
@@ -419,21 +462,25 @@ impl<'a> Writer<'a> {
             all.push(draft);
             all.extend(old.and_then(|_| behind.remove(&old)).unwrap_or_default());
         }
-        all
+        Ok(all)
     }
 
     /// Sorting without "my data has headers" moves the titles, and deleting loses them.
-    fn put_titles_on_top(&mut self, drafts: &mut Vec<Draft<'a>>, gone: &mut Vec<usize>) {
+    fn put_titles_on_top(
+        &mut self,
+        drafts: &mut Vec<Draft<'a>>,
+        gone: &mut Vec<usize>,
+    ) -> Result<(), Refused> {
         let review = self.review;
         let now = match review.head {
-            Head::Fine => return,
+            Head::Fine => return Ok(()),
             // in the old order they stand on top
-            Head::Moved if self.order == Order::Old => return,
+            Head::Moved if self.order == Order::Old => return Ok(()),
             Head::Moved => "moved",
             Head::Gone => "gone",
         };
         let Some(head) = review.table.head else {
-            return;
+            return Ok(());
         };
         let answer = self.asking.ask(Ask {
             kind: Kind::Head,
@@ -447,17 +494,18 @@ impl<'a> Writer<'a> {
             is_first_suggested: true,
         });
         if matches!(answer, Some((Reply::Choice(Choice::New), _))) {
-            return;
+            return Ok(());
         }
         let titles = match drafts.iter().position(|draft| draft.source == Some(head)) {
             Some(at) => drafts.remove(at),
             None => {
                 gone.retain(|old| *old != head);
-                self.old_draft(head)
+                self.old_draft(head)?
             }
         };
         let first = drafts.iter().position(|draft| review.has_text(draft));
         drafts.insert(first.unwrap_or(drafts.len()), titles);
+        Ok(())
     }
 }
 

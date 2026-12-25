@@ -28,11 +28,11 @@ impl Review {
             }
         }
         let head = partners.head(self);
+        // the first empty column to the right of the CSV. Nothing behind it belongs to the list
+        let gap = (self.columns.len()..).find(|place| !columns.contains_key(place));
         let mut found: Vec<NewColumn> = Vec::with_capacity(columns.len());
         for (place, cells) in &columns {
-            // no empty column between it and the last one of the CSV
-            let right = self.columns.len();
-            let is_next = (right..*place).all(|place| columns.contains_key(&place));
+            let is_next = gap.is_none_or(|gap| *place < gap);
             let has_neighbours = cells.iter().any(|(row, _)| !self.is_blank(*row));
             let is_title = |row: usize| Some(row) == head;
             let title = cells.iter().find(|(row, _)| is_title(*row));

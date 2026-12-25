@@ -27,7 +27,7 @@ impl Review {
         rest: Rest,
     ) -> Result<(Outcome, Unlike), Refused> {
         let mut writer = Writer::new(self, answers, order);
-        let mut drafts = writer.drafts();
+        let mut drafts = writer.drafts()?;
         let now = drafts.iter().filter_map(|draft| draft.source);
         let now: Vec<usize> = now.filter(|old| *old < self.old_count).collect();
         let moved = now.len() - longest_rise(&now).len();
