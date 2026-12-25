@@ -1,5 +1,6 @@
 //! Makes the controls of a page and keeps them right. What stands in both the old page and the new one stays: so nothing flickers, and the keyboard stays where it is.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use nomangle_flow::page::{Page, id};
@@ -14,12 +15,12 @@ use windows::core::{HSTRING, PCWSTR, Result, w};
 use super::draw;
 use super::hint;
 use super::layout::{Area, Part, Scale};
-use super::list;
+use super::list::{self, After};
 use super::look::Look;
 use super::parts::{Kind, Wanted};
 use super::theme::Theme;
 use super::tip::Tip;
-use super::win32::{client_area, control, send, send_text, send_to, window_area};
+use super::win32::{client_area, control, send, send_text, send_to, style_of, window_area};
 
 /// `WINUSER.H`. The crate has them in a part that we do not use.
 const SS_OWNERDRAW: u32 = 0x0d;
@@ -30,12 +31,12 @@ pub struct Control {
     pub handle: HWND,
     pub wanted: Wanted,
     /// More words while the mouse rests on it.
-    tip: Option<Tip>,
+    tip: RefCell<Option<Tip>>,
 }
 
 impl Drop for Control {
     fn drop(&mut self) {
-        self.tip = None; // the tip looks at the control until its end
+        drop(self.tip.take()); // it looks at the control until its end
         match self.wanted.kind {
             Kind::List => list::forget(),
             Kind::Search => hint::forget(),
@@ -123,10 +124,10 @@ fn create(around: &Around, wanted: Wanted) -> Result<Control> {
     if wanted.kind == Kind::Excerpt {
         always_from_left_to_right(handle);
     }
-    let mut made = Control {
+    let made = Control {
         handle,
         wanted,
-        tip: None,
+        tip: RefCell::default(),
     };
     made.dress(around.look);
     made.fill(around, true);
@@ -185,8 +186,8 @@ impl Control {
         let _ = unsafe { SetWindowTheme(self.handle, theme, PCWSTR::null()) };
     }
 
-    /// What stands in the control besides its text.
-    fn fill(&mut self, around: &Around, is_new_text: bool) {
+    /// What stands in the control besides its text. What is right already is not drawn again.
+    pub fn fill(&self, around: &Around, is_new_text: bool) {
         let page = around.page;
         let is_main = page.main == Some(self.wanted.number);
         // SAFETY: changes a window of ours
@@ -225,7 +226,9 @@ impl Control {
 
     fn is_default(&self, is_main: bool, usual: i32, default: i32) {
         let style = if is_main { default } else { usual };
-        send(self.handle, BM_SETSTYLE, style as usize, 1);
+        if style_of(self.handle).cast_signed() & BS_TYPEMASK != style {
+            send(self.handle, BM_SETSTYLE, style as usize, 1);
+        }
     }
 
     /// Without this Windows takes a blue of its own, and that one cannot be read on a dark ground.
@@ -239,15 +242,15 @@ impl Control {
         send_to(self.handle, LM_SETITEM, 0, &mut item);
     }
 
-    fn fill_tick(&mut self, around: &Around) {
+    fn fill_tick(&self, around: &Around) {
         let Some(tick) = &around.page.tick else {
             return;
         };
         send(self.handle, BM_SETCHECK, usize::from(tick.on), 0);
-        self.tip = match tick.help.as_str() {
+        self.tip.replace(match tick.help.as_str() {
             "" => None,
             help => around.tip(self.handle, client_area(self.handle), help),
-        };
+        });
     }
 
     /// Tab goes to the chosen one, and the arrows go from there to the others.
@@ -262,9 +265,10 @@ impl Control {
     }
 
     fn fill_language(&self, around: &Around) {
-        send(self.handle, CB_RESETCONTENT, 0, 0);
-        for lang in Lang::ALL {
-            send_text(self.handle, CB_ADDSTRING, 0, lang.name());
+        if send(self.handle, CB_GETCOUNT, 0, 0) == 0 {
+            for lang in Lang::ALL {
+                send_text(self.handle, CB_ADDSTRING, 0, lang.name());
+            }
         }
         let now = around
             .page
@@ -272,7 +276,9 @@ impl Control {
             .as_ref()
             .map_or(around.lang, |(_, lang)| *lang);
         let at = Lang::ALL.iter().position(|lang| *lang == now).unwrap_or(0);
-        send(self.handle, CB_SETCURSEL, at, 0);
+        if send(self.handle, CB_GETCURSEL, 0, 0) != at as isize {
+            send(self.handle, CB_SETCURSEL, at, 0);
+        }
     }
 
     fn fill_list(&self, around: &Around) {
@@ -286,14 +292,12 @@ impl Control {
         let tip = around.tip(self.handle, Area::default(), "");
         let unclear = texts::text("a11y.unclear", around.lang, &[]);
         let look = around.look.clone();
-        list::Listing::show(
-            self.handle,
-            page.clone(),
-            look,
-            unclear,
-            tip,
-            !around.is_new_page,
-        );
+        let after = match around.is_new_page {
+            true => After::AnotherPage,
+            false if around.is_searched() => After::ASearch,
+            false => After::TheSamePage,
+        };
+        list::Listing::show(self.handle, page.clone(), look, unclear, tip, after);
     }
 
     /// `behind`: the control before this one, for the order of reading and of the Tab key.
@@ -355,6 +359,12 @@ impl Around<'_> {
     fn tip(&self, tool: HWND, area: Area, text: &str) -> Option<Tip> {
         let mirrored = self.lang == Lang::Ar;
         Tip::new(self.window, tool, area, text, self.look.scale, mirrored).ok()
+    }
+
+    fn is_searched(&self) -> bool {
+        // SAFETY: asks for a handle
+        let field = unsafe { GetDlgItem(Some(self.window), id::SEARCH.into()) };
+        field.is_ok_and(|field| !typed(field).is_empty())
     }
 }
 

@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use nomangle_flow::page::{Form, Page};
+use nomangle_flow::page::{Form, Page, Row};
 use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -15,9 +15,17 @@ use super::Window;
 use crate::kit::controls::{self, Around};
 use crate::kit::layout::{Layout, Part, Scale, lay_out};
 use crate::kit::look::{Look, theme_of_windows};
-use crate::kit::parts::{Kind, wanted};
+use crate::kit::parts::{Kind, Wanted, wanted};
 use crate::kit::win32::send;
-use crate::kit::{draw, speech};
+use crate::kit::{draw, list, speech};
+
+/// What has to be drawn after that.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Draw {
+    Everything,
+    /// The controls do it by themselves.
+    WhatHasChanged,
+}
 
 /// Why the controls are gone through once more.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,8 +37,8 @@ enum Because {
 impl Window {
     pub(super) fn show(&self, page: Rc<Page>) -> Result<()> {
         let old = self.page.replace(page.clone());
-        let is_new_page = old.name != page.name;
-        if is_new_page || old.turn != page.turn {
+        let (is_new_page, is_news) = (old.name != page.name, !says_the_same(&old, &page));
+        if is_news {
             self.shown_at.set(Instant::now());
             forget_the_click_that_has_begun(self.handle);
         }
@@ -39,14 +47,14 @@ impl Window {
         let title = draw::for_windows(&page.title).into_owned();
         // SAFETY: the text lives as long as the call
         let _ = unsafe { SetWindowTextW(self.handle, &HSTRING::from(title)) };
-        self.exchange(Because::OfThePage, is_new_page)?;
-        if self.is_visible() {
-            self.redraw();
-        } else if !self.has_been_seen.get() {
+        let draw = self.exchange(Because::OfThePage, is_new_page)?;
+        if !self.is_visible() && !self.has_been_seen.get() {
             self.appear_for_the_first_time();
+        } else if draw == Draw::Everything {
+            self.redraw();
         }
         self.focus_the_right_control(is_new_page);
-        if self.is_visible() && old.turn != page.turn {
+        if self.is_visible() && (is_new_page || old.said() != page.said()) {
             speech::say(self.handle, self.headline(), &page.said());
         }
         Ok(())
@@ -86,7 +94,7 @@ impl Window {
         }
     }
 
-    fn exchange(&self, because: Because, is_new_page: bool) -> Result<()> {
+    fn exchange(&self, because: Because, is_new_page: bool) -> Result<Draw> {
         let (page, look) = (self.page(), self.look());
         let layout = lay_out(&page, &look.ruler, look.scale, self.given_size(&page));
         let around = Around {
@@ -97,14 +105,38 @@ impl Window {
             is_new_page,
             is_new_look: because == Because::OfTheLook,
         };
+        let wanted = wanted(&page, &layout);
+        if because == Because::OfThePage && !is_new_page && self.has_these(&wanted, &layout) {
+            self.fill_again(&around);
+            return Ok(Draw::WhatHasChanged);
+        }
         self.quietly(|| {
             let known = self.controls.take();
-            let new = controls::exchange(&around, known, wanted(&page, &layout))?;
+            let new = controls::exchange(&around, known, wanted)?;
             self.controls.replace(new);
             self.is_default_button(page.main.unwrap_or(0));
             self.stand_as_large_as(&layout);
-            Ok(())
+            Ok(Draw::Everything)
         })
+    }
+
+    /// The same controls with the same words in the same places.
+    fn has_these(&self, wanted: &[Wanted], layout: &Layout) -> bool {
+        let controls = self.controls.borrow();
+        let known = controls.iter().map(|control| &control.wanted);
+        known.eq(wanted) && *self.layout() == *layout
+    }
+
+    /// Only lines or ticks are others, as after every letter in the field to search in. If everything were drawn again, the window would flicker.
+    fn fill_again(&self, around: &Around) {
+        let before = self.is_changing.replace(true);
+        for control in self.controls.borrow().iter() {
+            control.fill(around, false);
+        }
+        if let Some(list) = list::shown() {
+            list.takes_its_room();
+        }
+        self.is_changing.set(before);
     }
 
     /// Enter presses this one, wherever the keyboard is.
@@ -218,6 +250,21 @@ impl Window {
         self.redraw();
         drop(old); // only now has every control let go of its fonts
     }
+}
+
+/// What is ticked, marked or chosen is the work of the person, and nobody needs time to read it.
+fn says_the_same(old: &Page, new: &Page) -> bool {
+    old.name == new.name
+        && old.said() == new.said()
+        && old.excerpt == new.excerpt
+        && old.choices == new.choices
+        && old.answers == new.answers
+        && old.buttons == new.buttons
+        && rows_of(old) == rows_of(new)
+}
+
+fn rows_of(page: &Page) -> &[Row] {
+    page.list.as_ref().map_or(&[], |list| &list.rows)
 }
 
 /// A person holds the mouse or the space bar on a button while another page comes. The button that stands there then was never clicked.

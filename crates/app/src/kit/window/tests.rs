@@ -8,7 +8,7 @@ use nomangle_flow::samples;
 use super::*;
 use crate::kit::list;
 use crate::kit::parts::{Kind, wanted};
-use crate::kit::win32::{send_text, send_to, style_of};
+use crate::kit::win32::{send_text, send_to, style_of, text_of, window_area};
 use crate::testing::Patience;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -201,6 +201,61 @@ fn what_the_person_ticks_types_and_chooses_is_said() {
     send_text(stage.control(id::SEARCH), WM_SETTEXT, 0, "قهوة 12");
     let typed = Event::Search(page.turn, "قهوة 12".into());
     assert_eq!(stage.said(), [typed]);
+}
+
+fn waits_for_drawing(control: HWND) -> bool {
+    // SAFETY: asks for a number
+    unsafe { GetUpdateRect(control, None, false) }.as_bool()
+}
+
+#[test]
+fn a_letter_in_the_search_field_changes_only_the_lines() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-300");
+    let field = stage.control(id::SEARCH);
+    send_text(field, WM_SETTEXT, 0, "soap");
+    stage.said();
+    let frame = || (stage.controls(), window_area(stage.window.handle));
+    let (before, list) = (frame(), stage.control(id::LIST));
+    let widths = || (0..7).map(|at| send(list, LVM_GETCOLUMNWIDTH, at, 0));
+    let widths_before: Vec<isize> = widths().collect();
+
+    let mut found = Page::clone(&page);
+    found.turn += 1;
+    found.list.as_mut().unwrap().rows.truncate(1);
+    stage.shows_page(found);
+    assert_eq!(send(list, LVM_GETITEMCOUNT, 0, 0), 1);
+    assert_eq!((frame(), widths().collect()), (before, widths_before));
+    assert_eq!(text_of(field), "soap");
+    let drawn_again: Vec<u16> = (stage.controls().into_iter())
+        .filter(|control| waits_for_drawing(*control))
+        .map(number_of)
+        .collect();
+    assert_eq!(drawn_again, [id::LIST]);
+
+    stage.shows("written");
+    stage.shows_page(Page::clone(&page));
+    assert_eq!(text_of(stage.control(id::SEARCH)), "");
+}
+
+#[test]
+fn a_tick_of_the_person_does_not_stop_the_hand_for_half_a_second() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-3");
+    thread::sleep(HALF_A_SECOND);
+    let mut ticked = Page::clone(&page);
+    ticked.turn += 1;
+    ticked.tick.as_mut().unwrap().on = true;
+    let ticked = stage.shows_page(ticked);
+    stage.press(id::MAIN);
+    assert_eq!(stage.said(), [Event::Press(ticked.turn, id::MAIN)]);
+
+    let mut other = Page::clone(&ticked);
+    other.turn += 1;
+    other.list.as_mut().unwrap().rows.truncate(2);
+    stage.shows_page(other);
+    stage.press(id::MAIN);
+    assert_eq!(stage.said(), [], "Excel has saved once more");
 }
 
 #[test]

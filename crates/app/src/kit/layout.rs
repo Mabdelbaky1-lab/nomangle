@@ -130,7 +130,10 @@ pub fn lay_out(page: &Page, ruler: &dyn Ruler, scale: Scale, given: Option<(i32,
     let least = built(usual_width, few).size;
     let layout = match given {
         None => {
-            let rows = (list.rows.len() + 1).clamp(LEAST_ROWS as usize + 1, MOST_ROWS);
+            let rows = match list.search {
+                Some(_) => MOST_ROWS, // else the window would jump with every letter
+                None => (list.rows.len() + 1).clamp(LEAST_ROWS as usize + 1, MOST_ROWS),
+            };
             built(usual_width, high(rows as i32))
         }
         Some((width, height)) => {
@@ -171,6 +174,18 @@ pub fn needs(list: &List, ruler: &dyn Ruler, scale: Scale) -> Vec<Need> {
         Need { least, whole }
     };
     list.columns.iter().enumerate().map(need).collect()
+}
+
+/// What both lists need: the one that a search has found, and the one that it was before.
+pub fn together(found: Vec<Need>, before: &[Need]) -> Vec<Need> {
+    if found.len() != before.len() {
+        return found;
+    }
+    let larger = |(one, other): (Need, &Need)| Need {
+        least: one.least.max(other.least),
+        whole: one.whole.max(other.whole),
+    };
+    found.into_iter().zip(before).map(larger).collect()
 }
 
 pub fn font_of_column(kind: ColumnKind) -> Font {
@@ -1279,5 +1294,24 @@ mod tests {
     fn list_of(page: &str) -> List {
         let page = samples::page(page, Lang::En).expect("a page");
         page.list.expect("a list")
+    }
+
+    #[test]
+    fn a_search_that_finds_little_moves_neither_the_window_nor_the_columns() {
+        let (scale, page) = (
+            Scale(96),
+            samples::page("changed-300", Lang::En).expect("a page"),
+        );
+        let mut found = page.clone();
+        found.list.as_mut().expect("a list").rows.truncate(1);
+        let size = |page: &Page| lay_out(page, &Rough(scale), scale, None).size;
+        assert_eq!(size(&found), size(&page));
+
+        let needs = |page: &Page| needs(page.list.as_ref().expect("a list"), &Rough(scale), scale);
+        assert_ne!(needs(&found), needs(&page));
+        assert_eq!(together(needs(&found), &needs(&page)), needs(&page));
+        assert_eq!(together(needs(&page), &needs(&found)), needs(&page));
+        let of_another_list = &needs(&page)[1..];
+        assert_eq!(together(needs(&found), of_another_list), needs(&found));
     }
 }

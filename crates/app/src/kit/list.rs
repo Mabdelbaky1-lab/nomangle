@@ -18,7 +18,7 @@ use windows::core::{PWSTR, Result};
 use super::draw::{self, How};
 use super::layout::{
     Area, BEHIND_A_WARNING, Font, HEADER, Need, PADDING, ROW, Ruler, UNBOUNDED, WARNING,
-    column_widths, font_of_column, in_front_of_a_cell, is_note, needs,
+    column_widths, font_of_column, in_front_of_a_cell, is_note, needs, together,
 };
 use super::look::Look;
 use super::parts::framed;
@@ -49,6 +49,16 @@ pub struct Listing {
     next: Slot<Next>,
     /// What changes now is not the work of the person.
     filling: Slot<bool>,
+}
+
+/// Which list this is for the person who looks at it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum After {
+    AnotherPage,
+    /// The person is reading it: the place stays, and with the same lines also what is marked.
+    TheSamePage,
+    /// The same page, and something stands in the field to search in: the columns stay too.
+    ASearch,
 }
 
 /// What is still to do when the list has its size.
@@ -121,31 +131,37 @@ struct Shown<'a> {
 }
 
 impl Listing {
-    /// Shows the page in the control. `same_page`: the person is reading it, so the place stays, and with the same lines also what is marked.
+    /// Shows the page in the control.
     pub fn show(
         handle: HWND,
         page: Rc<Page>,
         look: Rc<Look>,
         unclear: String,
         tip: Option<Tip>,
-        same_page: bool,
+        after: After,
     ) {
-        let before = shown().filter(|old| old.handle == handle && same_page);
-        let same_lines = before.is_some_and(|old| match (&old.page.list, &page.list) {
+        let before = shown().filter(|old| old.handle == handle && after != After::AnotherPage);
+        let same_lines = |old: &Rc<Listing>| match (&old.page.list, &page.list) {
             (Some(old), Some(new)) => old.rows == new.rows,
             _ => false,
-        });
-        let next = match (same_page, same_lines) {
-            (_, true) => Next::Nothing,
-            (true, false) => Next::Mark,
-            (false, false) => Next::MarkFromTheTop,
+        };
+        let next = match &before {
+            Some(old) if same_lines(old) => Next::Nothing,
+            Some(_) => Next::Mark,
+            None => Next::MarkFromTheTop,
         };
         let list = page.list.as_ref();
-        let needs = list.map(|list| needs(list, &look.ruler, look.scale));
+        let needs = list.map_or(Vec::new(), |list| needs(list, &look.ruler, look.scale));
+        let needs = match before {
+            Some(old) if after == After::ASearch && Rc::ptr_eq(&old.look, &look) => {
+                together(needs, &old.needs)
+            }
+            _ => needs,
+        };
         let listing = Rc::new(Listing {
             handle,
             look,
-            needs: needs.unwrap_or_default(),
+            needs,
             of_choices: page.list.is_none(),
             page,
             unclear,
