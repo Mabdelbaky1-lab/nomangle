@@ -12,7 +12,6 @@ use nomangle_flow::texts::Words;
 use nomangle_flow::world::Lang;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Controls::*;
-use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HRESULT, HSTRING, PCWSTR, Result};
 
@@ -22,7 +21,7 @@ use crate::kit::draw::{as_a_sentence, ask_for_digits};
 use crate::kit::drop::{accept_files, dropped};
 use crate::kit::face::{Face, Said};
 use crate::kit::speech;
-use crate::kit::win32::{OUR_SIGN, instance, send};
+use crate::kit::win32::{OUR_SIGN, hand_on, instance, listen, send};
 use crate::kit::window::HALF_A_SECOND;
 
 /// The numbers of the round choices, and of the buttons that our own window does not have.
@@ -174,9 +173,7 @@ impl Plain {
     /// The first page says that a file can be dropped on this window, and a box of Windows does not tell that by itself.
     fn takes_files(&self, handle: HWND) {
         accept_files(handle);
-        let itself = self as *const Plain as usize;
-        // SAFETY: the function lives as long as the program, and the box is gone before `run` returns
-        let _ = unsafe { SetWindowSubclass(handle, Some(on_message), 1, itself) };
+        listen(handle, Some(on_message), self as *const Plain as usize);
     }
 
     fn closes_the_box(&self) {
@@ -460,13 +457,13 @@ extern "system" fn on_message(
     plain: usize,
 ) -> LRESULT {
     if message == WM_DROPFILES {
-        // SAFETY: as above, the address that `takes_files` has given
+        // SAFETY: the address that `takes_files` has given. As above, the box does not live longer than `run`
         let plain = unsafe { &*(plain as *const Plain) };
         (plain.out)(Said::Dropped(dropped(wparam)));
         return LRESULT(0);
     }
-    // SAFETY: goes on with the message as it came
-    unsafe { DefSubclassProc(handle, message, wparam, lparam) }
+    // SAFETY: the message as it came
+    unsafe { hand_on(handle, Some(on_message), message, wparam, lparam) }
 }
 
 /// One sentence, and a button of Windows. For what has no page, and for the mistake that nobody expects.

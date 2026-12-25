@@ -6,13 +6,13 @@ use std::rc::Rc;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Controls::EM_GETRECT;
-use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+use windows::Win32::UI::Shell::DefSubclassProc;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::draw::{self, How};
 use super::layout::Font;
 use super::look::Look;
-use super::win32::{outer_style_of, send_to};
+use super::win32::{hand_on, listen, outer_style_of, send_to};
 
 struct Hint {
     field: HWND,
@@ -41,11 +41,9 @@ pub fn show(field: HWND, look: &Rc<Look>, text: &str) {
         is_seen: Cell::new(false),
     });
     HINT.with(|slot| slot.replace(Some(hint)));
-    // SAFETY: the function lives as long as the program, and Windows lets go of it together with the field
-    unsafe {
-        let _ = SetWindowSubclass(field, Some(on_message), 1, 0);
-        let _ = InvalidateRect(Some(field), None, true);
-    }
+    listen(field, Some(on_message), 0);
+    // SAFETY: only a handle
+    let _ = unsafe { InvalidateRect(Some(field), None, true) };
 }
 
 pub fn forget() {
@@ -98,8 +96,8 @@ extern "system" fn on_message(
         // SAFETY: only a handle. The hint is always drawn as a whole, and on top of an old one it would look bolder. So the ground has to be new everywhere
         let _ = unsafe { InvalidateRect(Some(field), None, true) };
     }
-    // SAFETY: hands the message on as it came
-    let answer = unsafe { DefSubclassProc(field, message, wparam, lparam) };
+    // SAFETY: the message as it came
+    let answer = unsafe { hand_on(field, Some(on_message), message, wparam, lparam) };
     let Some(hint) = hint_of(field) else {
         return answer;
     };

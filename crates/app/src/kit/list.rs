@@ -11,7 +11,6 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PWSTR, Result};
 
@@ -23,7 +22,7 @@ use super::layout::{
 use super::look::Look;
 use super::signs::Shape;
 use super::tip::Tip;
-use super::win32::{client_area, control, send, send_to};
+use super::win32::{client_area, control, hand_on, listen, send, send_to};
 
 /// What a person has done in the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -94,10 +93,10 @@ pub fn create(parent: HWND, number: u16, of_choices: bool) -> Result<HWND> {
     }
     let list = control(parent, WC_LISTVIEWW, "", style, WINDOW_EX_STYLE(0), number)?;
     let header = header_of(list);
-    // SAFETY: both functions live as long as the program, and Windows lets go of them together with the window
+    listen(list, Some(on_list_message), 0);
+    listen(header, Some(on_header_message), 0);
+    // SAFETY: changes the style of a control of ours
     unsafe {
-        let _ = SetWindowSubclass(list, Some(on_list_message), 1, 0);
-        let _ = SetWindowSubclass(header, Some(on_header_message), 1, 0);
         let fixed = GetWindowLongPtrW(header, GWL_STYLE) | HDS_NOSIZING as isize; // the columns share the width of the window
         SetWindowLongPtrW(header, GWL_STYLE, fixed);
     }
@@ -808,8 +807,8 @@ extern "system" fn on_list_message(
     let list = shown().filter(|list| list.handle == handle);
     match list.and_then(|list| list.on_message(message, wparam.0, lparam)) {
         Some(answer) => LRESULT(answer),
-        // SAFETY: hands the message on as it came
-        None => unsafe { DefSubclassProc(handle, message, wparam, lparam) },
+        // SAFETY: the message as it came
+        None => unsafe { hand_on(handle, Some(on_list_message), message, wparam, lparam) },
     }
 }
 
@@ -821,8 +820,8 @@ extern "system" fn on_header_message(
     _: usize,
     _: usize,
 ) -> LRESULT {
-    // SAFETY: hands the message on as it came
-    let answer = unsafe { DefSubclassProc(handle, message, wparam, lparam) };
+    // SAFETY: the message as it came
+    let answer = unsafe { hand_on(handle, Some(on_header_message), message, wparam, lparam) };
     if message == HDM_LAYOUT
         && let Some(list) = shown()
     {
