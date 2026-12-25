@@ -185,6 +185,7 @@ def gone(file):
 def stick(system):
     """-> a drive with the file system of USB sticks. It lives in a file and goes away afterwards"""
     disk = pathlib.Path(tempfile.gettempdir()) / ('nomangle-%s.vhdx' % system)
+    disk.unlink(missing_ok=True)
     letter = next(one for one in 'RSTUVWXYZ' if not os.path.exists(one + ':\\'))
     diskpart('create vdisk file="%s" maximum=300 type=expandable' % disk, 'select vdisk file="%s"' % disk, 'attach vdisk',
              'create partition primary', 'format fs=%s quick' % system, 'assign letter=%s' % letter)
@@ -192,7 +193,10 @@ def stick(system):
         yield pathlib.Path(letter + ':\\')
     finally:
         diskpart('select vdisk file="%s"' % disk, 'detach vdisk')
-        win.wait('the end of the stick', 30, lambda: gone(disk), 1)                 # somebody may still look at it for a moment
+        try:
+            win.wait('the end of the stick', 10, lambda: gone(disk), 1)
+        except AssertionError:                                                      # Windows Server 2025 lets it go only after minutes
+            say('Windows still holds the file of the stick, so it stays', disk.name)
 
 
 def on_a_stick(_):
