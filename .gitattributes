@@ -1,0 +1,5 @@
+# The tests compare bytes. Git for Windows would change the line ends of every text file, and of the sample files too
+* -text
+# On the project page: the language of the program is Rust. These two folders only prove it
+reference/** linguist-documentation
+vectors/** linguist-documentation

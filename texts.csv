@@ -435,7 +435,7 @@ remove.head,Remove {app} from this PC?,هل تريد إزالة {app} من هذ�
 remove.body,The entry under “Open with” and the settings are deleted. Your CSV files stay as they are.,سيُحذف المدخل من «فتح باستخدام» مع الإعدادات، وتبقى ملفات CSV كما هي.,remove
 remove.keep,Keep the earlier versions of my files ({size}),الإبقاء على النسخ السابقة من ملفاتي ({size}),"remove, box, ticked"
 remove.do,&Remove,إ&زالة,"remove, button"
-remove.open,{file} is still open in Excel. Save and close it first.,الملف {file} ما زال مفتوحًا في إكسل. احفظه وأغلقه أولًا.,remove
+remove.open,{file} is still open in Excel. Save and close it first.,الملف {file} ما زال مفتوحًا في إكسل. احفظه وأغلقه أولًا.,"remove, undo and deleting the copies, while a window of ours has the file"
 remove.pending,{file} has changes that are not written yet.,في {file} تغييرات لم تُحفظ بعد.,remove
 remove.done,{app} is removed. The last step is yours: delete the file {exe}.,أُزيل {app}. بقيت خطوة أخيرة عليك: احذف الملف {exe}.,"remove, afterwards"
 forget.head,Delete all copies of {file}?,حذف كل نُسخ الملف {file}؟,"question after this link, drawn like the one for ""Remove"", without a box"

@@ -47,7 +47,7 @@ fn the_list_and_the_button_follow_the_disk() {
     let (mut cases, mut back) = (0, 0);
     for case in common::lines("17-second-save.jsonl.gz") {
         let disk = rows(&case["disk rows"]);
-        for kind in ["clear", "suggested"] {
+        for kind in ["clear", "suggested", "answered"] {
             let Some(want) = case.get(kind) else { continue };
             let new = rows(&want["rows"]);
             let got = since(&disk, &new, want["open"] != 0);
@@ -124,4 +124,24 @@ fn a_row_that_waits_may_not_lose_what_is_written() {
     );
     assert!(since(&[row(None, "7.10", false)], &[], true).takes_back);
     assert!(since(&disk, &disk, true).is_empty());
+}
+
+#[test]
+fn two_new_columns_with_one_title_are_two_columns() {
+    let names = ColName::new_ones(["note", "size", "note", "note"]);
+    let titles: Vec<_> = names.iter().filter_map(ColName::title).collect();
+    assert_eq!(titles, ["note", "size", "note", "note"]);
+    let row = |first: &str| {
+        vec![Standing {
+            source: Some(1),
+            cells: names
+                .iter()
+                .cloned()
+                .zip([first, "M", "x", "y"].map(String::from))
+                .collect(),
+            waits: false,
+        }]
+    };
+    let got = since(&row("a"), &row("A"), false);
+    assert_eq!(got.changed, [(1, names[0].clone(), "a".into(), "A".into())]);
 }

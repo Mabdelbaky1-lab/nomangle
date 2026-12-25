@@ -94,7 +94,7 @@ def first_start(exe, folder):
 def main():
     words = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     words.add_argument('exe', type=pathlib.Path)
-    words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('tests/data/real-excel/1-utf8-bom-comma-crlf.csv'))
+    words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('vectors/real-excel/1-utf8-bom-comma-crlf.csv'))
     words.add_argument('--no-excel', action='store_true')
     given = words.parse_args()
     folder = win.new_folder('nomangle first')

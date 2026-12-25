@@ -235,6 +235,7 @@ function sheetName(file) {
 
 const key = v => v === null || v === undefined ? '' : JSON.stringify(v)
 const aCode = /^(\+?[0-9]+|(?=.*[0-9])(?=.*[A-Za-z:])[A-Za-z0-9:_\/.-]+)$/      // 0501234567, SKU-0014, 08:30: for the sign "length"
+const barcode = /^-?[0-9]{12,}$/                                      // 12 digits and more, and nothing else
 // the column that names every row differently, with texts or whole numbers, or -1. Empty rows do not count
 const nameColumn = rows => {
   const some = rows.filter(r => r.some(v => v !== null && v !== undefined)), whole = v => typeof v === 'string' || Number.isInteger(v)
@@ -446,6 +447,7 @@ class Facts {                                                        // 9.1
     this.hidden = some(hiddenIn); this.edges = some(t => atEdge.test(t))
     const codes = texts.filter(t => aCode.test(t)).map(t => t.length), usual = codes.length >= 3 && codes.length * 2 >= texts.length ? often(codes) : 0
     this.usual = usual > 4 && codes.filter(n => n === usual).length * 10 >= codes.length * 9 ? usual : 0
+    this.short = this.number || texts.length >= 3 && !any(t => barcode.test(t))
     const fields = table.rows.slice(table.rows.length === 1 ? 0 : table.head + 1).map(r => r.fields[c]).filter(f => f !== undefined), more = (l, f) => l.length ? l.filter(f).length * 2 > l.length : null
     this.emptyQuoted = more(fields.filter(f => f === '' || f === '""'), f => f); this.quoted = more(fields.filter(f => f !== '' && f !== '""' && !table.special.test(textOf(f))), f => f[0] === '"')
   }
@@ -478,7 +480,7 @@ function decide(cell, f, old, title, shift) {                        // an answe
   const first = decideOnce(cell, f, old, title, shift), leads = a => ['new', 'form'].includes(a.lead) && a[a.lead] !== null && a[a.lead] !== undefined
   if (typeof first === 'string' || !leads(first)) return first
   const seen = [first[first.lead]], none = text => ({ ...first, lead: 'keep', form: first.lead === 'form' ? text : first.form })
-  while (seen.length < 6) {
+  while (seen.length < 5) {
     const text = seen.at(-1), then = text === old ? text : decideOnce(['s', text, cell[0] === 's' ? cell[2] : ''], f, old, title, shift)
     if (typeof then !== 'string' && !leads(then)) return none(then.ask === 'word' && then.form || text)
     const next = typeof then === 'string' ? then : then[then.lead]
@@ -1127,7 +1129,7 @@ class Review {
     const names = count(name < 0 ? [] : lines.flatMap(l => l.texts.filter((_, k) => l.from[k] === name)))
     const strange = (t, c) => {
       const f = facts[c], year = f.year(t)
-      return [...f.usual && aCode.test(t) && t.length !== f.usual ? [['length']] : [], ...year && (year < f.years[0] - 10 || year > f.years[1] + 10) ? [['year']] : [], ...atEdge.test(t) && !f.edges ? [['edge']] : []]
+      return [...f.usual && aCode.test(t) && t.length !== f.usual || f.short && barcode.test(t) ? [['length']] : [], ...year && (year < f.years[0] - 10 || year > f.years[1] + 10) ? [['year']] : [], ...atEdge.test(t) && !f.edges ? [['edge']] : []]
     }
     for (const c of out.changed) {
       const a = asNumber(c.old)?.[0], b = asNumber(c.new)?.[0], title = table.titles && c['old row'] === head + 1, x = c.column - 1, add = (...l) => c.look.push(l)
@@ -1330,6 +1332,7 @@ const checks = {
   },
   '10-generated.jsonl.gz': file => packed(here(file), file),
   '16-books.jsonl.gz': file => packed(here(file), file),
+  '18-two-doubts.jsonl.gz': file => packed(here(file), file),
 }
 const more = process.argv[2]                                         // the cases of this file only, made by make_vectors.py --more or books.py
 if (more) packed(more, more); else for (const [file, run] of Object.entries(checks)) run(file)

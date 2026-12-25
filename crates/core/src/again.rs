@@ -15,6 +15,33 @@ pub enum ColName {
     New(String),
 }
 
+impl ColName {
+    /// The names of all new columns of a sheet, from left to right. The second one with the same title is known by title and number,
+    /// or a change in one of the two would be written, and the list would say nothing about it.
+    pub fn new_ones<'a>(titles: impl IntoIterator<Item = &'a str>) -> Vec<ColName> {
+        let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut name = |title: &'a str| {
+            let count = seen.entry(title).or_default();
+            *count += 1;
+            match *count {
+                1 => title.to_owned(),
+                more => format!("{title}\0{more}"), // no cell holds a U+0000
+            }
+        };
+        titles
+            .into_iter()
+            .map(|title| ColName::New(name(title)))
+            .collect()
+    }
+    /// The title of a new column as a person knows it. An old one has its title in the table.
+    pub fn title(&self) -> Option<&str> {
+        match self {
+            ColName::Old(_) => None,
+            ColName::New(name) => name.split('\0').next(),
+        }
+    }
+}
+
 /// One row of a CSV that we wrote or would write. Empty fields are left out: a field that is empty and one that is not there say the same.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Standing {

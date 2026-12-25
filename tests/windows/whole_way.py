@@ -128,7 +128,7 @@ def way(exe, csv, folder, language, pictures, running):
 def main():
     words = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     words.add_argument('exe', type=pathlib.Path)
-    words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('tests/data/real-excel/1-utf8-bom-comma-crlf.csv'))
+    words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('vectors/real-excel/1-utf8-bom-comma-crlf.csv'))
     words.add_argument('--pictures', type=pathlib.Path, default=pathlib.Path('pictures'))
     given, bad = words.parse_args(), 0
     given.pictures.mkdir(parents=True, exist_ok=True)

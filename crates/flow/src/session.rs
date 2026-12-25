@@ -10,13 +10,16 @@ pub enum Event {
     /// A CSV was chosen, dropped, or given by "Open with".
     Open(PathBuf),
     /// The window: a button, an answer or a link, by its number in `page::id`.
-    Press(u16),
-    Tick(bool),
-    Search(String),
+    ///
+    /// The first number of these five is the `turn` of the page on which it happened. When another page stands there now, nothing is done:
+    /// Excel may have saved in between, or the next question may stand there, and the person has not seen what would be written.
+    Press(u32, u16),
+    Tick(u32, bool),
+    Search(u32, String),
     /// The selected line of the list.
-    Select(usize),
+    Select(u32, usize),
     /// One of `Page::choices`.
-    Choose(usize),
+    Choose(u32, usize),
     Language(Lang),
     /// The workbook has other bytes than before. Comes at most once for each save.
     Saved(Vec<u8>),
@@ -38,6 +41,8 @@ pub enum Act {
     Watch(PathBuf),
     Forget,
     PickFile,
+    /// Another window of ours has this CSV already: that one comes to the front, and the workbook with it.
+    GoTo(PathBuf),
     ShowInFolder(PathBuf),
     ShowFolder(PathBuf),
     Copy(String),

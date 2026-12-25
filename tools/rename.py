@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Gives the project another name, in all three spellings, before the first release:  python3 -I tools/rename.py NoMangle SameCSV [FOLDER]
-Texts, file names and folder names. Test files stay as they are: the names in them were made up for tests. Shows what it did."""
+Texts, file names and folder names. In the test files only what the program itself writes: its messages and the names of its files beside
+the CSV. Shows what it did. Afterwards python3 -B -I reference/make_vectors.py makes the other test files again with the new name."""
 import pathlib, subprocess, sys
 
-LEAVE = {'.git', 'target', 'vectors', '__pycache__'}
+LEAVE = {'.git', 'target', '__pycache__'}
+IN_VECTORS = {'README.md', '0-messages.json', '13-commit.json'}
 
 
 def main(old, new, folder='.'):
     root, changed, moved = pathlib.Path(folder), 0, 0
     pairs = [(old, new), (old.lower(), new.lower()), (old.upper(), new.upper())]
-    paths = [p for p in sorted(root.rglob('*'), reverse=True) if not LEAVE & set(p.relative_to(root).parts)]
+    paths = [p for p in sorted(root.rglob('*'), reverse=True) if not LEAVE & set(p.relative_to(root).parts)
+             and ('vectors' not in p.relative_to(root).parts or p.name in IN_VECTORS)]
     for path in paths:
         if path.is_file():
             data = text = path.read_bytes()

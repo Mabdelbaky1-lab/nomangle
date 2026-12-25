@@ -74,6 +74,7 @@ pub enum LookAt {
     Sign,
     High(u64),
     Low(u64),
+    /// Also a barcode in a column that has none: the scanner was read into the wrong cell (`SPEC.md` 4.1, rule 4).
     Length,
     Year,
     Space,

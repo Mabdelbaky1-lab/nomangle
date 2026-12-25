@@ -11,13 +11,19 @@ use serde::{Deserialize, Serialize};
 pub struct Rows {
     pub rules: u32,
     pub sha256: String,
+    /// sha256 of the CSV that was opened when this one was written: the numbers in `lines` are its rows. When another one is open now
+    /// (the person began anew, and Undo went back further than that), this file says nothing about it: `conflict`, `SPEC.md` 5, rule 7.
+    pub opened: String,
     pub lines: Vec<(Option<usize>, usize)>, // first old row and how many follow, or null and how many new ones
+    /// One name for each field of the longest row, in the order of the file (new ones from `ColName::new_ones`). Not only for the titles:
+    /// a change in a field without a title must be in the list too.
     pub columns: Vec<nomangle_core::ColName>,
 }
 
 impl Rows {
     pub fn pack(
         sha256: &str,
+        opened: &str,
         lines: &[Option<usize>],
         columns: Vec<nomangle_core::ColName>,
     ) -> Rows {
@@ -32,6 +38,7 @@ impl Rows {
         Rows {
             rules: 1,
             sha256: sha256.into(),
+            opened: opened.into(),
             lines: runs,
             columns,
         }
@@ -65,7 +72,7 @@ mod tests {
             vec![None],
             (0..100_000).map(Some).collect(),
         ] {
-            let rows = Rows::pack("x", &lines, vec![]);
+            let rows = Rows::pack("x", "y", &lines, vec![]);
             assert_eq!(rows.lines(), lines);
             assert_eq!(
                 serde_json::from_str::<Rows>(&serde_json::to_string(&rows).unwrap()).unwrap(),
@@ -73,9 +80,14 @@ mod tests {
             );
         }
         assert_eq!(
-            Rows::pack("x", &(0..100_000).map(Some).collect::<Vec<_>>(), vec![])
-                .lines
-                .len(),
+            Rows::pack(
+                "x",
+                "y",
+                &(0..100_000).map(Some).collect::<Vec<_>>(),
+                vec![]
+            )
+            .lines
+            .len(),
             1
         );
     }

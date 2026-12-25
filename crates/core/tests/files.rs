@@ -29,6 +29,7 @@ fn every_file_can_be_read() {
         ("15-answers", 20),
         ("16-books", 150),
         ("17-second-save", 500),
+        ("18-two-doubts", 98),
     ] {
         let have = common::lines(&format!("{name}.jsonl.gz")).count();
         assert!(have >= count, "{name}: {have}");

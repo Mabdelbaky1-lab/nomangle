@@ -416,9 +416,9 @@ impl Words {
         let burner = self.pick("Incense burner", "مبخرة");
         let rows = vec![
             self.group("changed.group.first", 3),
-            look(118, soap, "4.50", "450", self.n("why.high", 100)),
+            look(118, soap, "4.50", "450.00", self.n("why.high", 100)),
             look(203, rose, "9.95", "", self.t("why.empty", &[])),
-            look(251, bag, "12.00", "0", self.t("why.zero", &[])),
+            look(251, bag, "12.00", "0.00", self.t("why.zero", &[])),
             self.group("changed.group.rest", 297),
             up(2, self.arabic_coffee(), "32.00", "33.60"),
             up(3, self.dates(), "18.00", "18.90"),

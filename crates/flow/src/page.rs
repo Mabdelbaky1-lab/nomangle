@@ -160,6 +160,8 @@ pub struct List {
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Page {
+    /// Which page of this window it is: one more for each `Act::Show` with other contents. Events carry it back, see `Event`. In `samples` it is 0, so `tests/drawn.rs` sets it to 0 before it compares.
+    pub turn: u32,
     pub name: &'static str, // one of the names in `NAMES`: also the name of its picture
     pub form: Form,
     pub width: u16, // in points at 100 percent. The height comes from what is in it

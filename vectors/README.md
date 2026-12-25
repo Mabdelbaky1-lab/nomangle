@@ -3,7 +3,7 @@
 These files say what the core must do. They have no Windows, no Rust and no Python inside: JSON, a few real workbooks, and texts. Any program in any language can run through them.
 All people, shops, phone numbers and prices are invented.
 
-They are made by `reference/make_vectors.py`, always with the same bytes. **When the text in `CORE.md` and a file here say two different things, the file is right.**
+They were made by a first version of the rules in Python, always with the same bytes. **When the text in `docs/core.md` and a file here say two different things, the file is right.**
 
 ## What each file proves
 
@@ -26,8 +26,10 @@ They are made by `reference/make_vectors.py`, always with the same bytes. **When
 | `14-layout.json` | 8 | widths, hidden columns and the fixed part come back in the next workbook |
 | `15-answers.jsonl.gz` | 20 | answers are remembered by what they are about, after the next save and after sorting |
 | `16-books.jsonl.gz` | 150 | random work in whole workbooks, many things at once, with random answers, seed 2026. The expected result is what the reference says, and the second program says the same |
+| `17-second-save.jsonl.gz` | 576 | the save after a writing: what the list shows against the CSV on the disk, and when the button must be grey |
+| `18-two-doubts.jsonl.gz` | 98 | a second round of attacks, by somebody who did not write the rules, in the form of file 8: two things are wrong with one value, two accidents happened to one column, or a barcode was read into the wrong cell |
 
-About 4.9 MB together.
+About 5.1 MB together.
 
 ## How to read them
 
@@ -48,17 +50,17 @@ The same things look the same everywhere:
 | `rest` | missing: `wait`. `stay`: what is clear is written now |
 | `allowed` | what may happen to columns. Missing: only `added` |
 | `report` | the result: `changed` (row, old row, column, old, new, how, look), `added`, `removed`, `waiting`, `moved`, `questions`, `notes`, `warnings` |
-| `now` in a question | what the person sees for it. For a cell, a row, a column and the titles: `CORE.md`, 10.1 |
+| `now` in a question | what the person sees for it. For a cell, a row, a column and the titles: `docs/core.md`, 10.1 |
 | `damaged` | only in files made with `books.py --damaged`: the part with the damage. There every refusal is as good as another one |
 
 A test compares **the bytes of the new CSV, the questions with their answers, and the changes**. Bytes of an .xlsx are never compared: another zip library packs in another way. Compare the cells instead (`3-cells.json`, and `real-excel/N-same.xlsx`).
 
 ## A second program
 
-    node check.mjs             # files 1 to 10 and 16
+    node check.mjs             # files 1 to 10, 16 and 18
     node check.mjs more.gz     # a file that was made as below
 
-`check.mjs` (run with Node 26, no packages) does the rules a second time in JavaScript: chapters 2 to 4, 6 to 10 and 11.3 of `CORE.md`. It was written from that text, and it shows how to read the files.
+`check.mjs` (run with Node 26, no packages) does the rules a second time in JavaScript: chapters 2 to 4, 6 to 10 and 11.3 of `docs/core.md`. It was written from that text, and it shows how to read the files.
 
 ## More cases
 

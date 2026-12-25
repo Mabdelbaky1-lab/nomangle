@@ -69,5 +69,8 @@ pub trait World: Disk {
     /// The program that Windows opens for .xlsx, by the name that a person knows. `None`: there is none.
     fn program(&self) -> Option<String>;
     fn held(&self, workbook: &Path) -> Held;
+    /// Only one program of ours works on a CSV at a time. True: it is ours now, until `release` or the end of the program. False: another one has it.
+    fn claim(&self, csv: &Path) -> bool;
+    fn release(&self, csv: &Path);
     fn size_of(&self, folder: &Path) -> u64;
 }

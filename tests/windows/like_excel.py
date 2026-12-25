@@ -144,9 +144,12 @@ class NoMangle:
         return [f for f in found if state in (None, f['state'])]
 
     def next(self, state, before, seconds=30):
-        """waits until the log has one more line with this state than before"""
-        return win.wait('"%s" in the log, there is %s' % (state, [s['state'] for s in self.states()]), seconds,
-                        lambda: len(self.states(state)) > before and self.states(state)[-1])
+        """waits until the log has one more line with this state than before, and until the window takes a click: a new page is deaf for
+        half a second, so that nobody answers or writes what he has not seen"""
+        found = win.wait('"%s" in the log, there is %s' % (state, [s['state'] for s in self.states()]), seconds,
+                         lambda: len(self.states(state)) > before and self.states(state)[-1])
+        time.sleep(1)
+        return found
 
     def workbook(self):
         return pathlib.Path(win.wait('the workbook opens', 30, lambda: OPENED.exists() and OPENED.read_text('utf-8').strip()))
@@ -290,8 +293,8 @@ def main():
         return 0
     words = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     words.add_argument('exe', type=pathlib.Path)
-    words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('tests/data/real-excel/1-utf8-bom-comma-crlf.csv'))
-    words.add_argument('--real', type=pathlib.Path, default=pathlib.Path('tests/data/real-excel/1-same.xlsx'), help='saved by the real Excel')
+    words.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('vectors/real-excel/1-utf8-bom-comma-crlf.csv'))
+    words.add_argument('--real', type=pathlib.Path, default=pathlib.Path('vectors/real-excel/1-same.xlsx'), help='saved by the real Excel')
     words.add_argument('--yes-change-this-pc', action='store_true', help='.xlsx files belong to this script while it runs')
     given = words.parse_args()
     if not (os.environ.get('GITHUB_ACTIONS') or given.yes_change_this_pc):
