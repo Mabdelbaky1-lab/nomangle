@@ -20,7 +20,7 @@ fn file_2_fields() {
         common::same(case, &got, &["name", "csv"]);
     }
     println!("{} cases", cases.len());
-    assert!(cases.len() >= 52);
+    assert!(cases.len() >= 54);
 }
 
 #[test]

@@ -345,7 +345,7 @@ class Reference(unittest.TestCase):
             self.assertEqual(opened(text.replace('"', '')), separator)
         for text, result in (('Item;Price\nA;1,50\nB;2,50\nC;"x;3,50\n', ('open-quote', {'line': 4})),    # every comma is a decimal comma
                              ('note;"one\ntwo\n', ','),                                                # no whole row before the quote
-                             ('a,b\n1;"x,2\n3,4\n', ',')):                                             # nothing is open with commas
+                             ('a,b\n1;"x,2\n3,4\n', ','), ('a;b,c\n1;2,3\n4;"x,5\n', ',')):               # nothing is open with commas
             self.assertEqual(opened(text), result, text)
 
     def test_a_question_keeps_the_file_closed(self):

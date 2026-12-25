@@ -47,6 +47,8 @@
 {"name":"a quote that is never closed, and only decimal commas","csv":"Item;Price\nA;1,50\nB;2,50\nC;\"x;3,50\n","refused":"open-quote","facts":{"line":4}},
 {"name":"no whole row before the quote that is never closed","csv":"note;\"one\ntwo\n","separator":",","prefix":"","head":0,"raw":[["note;\"one"],["two"]],"ends":["\n","\n"]},
 {"name":"a quote that is never closed with semicolons, but with commas","csv":"a,b\n1;\"x,2\n3,4\n","separator":",","prefix":"","head":0,"raw":[["a","b"],["1;\"x","2"],["3","4"]],"ends":["\n","\n","\n"]},
+{"name":"as many semicolons as commas, and only with commas every quote is closed","csv":"a;b,c\n1;2,3\n4;\"x,5\n6;7,8\n","separator":",","prefix":"","head":0,"raw":[["a;b","c"],["1;2","3"],["4;\"x","5"],["6;7","8"]],"ends":["\n","\n","\n","\n"]},
+{"name":"tabs, and more semicolons than tabs","csv":"a;b;c\t1\n2;3;4\t5\n","separator":"\t","prefix":"","head":-1,"raw":[["a;b;c","1"],["2;3;4","5"]],"ends":["\n","\n"]},
 {"name":"sep=, then an open quote","csv":"sep=;\r\na;\"b\r\n","refused":"open-quote","facts":{"line":2}},
 {"name":"a line separator of Unicode is a letter","csv":"a,b\r\nx y,2\r\n","separator":",","prefix":"","head":0,"raw":[["a","b"],["x y","2"]],"ends":["\r\n","\r\n"]},
 {"name":"spaces and tabs stay","csv":" a ,\tb\r\n 1 , 2 \r\n","separator":",","prefix":"","head":0,"raw":[[" a ","\tb"],[" 1 "," 2 "]],"ends":["\r\n","\r\n"]},

@@ -11,7 +11,7 @@ They were made by a first version of the rules in Python, always with the same b
 |---|---|---|
 | `0-messages.json` | 26 | every refusal has a code and a plain sentence. `kinds`: the 32 questions in their order |
 | `1-letters.json` | 32 | bytes to text: marks, UTF-8, UTF-16, ten old alphabets with all 256 letters each, and files that must be refused |
-| `2-fields.json` | 52 | text to raw fields: separators, quotes, line breaks in fields, mixed line ends, empty lines, `sep=;` |
+| `2-fields.json` | 54 | text to raw fields: separators, quotes, line breaks in fields, mixed line ends, empty lines, `sep=;` |
 | `3-cells.json` | 55 | field to cell: number or text, why, the form of each cell, files without titles, right to left, names of sheets, the note |
 | `4-numbers.json` | 1,182 | the small functions: number to text and back, rounding, days, forms of cells, texts in XML |
 | `5-decide.json` | 3,384 in 67 blocks | what a changed cell becomes: 31 kinds of columns against 51 kinds of cells |
