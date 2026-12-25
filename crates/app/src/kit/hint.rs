@@ -12,7 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use super::draw::{self, How};
 use super::layout::Font;
 use super::look::Look;
-use super::win32::send_to;
+use super::win32::{outer_style_of, send_to};
 
 struct Hint {
     field: HWND,
@@ -56,7 +56,10 @@ impl Hint {
             self.look.fonts.get(Font::Body),
             draw::colour(self.look.colours.dim),
         );
-        let how = How::Line { to_the_end: false };
+        // Windows does not mirror a field in which somebody types: in an Arabic window it writes from the right in it
+        let how = How::Line {
+            to_the_end: outer_style_of(self.field) & WS_EX_RIGHT.0 != 0,
+        };
         // SAFETY: the page of a window of ours is given back at the end. The cursor blinks by turning colours around, so it has to be away meanwhile
         unsafe {
             let _ = HideCaret(Some(self.field));

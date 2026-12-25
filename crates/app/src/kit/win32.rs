@@ -99,6 +99,11 @@ pub fn style_of(handle: HWND) -> u32 {
     unsafe { GetWindowLongPtrW(handle, GWL_STYLE) as u32 }
 }
 
+pub fn outer_style_of(handle: HWND) -> u32 {
+    // SAFETY: as above
+    unsafe { GetWindowLongPtrW(handle, GWL_EXSTYLE) as u32 }
+}
+
 pub fn text_of(handle: HWND) -> String {
     // SAFETY: Windows writes at most as many letters as there is room for
     unsafe {

@@ -8,7 +8,7 @@ use nomangle_flow::samples;
 use super::*;
 use crate::kit::list;
 use crate::kit::parts::{Kind, wanted};
-use crate::kit::win32::{send_text, send_to, style_of, text_of, window_area};
+use crate::kit::win32::{outer_style_of, send_text, send_to, style_of, text_of, window_area};
 use crate::testing::Patience;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -127,9 +127,16 @@ fn number_of(control: HWND) -> u16 {
 }
 
 fn is_turned(window: HWND) -> bool {
-    // SAFETY: asks for a number
-    let style = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };
-    style & WS_EX_LAYOUTRTL.0 as isize != 0
+    outer_style_of(window) & WS_EX_LAYOUTRTL.0 != 0
+}
+
+/// Windows never mirrors a field in which somebody types. It writes from the right in it, and that looks the same.
+fn is_turned_as(kind: Kind, control: HWND) -> bool {
+    let from_the_right = WS_EX_RIGHT.0 | WS_EX_RTLREADING.0;
+    match kind {
+        Kind::Search => outer_style_of(control) & from_the_right == from_the_right,
+        _ => is_turned(control),
+    }
 }
 
 /// One window goes through all of them, so each page also proves that nothing of the one before it is left.
@@ -373,7 +380,7 @@ fn everything_turns_around_with_the_language_except_an_excerpt() {
             let layout = stage.window.layout();
             for one in wanted(&page, &layout) {
                 assert_eq!(
-                    is_turned(stage.control(one.number)),
+                    is_turned_as(one.kind, stage.control(one.number)),
                     lang == Lang::Ar && one.kind != Kind::Excerpt,
                     "{name}, {}: {one:?}",
                     lang.name()
