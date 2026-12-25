@@ -74,7 +74,7 @@ pub struct Session<W: World> {
     pub world: W,
     w: Words,
     stage: Stage,
-    /// The last one that was shown.
+    /// The last one that was shown, or that of `busy`, which is shown only when the work takes long.
     page: Page,
     /// Where the window stands, as far as we know.
     place: Option<Place>,

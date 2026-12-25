@@ -114,7 +114,7 @@ pub struct File {
 #[derive(Clone)]
 pub struct Settings {
     pub language: Lang,
-    pub region: fn() -> Region,
+    pub region: Rc<dyn Fn() -> Region>,
     pub system_alphabet: Option<Alphabet>,
     /// Opens .xlsx files.
     pub program: Option<String>,
@@ -340,13 +340,13 @@ impl Pc {
     pub fn new() -> Pc {
         let settings = Settings {
             language: Lang::En,
-            region: || Region {
+            region: Rc::new(|| Region {
                 decimal: '.',
                 list: ',',
                 order: DayOrder::MonthDay,
                 sign: '/',
                 letters: Alphabet::Windows(1252),
-            },
+            }),
             system_alphabet: Some(Alphabet::Windows(1252)),
             program: Some(EXCEL.into()),
             knows_who_holds: true,

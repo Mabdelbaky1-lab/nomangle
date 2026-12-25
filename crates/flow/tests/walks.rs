@@ -1,37 +1,69 @@
 //! Three people at work. What they have saved in Excel (`data/walks.jsonl.gz`) goes through the real engine into the list, the questions and the new CSV.
 
+#[allow(dead_code)] // every test file uses other parts of it
+mod fake;
 mod real;
+#[allow(dead_code)]
+mod work;
 
+use std::rc::Rc;
+
+use fake::{DOCUMENTS, Pc};
 use nomangle_core::*;
 use nomangle_flow::folder::Rows;
 use nomangle_flow::listing::Listing;
-use nomangle_flow::texts::{Words, unframed};
+use nomangle_flow::terminal::{self, Command};
+use nomangle_flow::texts::{Words, number, unframed};
 use nomangle_flow::world::Lang;
 use serde_json::{Value, json};
 
 use real::common::{self, report::Way};
 use real::{Save, Seen};
+use work::choose_the_alphabet;
 
 struct Walk {
     facts: Value,
     csv: Vec<u8>,
     note: Note,
+    /// The alphabet that the person has chosen, because the file does not say it.
+    letters: Option<Alphabet>,
 }
 
 fn walks() -> Vec<Walk> {
     let walks = common::lines("../crates/flow/tests/data/walks.jsonl.gz");
     let walk = |facts: Value| {
         let csv = common::bytes_of(&facts, "csv");
+        let letters = serde_json::from_value(facts["letters"].clone()).unwrap();
         let how = Open::First {
             system: None,
-            letters: serde_json::from_value(facts["letters"].clone()).unwrap(),
+            letters,
             separator: None,
         };
         let table = Table::open(csv.clone(), how, &Limits::default());
         let note = table.map_err(|why| why.code()).unwrap().note();
-        Walk { facts, csv, note }
+        Walk {
+            facts,
+            csv,
+            note,
+            letters,
+        }
     };
     walks.map(walk).collect()
+}
+
+/// As it is set in Windows on the PC of this person.
+fn region(facts: &Value) -> Region {
+    let sign = |name: &str| facts[name].as_str().unwrap().chars().next().unwrap();
+    Region {
+        decimal: sign("decimal"),
+        list: sign("list"),
+        order: match facts["dates"].as_str().unwrap() {
+            "dmy" => DayOrder::DayMonth,
+            _ => DayOrder::MonthDay,
+        },
+        sign: sign("sign"),
+        letters: serde_json::from_value(facts["letters"].clone()).unwrap(),
+    }
 }
 
 /// What the window says after one save.
@@ -74,6 +106,30 @@ impl Walk {
 fn new_csv(save: &Value) -> Option<Vec<u8>> {
     let is_there = save["new"].is_string() || save["new64"].is_string();
     is_there.then(|| common::bytes_of(save, "new"))
+}
+
+/// 1,579 cells of Sara, 128 of Huda and 12 of Omar.
+#[test]
+fn check_counts_what_excel_alone_would_have_changed() {
+    for walk in walks() {
+        let file = walk.facts["file"].as_str().unwrap();
+        let csv = format!("{DOCUMENTS}/{file}");
+        let pc = Pc::new();
+        pc.write(&csv, &walk.csv);
+        if let Some(letters) = walk.letters {
+            choose_the_alphabet(&pc, &csv, letters);
+        }
+        let set = walk.facts["region"].clone();
+        pc.set(|settings| settings.region = Rc::new(move || region(&set)));
+
+        let check = Command::Check(csv.into());
+        let said = pc.run(|mut world| terminal::run(&mut world, &check, Lang::En));
+        let (said, code) = said.unwrap();
+        let cells = number(walk.facts["damage"].as_u64().unwrap() as usize);
+        let want = format!("{file}: Excel alone would change at least {cells} cells");
+        assert_eq!(said.lines().nth(1), Some(&*want), "{said}");
+        assert_eq!(code, 0);
+    }
 }
 
 #[test]

@@ -424,7 +424,7 @@ fn a_writing_that_does_not_work_says_why_and_works_later() {
         Cloud, Full, InUse, Network, NoRight, OwnRights, Protected, ReadOnly, SecondName,
     };
 
-    let cases: [(Act, Stop, Trouble); 11] = [
+    let cases: [(Act, Stop, Trouble); 12] = [
         (|pc| pc.open(CSV, "Notes", Hold::Firm), CsvInUse, InUse),
         (|pc| pc.open(CSV, "Notes", Hold::Shut), CsvInUse, InUse),
         (
@@ -452,6 +452,14 @@ fn a_writing_that_does_not_work_says_why_and_works_later() {
         (|pc| pc.guard(DOCUMENTS, Protected), CannotWrite, Protected),
         (|pc| pc.guard(HOME, NoRight), NoBackup, NoRight),
         (|pc| pc.leave_room(Some(5)), NoBackup, Full),
+        (
+            |pc| {
+                pc.open(CSV, "Notes", Hold::Firm);
+                pc.leave_room(Some(5));
+            },
+            NoBackup,
+            Full,
+        ),
     ];
     for (prepare, stop, why) in cases {
         let pc = pc_with_versions();
@@ -465,6 +473,9 @@ fn a_writing_that_does_not_work_says_why_and_works_later() {
         };
         assert_eq!(write(&window, &mut folder, TWO), Err(stopped));
         assert_eq!(pc.about(CSV).unwrap().data, before.data, "{why:?}");
+        // who has the file open is only said when that was the reason
+        let holder = folder.holder(&window, stopped);
+        assert_eq!(holder.is_some(), why == InUse, "{why:?}");
 
         pc.unguard();
         pc.plug_in();

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use nomangle_core::{Disk, Limits, Note, Open, Stop, Table};
+use nomangle_core::{Alphabet, Disk, Limits, Note, Open, Stop, Table};
 use nomangle_flow::folder::{Finished, Folder, Old, Rows, Stopped};
 use nomangle_flow::home::{Fresh, Home, NoWorkbook};
 use nomangle_flow::names;
@@ -109,6 +109,16 @@ pub fn write(world: &Program, folder: &mut Folder, data: &[u8]) -> Result<bool, 
         did: PRICE,
     };
     folder.write(world, &finished)
+}
+
+/// Somebody has opened this CSV in the window and has said with which alphabet it was written.
+pub fn choose_the_alphabet(pc: &Pc, csv: &str, letters: Alphabet) {
+    pc.run(|world| {
+        let mut folder = take(&world, csv).unwrap();
+        folder.card.letters = Some(letters);
+        world.make_folder(&folder.path).unwrap();
+        folder.save(&world).unwrap();
+    });
 }
 
 // ---- PCs to begin with

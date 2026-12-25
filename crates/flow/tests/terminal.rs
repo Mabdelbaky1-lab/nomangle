@@ -301,12 +301,7 @@ fn check_does_not_guess_an_alphabet() {
     assert_eq!(code, 2);
 
     // once she has chosen it in the window, it is known
-    pc.run(|world| {
-        let mut folder = take(&world, CSV).unwrap();
-        folder.card.letters = Some(old);
-        world.make_folder(&folder.path).unwrap();
-        folder.save(&world).unwrap();
-    });
+    choose_the_alphabet(&pc, CSV, old);
     let (said, code) = only_said(&pc, check());
     let form = "2 rows, 2 columns, Windows-1256, semicolon, line ends CRLF";
     assert!(
