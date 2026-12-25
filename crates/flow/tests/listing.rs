@@ -640,6 +640,21 @@ fn a_file_without_names_has_no_empty_column() {
     assert_eq!(read(&page)[1], "4|Price|p4|0|is 0 now");
 }
 
+/// The rows have numbers of their own, and beside them the names that people use.
+#[test]
+fn a_row_is_named_as_people_call_it() {
+    let mut made = Made::new(
+        "shop.csv",
+        "No,Name,Price\n417,Olive,3.00\n418,,4.00\n419,Milk,5.00\n",
+    );
+    (made.name, made.called) = (Some(0), Some(1));
+    made.change(2, Col::Old(2), "3.50");
+    made.change(3, Col::Old(2), "4.50");
+    let lines = read(&listed(&made).page);
+    let expected = ["2|Olive|Price|3.00|3.50", "3|418|Price|4.00|4.50"];
+    assert_eq!(lines, expected, "the second one has no name");
+}
+
 #[test]
 fn a_search_looks_at_whole_cells_and_changes_no_number() {
     let mut made = shop(99);
