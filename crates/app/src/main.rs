@@ -1,16 +1,11 @@
-//! NoMangle for Windows: the window, the files and the shell. What happens after what stands in `nomangle-flow`.
+//! NoMangle for Windows. Everything that it does stands in the library beside this file and in `nomangle-flow`.
 #![cfg_attr(not(test), windows_subsystem = "windows")]
-#![allow(unused)] // START: goes away with the first window
 
 #[cfg(windows)]
-mod files;
-#[cfg(windows)]
-mod kit;
-#[cfg(windows)]
-mod shell;
-
-#[cfg(windows)]
-fn main() {}
+fn main() {
+    let words = std::env::args_os().skip(1);
+    std::process::exit(nomangle_app::start::start(words));
+}
 
 #[cfg(not(windows))]
 fn main() {

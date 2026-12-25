@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import win                                                                          # noqa: E402
 
 OPENED = pathlib.Path(tempfile.gettempdir()) / 'nomangle-test-opened.txt'
-WRITE, LATER, OPEN, SAMPLE, OPEN_WITH = 1, 2, 20, 21, 22                            # the numbers of the buttons, see WINDOWS.md, 4.3
+WRITE, LATER, OPEN, SAMPLE, OPEN_WITH = 1, 2, 20, 21, 22                            # the numbers of the buttons, see `id` in crates/flow/src/page.rs
 
 
 # ---------------------------------------------------------------- the workbook

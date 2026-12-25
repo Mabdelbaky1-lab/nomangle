@@ -15,13 +15,15 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import win                                                                          # noqa: E402
 from like_excel import born, network, rights                                        # noqa: E402
 
 MARK = '[ZoneTransfer]\r\nZoneId=3\r\n'
-IGNORE = 2 | 4                                                                      # REPLACEFILE_IGNORE_MERGE_ERRORS, _ACL_ERRORS
+FLAGS = {0: 'without flags', 4: 'with IGNORE_ACL_ERRORS', 2: 'with IGNORE_MERGE_ERRORS', 6: 'with both IGNORE flags'}
 rows = []
 
 
@@ -110,11 +112,16 @@ def facts(file):
     return found
 
 
-def swapping(top):
-    csv, new, old = files = three(top / 'swap')
+def mark(csv):
+    """what a new file does not have by itself"""
     for stream, words in (('Zone.Identifier', MARK), ('other', 'x')):
         with open('%s:%s' % (csv, stream), 'w') as opened:
             opened.write(words)
+
+
+def swapping(top):
+    csv, new, old = files = three(top / 'swap')
+    mark(csv)
     rights(csv, '/grant', '*S-1-5-32-545:(RX)')
     os.link(str(csv), str(csv.with_name('second name.csv')))
     os.utime(str(csv), (1600000000, 1600000000))
@@ -147,13 +154,14 @@ def in_the_network(top):
     (top / 'share').mkdir()
     here = top / 'share' / 'list.csv'                                               # the same file, not seen through the network
     with network(top / 'share') as share:
-        for how, words in ((0, 'without flags'), (IGNORE, 'with both IGNORE flags')):
+        for how, words in FLAGS.items():
             files = three(share)
+            mark(here)
             rights(here, '/grant', '*S-1-5-32-545:(RX)')
             before = facts(here)
             say('ReplaceFile in a network folder with the right "Change", ' + words, swap(files, how))
             after = facts(here)
-            say('... rights, date of birth', '%s, %s' % tuple('kept' if before[n] == after[n] else 'LOST' for n in ('rights', 'date of birth')))
+            say('... what is lost', ', '.join(name for name in before if before[name] != after[name]) or 'nothing')
         say('Restart Manager, a file in a network folder', holders(files[0]))
         in_the_way(share, 'in a network folder')
 
@@ -162,14 +170,22 @@ def diskpart(*lines):
     page = pathlib.Path(tempfile.gettempdir()) / 'nomangle-diskpart.txt'
     page.write_text('\n'.join(lines) + '\n', 'ascii')
     done = subprocess.run(['diskpart', '/s', str(page)], capture_output=True, timeout=180)
-    if done.returncode:
-        raise OSError('diskpart: ' + done.stdout.decode('ascii', 'replace').strip()[-200:])
+    told = done.stdout.decode('ascii', 'replace').strip()
+    if done.returncode and 'already detached' not in told:                          # then there is nothing left to take away
+        raise OSError('diskpart: ' + told[-200:])
+
+
+def gone(file):
+    with contextlib.suppress(PermissionError):
+        file.unlink()
+    return not file.exists()
 
 
 @contextlib.contextmanager
 def stick(system):
     """-> a drive with the file system of USB sticks. It lives in a file and goes away afterwards"""
     disk = pathlib.Path(tempfile.gettempdir()) / ('nomangle-%s.vhdx' % system)
+    disk.unlink(missing_ok=True)
     letter = next(one for one in 'RSTUVWXYZ' if not os.path.exists(one + ':\\'))
     diskpart('create vdisk file="%s" maximum=300 type=expandable' % disk, 'select vdisk file="%s"' % disk, 'attach vdisk',
              'create partition primary', 'format fs=%s quick' % system, 'assign letter=%s' % letter)
@@ -177,7 +193,10 @@ def stick(system):
         yield pathlib.Path(letter + ':\\')
     finally:
         diskpart('select vdisk file="%s"' % disk, 'detach vdisk')
-        disk.unlink()
+        try:
+            win.wait('the end of the stick', 10, lambda: gone(disk), 1)
+        except AssertionError:                                                      # Windows Server 2025 lets it go only after minutes
+            say('Windows still holds the file of the stick, so it stays', disk.name)
 
 
 def on_a_stick(_):
@@ -224,10 +243,20 @@ def holders(file):
 
 def reading(top):
     in_the_way(top / 'read', 'on this PC')
-    say('Restart Manager, a file on this PC', holders(three(top / 'read')[0]))
+    file = three(top / 'read')[0]
+    say('Restart Manager, a file on this PC', holders(file))
+    say('... with \\\\?\\ in front of its name', holders('\\\\?\\%s' % file))
+    deep = pathlib.Path('\\\\?\\' + str(top)) / ('long ' * 20).strip() / ('path ' * 20).strip() / ('name ' * 20).strip()
+    say('... with %d characters' % len(str(deep)), holders(three(deep)[0]))
 
 
 # ---------------------------------------------------------------- text in two directions
+
+VALUES = ('14-5', '+5%', '-5%', '5%', '-0.50', '+1.5', '14.', '.5', '5-', '$5.00', '(12)', '1,234.50', '2026-12-24', '12:30', '1/2', '+966 11 000 0000',
+          '#VALUE!', 'a-b', 'R&D <a>x</a>', 'list (2).csv')
+MORE_SIGNS = {'U+202A U+200E U+202C': '\u202a\u200e%s\u202c', 'U+202A U+200E U+200E U+202C': '\u202a\u200e%s\u200e\u202c',
+              'U+200E U+202A U+202C U+200E': '\u200e\u202a%s\u202c\u200e'}
+
 
 def text(top):
     right, pictures = 0x20000, top / 'text'                                         # DT_RTLREADING
@@ -243,6 +272,16 @@ def text(top):
     say('In the English line "Price 14-5 now" the signs change', ', '.join(
         n for n in list(signs)[1:] if win.plain('Price %s now' % (signs[n] % '14-5')) != win.plain('Price 14-5 now')) or 'nothing')
 
+    for place, words, how, mirrored in (('in an Arabic line', line, right, False), ('in a line of an Arabic window', line, 0, True),
+                                        ('alone in a cell of an Arabic window', '%s', 0, True)):
+        must = {value: win.plain(words % ('\u202d%s\u202c' % value), how, mirrored=mirrored) for value in VALUES}
+        for name, sign in dict(signs, **MORE_SIGNS).items():
+            wrong = [value for value in VALUES if win.plain(words % (sign % value), how, mirrored=mirrored) != must[value]]
+            say('%s: with %s these are wrong' % (place, name), '  '.join(wrong) or 'none')
+    for number, value in enumerate(VALUES):
+        for name, sign in dict(signs, **MORE_SIGNS, must='\u202d%s\u202c').items():
+            win.plain(line % (sign % value), 0, str(pictures / ('value %02d %s.png' % (number, name))), mirrored=True)
+
     from pictures import arabic_digits
     code = 'import sys; sys.path.insert(0, %r); import win; sys.stdout.buffer.write(win.plain(sys.argv[1]))' % str(pathlib.Path(__file__).resolve().parent)
 
@@ -255,12 +294,136 @@ def text(top):
         say('... with U+206F in front', 'as 123' if new_program('\u206f123') == usual else 'other picture than 123')
 
 
+# ---------------------------------------------------------------- high contrast
+
+def contrast(_):
+    """It is a theme of Windows, and every version has another one. Can a script switch it on, and off again?"""
+    import pictures
+
+    def colours():
+        return ' '.join('%06x' % win.user.GetSysColor(number) for number in (5, 8, 13, 14, 15, 18, 26))
+
+    say('The colours of windows, texts, marked lines, buttons and links', colours())
+    with pictures.high_contrast():
+        say('... in high contrast', colours())
+    say('... afterwards', colours())
+
+
+# ---------------------------------------------------------------- the box to tick in a message of Windows
+
+def controls_of_today():
+    """The library with TaskDialogIndirect. It stands only in version 6 of the controls, and a program has to ask for that one"""
+    t = win.wintypes
+
+    class Context(ctypes.Structure):
+        _fields_ = [('size', win.D), ('flags', win.D), ('source', win.W), ('processor', t.WORD), ('language', t.WORD), ('folder', win.W),
+                    ('resource', win.P), ('application', win.W), ('module', win.H)]
+
+    make, enter, cookie = win.kernel.CreateActCtxW, win.kernel.ActivateActCtx, ctypes.c_size_t()
+    make.restype, make.argtypes, enter.argtypes = win.H, (win.P,), (win.H, win.P)
+    system = os.path.join(os.environ['SystemRoot'], 'System32')
+    wish = Context(ctypes.sizeof(Context), 0xC, os.path.join(system, 'shell32.dll'), 0, 0, system, 124, None, None)     # its own wish for version 6
+    win.need(enter(win.H(make(ctypes.byref(wish))), ctypes.byref(cookie)), 'ActivateActCtx')
+    return ctypes.WinDLL('comctl32')
+
+
+def check_boxes(window, act):
+    """act(element) for every box to tick that a screen reader finds. In a thread of its own, because the window has to go on working meanwhile"""
+    name, kind = (uuid.UUID(one).bytes_le for one in ('ff48dba4-60ef-4201-aa87-54103eef594e', '30cbe57d-d9d0-452a-ab13-7ac5ac4825ee'))
+    ole, automation, whole, wish, found, number = ctypes.WinDLL('ole32'), win.P(), win.P(), win.P(), win.P(), ctypes.c_int()
+    ole.CoInitialize(None)
+    assert ole.CoCreateInstance(name, None, 1, kind, ctypes.byref(automation)) == 0, 'CUIAutomation'
+    win.method(automation, 6, win.H, win.P)(window, ctypes.byref(whole))            # ElementFromHandle
+    win.method(automation, 21, win.P)(ctypes.byref(wish))                           # CreateTrueCondition
+    win.method(whole, 6, ctypes.c_int, win.P, win.P)(4, wish, ctypes.byref(found))  # FindAll, below this element
+    win.method(found, 3, win.P)(ctypes.byref(number))                               # Length
+    for place in range(number.value):
+        one, kind_of_it = win.P(), ctypes.c_int()
+        win.method(found, 4, ctypes.c_int, win.P)(place, ctypes.byref(one))         # GetElement
+        win.method(one, 21, win.P)(ctypes.byref(kind_of_it))                        # ControlType
+        if win.KINDS.get(kind_of_it.value) == 'CheckBox':
+            act(one)
+
+
+def toggle(element):
+    pattern, kind = win.P(), uuid.UUID('94cf8058-9b8d-4ab9-8bfd-4cd0a33c8c70').bytes_le
+    win.method(element, 14, ctypes.c_int, ctypes.c_char_p, win.P)(10015, kind, ctypes.byref(pattern))                   # GetCurrentPatternAs
+    win.method(pattern, 3)()                                                        # Toggle
+
+
+def ticking(_):
+    """A task dialog tells its program when a person ticks its box. What else than the mouse counts as a click there?"""
+    t, heard, steps = win.wintypes, [], []
+    each = ('size L|parent P|module P|flags L|common L|title Z|icon P|head Z|text Z|buttons L|button P|default l|choices L|choice P|chosen l|tick Z|'
+            'more Z|less Z|open Z|small_icon P|small Z|callback P|data P|width L')
+    kinds = {'L': win.D, 'l': ctypes.c_int, 'P': win.P, 'Z': win.W}
+
+    def packed(fields):
+        fields = [(name, kinds[kind]) for name, kind in (one.split() for one in fields.split('|'))]
+        return type('Packed', (ctypes.Structure,), {'_pack_': 1, '_fields_': fields})
+
+    page, button = packed(each), packed('number l|text Z')(50, 'Button')
+    send, focus = win.user.SendMessageW, win.user.GetFocus
+    send.restype, send.argtypes, focus.restype = t.LPARAM, (win.H, t.UINT, t.WPARAM, t.LPARAM), win.H
+
+    def inside(window):
+        found = []
+        win.user.EnumChildWindows(win.H(window), win.EACH(lambda one, _: found.append(one) or True), 0)
+        return found
+
+    def told(way):
+        say('A task dialog, %s: it tells' % way, ', '.join(heard) or 'nothing')
+        heard.clear()
+
+    def story(window):
+        """one step for each time that the box calls, five times a second"""
+        say('The windows inside of a task dialog', ', '.join('%s %r' % (win.kind(one), win.text(one)) for one in inside(window)))
+        for way, on, keyboard in (('ticked with TDM_CLICK_VERIFICATION', 1, 0), ('ticked once more', 1, 0), ('the same with the keyboard', 1, 1)):
+            send(window, 0x0400 + 113, on, keyboard)
+            yield
+            yield
+            told(way)
+        say('... and the keyboard is in', win.kind(focus()) if focus() else 'no window')
+        for message in (0x0100, 0x0101):                                            # the space key goes down and up
+            send(focus(), message, 0x20, 1)
+        yield
+        yield
+        told('the space key')
+        hand = threading.Thread(target=check_boxes, args=(window, toggle), daemon=True)
+        hand.start()
+        for _ in range(25):
+            if hand.is_alive():
+                yield
+        yield
+        told('ticked by a screen reader')
+
+    def notice(window, what, first, *_):
+        if what == 4:                                                               # TDN_TIMER
+            steps[:] = steps or [story(window)]
+            if next(steps[0], 'over') == 'over':
+                send(window, 0x0400 + 102, 2, 0)                                    # TDM_CLICK_BUTTON, Cancel
+        elif what == 8:                                                             # TDN_VERIFICATION_CLICKED
+            heard.append('on' if first else 'off')
+        elif what == 2:                                                             # TDN_BUTTON_CLICKED
+            heard.append('button %d' % first)
+        return 0 if (what, first) == (2, 2) else 1                                  # 0: the box may close
+
+    call = ctypes.WINFUNCTYPE(ctypes.c_long, win.H, t.UINT, t.WPARAM, t.LPARAM, win.P)(notice)
+    flags = 0x8 | 0x10 | 0x800 | 0x8000 | 0x1000000                                 # as in crates/app/src/kit/plain/dialog.rs
+    box = page(size=ctypes.sizeof(page), flags=flags, title='probe', head='Head', text='Text', buttons=1, button=ctypes.addressof(button), tick='Tick',
+               small='Small', callback=ctypes.cast(call, win.P))
+    ticked = win.B()
+    error = controls_of_today().TaskDialogIndirect(ctypes.byref(box), None, None, ctypes.byref(ticked))
+    assert not error, 'TaskDialogIndirect: 0x%08X' % (error & 0xFFFFFFFF)
+    say('... at the end its box is', 'on' if ticked.value else 'off')
+
+
 def main():
     windows_functions()
     top = win.new_folder('nomangle probe')
     version = sys.getwindowsversion()
     say('Windows', '%d.%d.%d, Python %s' % (version.major, version.minor, version.build, sys.version.split()[0]))
-    for part in (tools, swapping, reading, in_the_network, on_a_stick, text):
+    for part in (tools, swapping, reading, in_the_network, on_a_stick, text, contrast, ticking):
         try:
             part(top)
         except Exception as reason:                                                 # one question without an answer does not stop the others

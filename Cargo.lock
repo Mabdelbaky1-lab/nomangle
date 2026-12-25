@@ -338,6 +338,7 @@ dependencies = [
  "lexopt",
  "nomangle-core",
  "nomangle-flow",
+ "sha2",
  "windows",
  "winresource",
 ]

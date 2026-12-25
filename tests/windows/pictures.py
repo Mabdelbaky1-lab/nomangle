@@ -1,4 +1,6 @@
-"""Takes a picture of every window of NoMangle, in English and Arabic, light and dark, at 100, 125, 150 and 200 percent.
+"""Takes a picture of every window of NoMangle, in English and Arabic, light, dark and in high contrast, at 100, 125, 150 and 200 percent.
+And of every page in the plain window: the box of Windows that is there for the day on which our own window cannot be made. On a usual day nobody sees it,
+so nobody would tell us that something is missing there. That is why its words are compared with the words of our own window.
 
     python tests/windows/pictures.py target/release/nomangle-pictures.exe pictures [NAME,NAME]
 
@@ -6,41 +8,78 @@ With names only these windows: quicker while one of them is being made. Without 
 
 nomangle-pictures.exe is made only for this (feature "pictures"): the same windows from the same code, filled with invented data.
 It is not in the download. It knows:  --list (names of the windows)   --check (does every text fit, in both languages, at every size?)
-and NAME --lang en --theme light --scale 100 (shows one window until it is closed).
+and NAME --lang en --theme light --scale 100 (shows one window until it is closed) or NAME --lang en --plain.
 The page index.html shows all pictures side by side, so that one look is enough.
 
-At the end a trap for Arabic PCs: there Windows may draw the digits 123 of a text as Arabic digits. In a list that promises to show what
+Then a trap for Arabic PCs: there Windows may draw the digits 123 of a text as Arabic digits. In a list that promises to show what
 stands in the file, that would be wrong. So the windows are drawn once more on a PC that is set like this, and nothing may be different.
 """
 import contextlib
+import ctypes
 import html
+import itertools
+import os
 import pathlib
+import re
 import struct
 import subprocess
 import sys
 import time
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import win                                                                          # noqa: E402
 
-LOOKS = [('light', 100), ('dark', 100), ('light', 125), ('light', 150), ('light', 200)]
+LOOKS = [('light', 100), ('dark', 100), ('light', 125), ('light', 150), ('light', 200), ('plain', 100)]
+CONTRAST = [('contrast', 100)]                                                      # needs a Windows that is set like this, so they come last
+BOTH = ('en', 'ar')
+
+
+def file_of(name, language, theme, scale):
+    return '%s-%s-%s-%d' % (name, language, theme, scale)
+
+
+def command(exe, name, language, theme, scale):
+    how = ['--plain'] if theme == 'plain' else ['--theme', theme, '--scale', str(scale)]
+    return [str(exe), name, '--lang', language] + how
 
 
 def one(exe, folder, name, language, theme, scale, read=False):
-    """read: also write down what a screen reader gets"""
-    file = '%s-%s-%s-%d' % (name, language, theme, scale)
-    shown = win.start([exe, name, '--lang', language, '--theme', theme, '--scale', scale])
+    """read: also write down what a screen reader gets, and see whether the picture shows what stands on the screen"""
+    file = file_of(name, language, theme, scale)
+    shown = win.start(command(exe, name, language, theme, scale))
+
+    def look():
+        assert shown.running(), '%s ended without a window' % file
+        return next(iter(win.windows(shown.pid)), None)
+
     try:
-        window = win.wait('the window %s' % file, 20, lambda: next(iter(win.windows(shown.pid)), None))
+        window = win.wait('the window %s' % file, 20, look)
         time.sleep(0.4)                                                             # task dialogs fade in
-        win.picture(window, str(folder / (file + '.png')))
+        taken = win.picture(window, str(folder / (file + '.png')))
         if read:
+            same = win.as_on_the_screen(taken)
+            if same < 0.99:
+                print('%s: only %.1f %% of the picture is the same as on the screen' % (file, 100 * same))
+                win.screen(str(folder / ('screen-%s.png' % file)))
             (folder / (file + '.txt')).write_text(win.reader(shown.pid), 'utf-8')
         win.close(window)
         assert shown.end(10) == 0, '%s did not close with the cross' % file
     finally:
         shown.stop()
-    return file
+
+
+def why(exe, name, language, theme, scale):
+    """the same window once more, and this time somebody listens to what the program says, and to what Windows says about its end"""
+    try:
+        told = subprocess.run(command(exe, name, language, theme, scale), capture_output=True, timeout=5)
+    except subprocess.TimeoutExpired:
+        return 'it runs and says nothing'
+    time.sleep(2)                                                                   # Windows writes its report after the end
+    ask = "(Get-WinEvent -MaxEvents 1 -FilterHashtable @{LogName='Application'; ProviderName='Application Error'}).Message"
+    report = subprocess.run(['powershell', '-NoProfile', '-Command', ask], capture_output=True, timeout=60)
+    return 'it ends with %#x and says: %s\nThe last report of Windows: %s' % (
+        told.returncode & 0xFFFFFFFF, (told.stdout + told.stderr).decode('utf-8', 'replace').strip(), report.stdout.decode('utf-8', 'replace').strip())
 
 
 @contextlib.contextmanager
@@ -60,10 +99,64 @@ def arabic_digits():
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, old[name]) if name in old else winreg.DeleteValue(key, name)
 
 
+class HighContrast(ctypes.Structure):
+    _fields_ = [('size', win.D), ('flags', win.D), ('name', win.W)]
+
+
+def is_high_contrast():
+    now = HighContrast(ctypes.sizeof(HighContrast))
+    win.user.SystemParametersInfoW(0x42, now.size, ctypes.byref(now), 0)            # SPI_GETHIGHCONTRAST
+    return bool(now.flags & 1)
+
+
+@contextlib.contextmanager
+def high_contrast():
+    """This Windows draws every button, every box and the edge of every window in high contrast, until the end of the block.
+    A theme is started like a document. The other ways change the colours and not the buttons, or work in one version of Windows only"""
+    import winreg
+    themes = pathlib.Path(os.environ['SystemRoot']) / 'Resources'
+    old = themes / 'Themes' / 'aero.theme'
+    with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes') as key:
+        known = pathlib.Path(winreg.QueryValueEx(key, 'CurrentTheme')[0])
+        old = known if known.exists() else old
+    try:
+        os.startfile(themes / 'Ease of Access Themes' / 'hcblack.theme')
+        win.wait('high contrast', 60, is_high_contrast)
+        time.sleep(3)                                                               # the parts of the theme follow one after the other
+        yield
+    finally:
+        os.startfile(old)
+        win.wait('the end of high contrast', 60, lambda: not is_high_contrast())
+
+
 def careless():
     """123, drawn by a new program that knows nothing of this trap"""
     code = 'import sys; sys.path.insert(0, %r); import win; sys.stdout.buffer.write(win.plain("123"))' % str(pathlib.Path(__file__).resolve().parent)
     return subprocess.run([sys.executable, '-c', code], capture_output=True, timeout=60, check=True).stdout
+
+
+def dots(file):
+    """a picture of `win.png`, line by line"""
+    data = file.read_bytes()
+    begin, wide = data.index(b'IDAT') + 4, 1 + 3 * struct.unpack('>I', data[16:20])[0]
+    raw = zlib.decompress(data[begin:])
+    return [raw[at + 1:at + wide] for at in range(0, len(raw), wide)]
+
+
+def is_the_same(one, other, look):
+    """Beside a round choice Windows leaves half of the width of its own digit 0. So on a PC with other digits these words may stand one dot aside, as they are"""
+    if look != 'plain' or one.read_bytes() == other.read_bytes():
+        return one.read_bytes() == other.read_bytes()
+    one, other = dots(one), dots(other)
+    if [len(line) for line in one] != [len(line) for line in other]:
+        return False
+    for a, b in zip(one, other):
+        if a != b:
+            places = [at for at in range(0, len(a), 3) if a[at:at + 3] != b[at:at + 3]]
+            first, last = places[0], places[-1]
+            if a[first:last] != b[first + 3:last + 3] and b[first:last] != a[first + 3:last + 3]:
+                return False
+    return True
 
 
 def digits(exe, folder, names):
@@ -73,34 +166,59 @@ def digits(exe, folder, names):
     with arabic_digits():
         if careless() == usual:
             return None
-        for name in names:
-            for language in ('en', 'ar'):
-                file = '%s-%s-light-100.png' % (name, language)
-                for _ in range(3):                                                  # the title bar may once be active and once not
-                    one(exe, again, name, language, 'light', 100)
-                    if (again / file).read_bytes() == (folder / file).read_bytes():
-                        break
-                else:
-                    different.append(file)
+        for name, language, look in itertools.product(names, BOTH, ('light', 'plain')):
+            file = file_of(name, language, look, 100) + '.png'
+            for _ in range(3):                                                      # the title bar may once be active and once not
+                one(exe, again, name, language, look, 100)
+                if is_the_same(folder / file, again / file, look):
+                    break
+            else:
+                different.append(file)
     return different
 
 
 def too_small(folder, names):
     """-> the pictures that did not grow with the scale: Windows has cut the window down to the size of the screen"""
     def size(name, language, scale):
-        with open(folder / ('%s-%s-light-%d.png' % (name, language, scale)), 'rb') as file:
+        with open(folder / (file_of(name, language, 'light', scale) + '.png'), 'rb') as file:
             return struct.unpack('>II', file.read(24)[16:])
 
     found = []
     for name in names:
-        for language in ('en', 'ar'):
+        for language in BOTH:
             with contextlib.suppress(FileNotFoundError):                            # that window is a mistake of its own already
                 usual = size(name, language, 100)
                 for scale in (125, 150, 200):
                     wide, high = size(name, language, scale)
                     if wide < usual[0] * scale / 100 - 8 or high < usual[1] * scale / 100 * 0.85:       # one line less is all right
-                        found.append('%s-%s-light-%d' % (name, language, scale))
+                        found.append(file_of(name, language, 'light', scale))
     return found
+
+
+SIGNS = dict.fromkeys(map(ord, '\u200e\u200f\u202a\u202b\u202c\u206f'))           # nobody sees them: they only say in which direction a text runs
+
+
+def told(file):
+    """everything that a screen reader finds in a window above its title bar: kind, words, number and note"""
+    text = re.sub('&+', '&', file.read_text('utf-8').translate(SIGNS))              # for "&&" on a button of Windows a reader gets both, "&" and "&&"
+    return re.findall(r'^ *(\w+) "(.*?)" id=(.*?)(?: key)?(?: help="(.*?)")?$', text.split('  TitleBar "')[0], re.M | re.S)
+
+
+def lost(folder, name, language):
+    """-> the words of our own window that the plain one does not show"""
+    ours, plain = (told(folder / (file_of(name, language, look, 100) + '.txt')) for look in ('light', 'plain'))
+    there = '\n'.join('%s\n%s' % (words, note) for _, words, _, note in plain)
+
+    def is_there(line):
+        return line.strip() in there or '\u26a0 ' + line.split(' ')[-1] in there    # "not clear 12" is a sign there, and 12
+
+    only_for_a_reader = {words for kind, words, _, _ in ours if kind in ('List', 'Header', 'ComboBox', 'Edit')}
+    lines = []
+    for _, words, number, note in ours:
+        if words not in only_for_a_reader and number != 'DropDown':
+            words = words[:len(words) - len(note)].rstrip('. ') if note else words
+            lines += words.split('\n') + [note]
+    return [line for line in lines if not is_there(line)]
 
 
 def page(folder, names):
@@ -108,9 +226,9 @@ def page(folder, names):
     rows = []
     for name in names:
         rows.append('<h2>%s</h2><div>' % html.escape(name))
-        for theme, scale in LOOKS:
-            for language in ('en', 'ar'):
-                file = '%s-%s-%s-%d.png' % (name, language, theme, scale)
+        for theme, scale in LOOKS + CONTRAST:
+            for language in BOTH:
+                file = file_of(name, language, theme, scale) + '.png'
                 if (folder / file).exists():
                     rows.append('<figure><img src="%s" loading="lazy" style="zoom:%.3f" alt=""><figcaption>%s, %s, %d %%</figcaption></figure>' % (
                         file, 100 / scale, language, theme, scale))
@@ -118,6 +236,30 @@ def page(folder, names):
     (folder / 'index.html').write_text(
         '<!doctype html><meta charset="utf-8"><title>NoMangle, all windows</title><style>body{font:14px "Segoe UI",sans-serif;margin:24px;background:#dfe5ec}'
         'div{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}figure{margin:0}figcaption{color:#444;padding:4px 0}</style>\n' + '\n'.join(rows), 'utf-8')
+
+
+def take(exe, folder, names, looks):
+    """-> how many pictures are missing because their window could not be shown"""
+    bad = in_a_row = 0
+    for name in names:
+        wrong = 0
+        for (theme, scale), language in itertools.product(looks, BOTH):
+            try:
+                one(exe, folder, name, language, theme, scale, read=(theme, scale) in (('light', 100), ('plain', 100)))
+            except (AssertionError, OSError) as reason:
+                wrong += 1
+                file = file_of(name, language, theme, scale)
+                print('WRONG: %s: %s' % (file, reason))
+                win.screen(str(folder / ('wrong-%s.png' % file)))
+                print(why(exe, name, language, theme, scale))
+                if wrong == 2:
+                    print('The other pictures of this window are not worth the time')
+                    break
+        bad, in_a_row = bad + wrong, in_a_row + 1 if wrong else 0
+        if in_a_row == 3:
+            print('Three windows in a row: the others are not worth the time')
+            break
+    return bad
 
 
 def main():
@@ -131,20 +273,16 @@ def main():
     wanted = [name for name in ','.join(sys.argv[3:]).split(',') if name]
     assert set(wanted) <= set(names), 'no such window: %s' % ', '.join(set(wanted) - set(names))
     names = wanted or names
-    for name in names:
-        for theme, scale in LOOKS:
-            for language in ('en', 'ar'):
-                try:
-                    one(exe, folder, name, language, theme, scale, read=(theme, scale) == ('light', 100))
-                except (AssertionError, OSError) as reason:
-                    bad += 1
-                    print('WRONG: %s %s %s %d: %s' % (name, language, theme, scale, reason))
-                    win.screen(str(folder / ('wrong-%s-%s-%s-%d.png' % (name, language, theme, scale))))
-    page(folder, names)
+    bad += take(exe, folder, names, LOOKS)
     for file in too_small(folder, names):
         bad += 1
         print('WRONG: %s is smaller than it must be. A window larger than the screen has to say so in WM_GETMINMAXINFO' % file)
-    print('%d pictures of %d windows' % (len(list(folder.glob('*-[ld]*-*.png'))), len(names)))
+    for name, language in itertools.product(names, BOTH):
+        with contextlib.suppress(FileNotFoundError):                                # a missing window is a mistake of its own already
+            gone = lost(folder, name, language)
+            if gone:
+                bad += 1
+                print('WRONG: the plain window of %s, %s, does not show: %s' % (name, language, ' | '.join(gone)))
     if not bad:
         wrong = digits(exe, folder, names)
         if wrong is None:
@@ -152,6 +290,15 @@ def main():
         else:
             print('With Arabic digits switched on in Windows: ' + ('nothing changes' if not wrong else 'WRONG, other digits in ' + ', '.join(wrong)))
             bad = len(wrong)
+    try:
+        with high_contrast():
+            bad += take(exe, folder, names, CONTRAST)
+    except (AssertionError, OSError) as reason:
+        bad += 1
+        print('WRONG: high contrast: %s' % reason)
+    page(folder, names)
+    made = [file_of(name, language, *look) for name in names for look in LOOKS + CONTRAST for language in BOTH]
+    print('%d of %d pictures of %d windows' % (sum((folder / (file + '.png')).exists() for file in made), len(made), len(names)))
     return 1 if bad else 0
 
 
