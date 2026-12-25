@@ -5,6 +5,15 @@ use std::path::{Path, PathBuf};
 use nomangle_core::{Note, Remembered, Since, Standing};
 use serde::{Deserialize, Serialize};
 
+/// Where the window stood last time, in points of the whole desktop. The window asks Windows whether this place still exists.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Place {
+    pub left: i32,
+    pub top: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
 /// `rows-<16 letters of sha256>.json`: which rows a CSV has that we wrote. Numbers, and the titles of new columns.
 /// The CSV on the disk is found by its sha256, so this file can never belong to another version.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]

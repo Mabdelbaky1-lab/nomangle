@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::folder::Place;
 use crate::page::Page;
 use crate::world::{Lang, World};
 
@@ -21,7 +22,8 @@ pub enum Event {
     /// One of `Page::choices`.
     Choose(u32, usize),
     Language(Lang),
-    /// The workbook has other bytes than before. Comes at most once for each save.
+    /// The workbook has other bytes than before. Comes at most once for each save, and only when the file is whole (`Refused::try_again` of the
+    /// core says when it is not). Not whole for ten seconds: it comes as it is, so the window can say it.
     Saved(Vec<u8>),
     /// Nobody has the workbook open any more.
     Closed,
@@ -29,6 +31,10 @@ pub enum Event {
     Look,
     /// Windows could not start a program for the workbook.
     NotOpened(i32),
+    /// The program for the workbook has not answered for ten seconds.
+    NoAnswer,
+    /// The person has moved the window or changed its size.
+    Moved(Place),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -45,9 +51,15 @@ pub enum Act {
     GoTo(PathBuf),
     ShowInFolder(PathBuf),
     ShowFolder(PathBuf),
+    /// Opens a file of ours as a double click would: `licences.txt`.
+    OpenText(PathBuf),
     Copy(String),
-    OpenWith(bool),
+    /// The window speaks this language from now on and begins at its side. Always the first act of a session.
     Language(Lang),
+    /// The window goes to the place where the person had it last time. Without this act it chooses one.
+    MoveTo(Place),
+    /// The keyboard goes back to the program that had it before the person clicked here. Our window stays above it.
+    BackToExcel,
     Minimise,
     /// The window goes away and the program ends with this number: 0 done, 1 wrong command, 2 nothing touched, 3 unexpected, 4 changes not written.
     End(i32),
@@ -59,7 +71,8 @@ pub struct Session<W: World> {
 }
 
 impl<W: World> Session<W> {
-    pub fn new(world: W) -> Session<W> {
+    /// `lang`: what stands behind `--lang`, for this one start.
+    pub fn new(world: W, lang: Option<Lang>) -> Session<W> {
         Session { world }
     }
     /// The first window, when no file was given.
@@ -67,6 +80,10 @@ impl<W: World> Session<W> {
         todo!()
     }
     pub fn on(&mut self, event: Event) -> Vec<Act> {
+        todo!()
+    }
+    /// What the window shows when this event needs longer than one second. Asked before `on`, which may take half a minute.
+    pub fn busy(&self, event: &Event) -> Option<Page> {
         todo!()
     }
     /// The same page in the other language, without doing anything again.
