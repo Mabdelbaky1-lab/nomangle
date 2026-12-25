@@ -18,6 +18,7 @@ use super::layout::{Area, Part, Scale};
 use super::list::{self, After};
 use super::look::Look;
 use super::parts::{Kind, Wanted};
+use super::speech;
 use super::theme::Theme;
 use super::tip::Tip;
 use super::win32::{client_area, control, send, send_text, send_to, style_of, window_area};
@@ -130,6 +131,7 @@ fn create(around: &Around, wanted: Wanted) -> Result<Control> {
         tip: RefCell::default(),
     };
     made.dress(around.look);
+    made.is_heard();
     made.fill(around, true);
     Ok(made)
 }
@@ -148,6 +150,9 @@ fn change(around: &Around, mut known: Control, new: Wanted) -> Control {
     }
     if around.is_new_look || old.font != known.wanted.font {
         known.dress(around.look);
+    }
+    if old.heard != known.wanted.heard {
+        known.is_heard();
     }
     known.fill(around, is_new_text);
     known
@@ -174,6 +179,12 @@ impl Control {
         };
         // SAFETY: only names. Without them the control stays as Windows draws it for everybody
         let _ = unsafe { SetWindowTheme(self.handle, theme, PCWSTR::null()) };
+    }
+
+    fn is_heard(&self) {
+        if let Some(words) = &self.wanted.heard {
+            speech::name(self.handle, words);
+        }
     }
 
     /// What stands in the control besides its text. What is right already is not drawn again.
@@ -211,7 +222,11 @@ impl Control {
             .and_then(|list| list.search.as_deref());
         let hint = hint.unwrap_or_default();
         hint::show(self.handle, around.look, hint);
-        super::speech::name(self.handle, hint);
+        speech::name(self.handle, hint);
+    }
+
+    pub fn is_a_button(&self) -> bool {
+        matches!(self.wanted.kind, Kind::Button | Kind::Answer)
     }
 
     fn is_default(&self, is_main: bool, usual: i32, default: i32) {
@@ -278,7 +293,7 @@ impl Control {
             true => texts::text("a11y.list", around.lang, &[]),
             false => page.headline.clone(),
         };
-        super::speech::name(self.handle, &name);
+        speech::name(self.handle, &name);
         let tip = around.tip(self.handle, Area::default(), "");
         let unclear = texts::text("a11y.unclear", around.lang, &[]);
         let look = around.look.clone();

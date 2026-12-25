@@ -54,9 +54,9 @@ fn somebody_listens() -> bool {
     }
 }
 
-/// The name of a control that has no text of its own: the list and the search box.
+/// What is said for a control, whatever Windows itself would make of its text.
 pub fn name(control: HWND, name: &str) {
-    // SAFETY: COM is started by the thread of the window. Without this name a reader says "list"
+    // SAFETY: COM is started by the thread of the window. When it fails, a reader says "list" for a list, and for the others their text without an `&`
     unsafe {
         let names: windows::core::Result<IAccPropServices> =
             CoCreateInstance(&CAccPropServices, None, CLSCTX_INPROC_SERVER);

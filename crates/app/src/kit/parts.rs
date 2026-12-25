@@ -26,6 +26,8 @@ pub struct Wanted {
     pub kind: Kind,
     pub number: u16,
     pub text: String,
+    /// What a screen reader says instead of the text.
+    pub heard: Option<String>,
     pub font: Font,
     pub enabled: bool,
 }
@@ -65,6 +67,7 @@ fn of(page: &Page, part: Part) -> Wanted {
         kind,
         number: number_of(page, part),
         text,
+        heard: heard(page, part),
         font,
         enabled: is_enabled(page, part),
     }
@@ -131,6 +134,20 @@ fn is_enabled(page: &Page, part: Part) -> bool {
         Part::Button(at) => page.buttons.get(at).is_none_or(|button| button.enabled),
         Part::Foot(at) => page.foot.get(at).is_none_or(|button| button.enabled),
         _ => true,
+    }
+}
+
+/// The words of a part that can hold a value of the person, as the others see them. Windows would leave out an `&`, and the note of an answer.
+fn heard(page: &Page, part: Part) -> Option<String> {
+    match part {
+        Part::Answer(at) => page.answers.get(at).map(|answer| match &*answer.note {
+            "" => answer.text.clone(),
+            note => format!("{}. {note}", answer.text),
+        }),
+        _ if is_words(part) || matches!(part, Part::Choice(_)) => {
+            text_of(page, part).map(|(_, text)| text)
+        }
+        _ => None,
     }
 }
 
@@ -212,6 +229,24 @@ mod tests {
             .into_iter()
             .find(|one| one.kind == Kind::Label && one.text.contains("<a>x</a>"));
         assert!(old.is_some_and(|label| label.text.contains("R&D <a>x</a> {n}"))); // a label is told to leave every sign as it is
+    }
+
+    #[test]
+    fn whoever_hears_the_window_hears_what_the_others_see() {
+        let hard = all(&samples::hard(Lang::En)).into_iter();
+        let heard: Vec<String> = hard.filter_map(|one| one.heard).collect();
+        let hears = |words: &str| heard.iter().filter(|text| text.contains(words)).count();
+        assert_eq!(hears("R&D <a>x</a> {n}"), 2, "{heard:?}"); // the line and its answer
+        assert_eq!(hears("&&5% \"a\\nb\""), 2, "{heard:?}");
+        assert_eq!(hears("&&&"), 0, "{heard:?}");
+
+        let page = samples::page("first", Lang::En).expect("a page");
+        let mut all = all(&page).into_iter();
+        let open = all.find(|one| one.number == id::OPEN);
+        let heard = open.and_then(|one| one.heard).expect("words");
+        let answer = &page.answers[0];
+        assert!(heard.starts_with(&answer.text) && heard.ends_with(&answer.note));
+        assert!(!answer.note.is_empty(), "this test cannot fail");
     }
 
     #[test]
