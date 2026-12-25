@@ -140,6 +140,7 @@ struct FileType {
 
 /// On the thread of the window. `None`: the person has changed their mind.
 pub fn choose_csv(window: HWND, lang: Lang) -> io::Result<Option<PathBuf>> {
+    let _com = numbered(Com::start())?;
     numbered(chosen(window, Words(lang)))
 }
 
@@ -214,8 +215,95 @@ pub fn show_in_folder(file: &Path) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+    use std::time::Duration;
+
+    use windows::Win32::UI::Controls::CBEM_GETEDITCONTROL;
+
     use super::*;
-    use crate::testing::Folder;
+    use crate::kit::win32::{first_window, send, send_text, text_of};
+    use crate::testing::{Folder, Screen, windows_of};
+
+    // The parts of the dialog: `cmb13` and `cmb1` in `Dlgs.h`
+    const NAME: i32 = 1148;
+    const KINDS: i32 = 1136;
+
+    /// `does`: what somebody does with the dialog, again and again until it is gone, because it does not listen in its first moment.
+    /// -> the file, and what the dialog calls the kinds of files
+    fn asked(lang: Lang, does: impl Fn(HWND) + Send + 'static) -> (Option<PathBuf>, String) {
+        let title = Words(lang).t("shell.dialog", &[]);
+        let person = thread::spawn(move || {
+            let mut kinds = String::new();
+            loop {
+                thread::sleep(Duration::from_millis(300));
+                let mut windows = windows_of(std::process::id()).into_iter();
+                match windows.find(|window| text_of(*window) == title) {
+                    Some(dialog) => {
+                        let known = text_of(part(dialog, KINDS));
+                        if !known.is_empty() {
+                            kinds = known;
+                            does(dialog);
+                        }
+                    }
+                    None if kinds.is_empty() => {} // it is still on its way
+                    None => return kinds,
+                }
+            }
+        });
+        let chosen = choose_csv(HWND::default(), lang).unwrap();
+        (chosen, person.join().unwrap())
+    }
+
+    fn part(dialog: HWND, number: i32) -> HWND {
+        // SAFETY: asks for a handle
+        unsafe { GetDlgItem(Some(dialog), number) }.unwrap_or_default()
+    }
+
+    /// The dialog belongs to Windows. Only a real one can say that it has understood our title and our kinds of files.
+    #[test]
+    fn the_dialog_of_windows_gives_back_what_the_person_has_chosen() {
+        let (_screen, folder) = (Screen::mine(60), Folder::new("choose"));
+        let csv = folder.0.join("prices.csv");
+        std::fs::write(&csv, "Item,Price\n").unwrap();
+        let name = csv.display().to_string();
+        let (chosen, kinds) = asked(Lang::En, move |dialog| {
+            let field = send(part(dialog, NAME), CBEM_GETEDITCONTROL, 0, 0);
+            send_text(HWND(field as *mut _), WM_SETTEXT, 0, &name);
+            send(dialog, WM_COMMAND, IDOK.0 as usize, 0);
+        });
+        assert_eq!(chosen, Some(csv));
+        assert!(kinds.starts_with("CSV files"), "{kinds}"); // Windows may write the ends of the names behind it
+
+        let (chosen, kinds) = asked(Lang::Ar, |dialog| {
+            send(dialog, WM_COMMAND, IDCANCEL.0 as usize, 0);
+        });
+        assert_eq!(chosen, None);
+        assert!(kinds.starts_with("ملفات CSV"), "{kinds}");
+    }
+
+    #[test]
+    fn a_file_is_shown_in_its_folder() {
+        let (_screen, folder) = (Screen::mine(60), Folder::new("show"));
+        let csv = folder.0.join("prices.csv");
+        std::fs::write(&csv, "Item,Price\n").unwrap();
+        show_in_folder(&csv).unwrap();
+        let name = folder.0.file_name().unwrap().to_string_lossy();
+        // SAFETY: asks for a number
+        let is_seen = |window| unsafe { IsWindowVisible(window) }.as_bool();
+        let explorer =
+            || first_window(|window| is_seen(window) && text_of(window).contains(&*name));
+        let window = loop {
+            match explorer() {
+                Some(window) => break window,
+                None => thread::sleep(Duration::from_millis(100)),
+            }
+        };
+        // SAFETY: a message without anything in it
+        unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+        while explorer().is_some() {
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
 
     #[test]
     fn a_place_that_does_not_stay_is_noticed() {
