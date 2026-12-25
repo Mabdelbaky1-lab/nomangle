@@ -38,13 +38,17 @@ pub fn form(n: usize, lang: Lang) -> &'static str {
 /// What nobody would see is made visible first: so no value can close its frame, and no name of a file can turn itself around.
 /// These are the old signs, because Windows draws the newer U+2068 and U+2069 as boxes. They are for the eye only: never in a CSV, a name or a copied list.
 pub fn isolated(value: &str) -> String {
-    const LINE_ENDS: [char; 3] = ['\u{85}', '\u{2028}', '\u{2029}']; // a line break as well, and `visible` leaves them
-    let shown = nomangle_core::visible(value).replace(LINE_ENDS, "⏎");
+    let shown = nomangle_core::visible(value);
     let open = match runs_from_the_right(&shown) {
         true => '\u{202b}',
         false => '\u{202a}',
     };
     format!("{open}{shown}\u{202c}")
+}
+
+/// A value from the file inside a sentence: as in the list, a long one is cut after 60 characters.
+pub fn shown(value: &str) -> String {
+    isolated(&nomangle_core::short(&nomangle_core::visible(value)))
 }
 
 /// A sentence without the signs of [`isolated`]: for a cell of a list, for what is copied, and for an English line in a terminal. In a value nothing is lost,
@@ -122,6 +126,12 @@ fn filled(template: &str, lang: Lang, values: &[(&str, &str)]) -> String {
     out
 }
 
+/// The names between `{` and `}`.
+fn holes(template: &str) -> impl Iterator<Item = &str> {
+    let parts = template.split('{').skip(1);
+    parts.filter_map(|part| Some(part.split_once('}')?.0))
+}
+
 fn template_app(lang: Lang) -> &'static str {
     template("app.name", lang)
 }
@@ -192,6 +202,19 @@ impl Words {
     /// A sentence with a link.
     pub fn link(self, key: &str, values: &[(&str, &str)], id: u16) -> Text {
         line(key, self.0, values, id)
+    }
+    /// The same sentence without its link: what the link would do cannot be done now.
+    pub fn without_link(self, key: &str, values: &[(&str, &str)]) -> Text {
+        let whole = template(key, self.0);
+        let before = whole.split("<a>").next().unwrap_or(whole);
+        Text::plain(filled(before.trim_end(), self.0, values))
+    }
+    /// `None`: one of its values is missing. For a sentence that a window can do without.
+    pub fn maybe(self, key: &str, values: &[(&str, &str)]) -> Option<String> {
+        let is_known = |name| name == "app" || values.iter().any(|(known, _)| *known == name);
+        holes(template(key, self.0))
+            .all(is_known)
+            .then(|| self.t(key, values))
     }
     pub fn app(self) -> String {
         self.t("app.name", &[])
@@ -330,6 +353,39 @@ mod tests {
     fn a_sentence_without_frames_still_says_every_sign_of_the_value() {
         let sentence = text("ask.old", Lang::En, &[("old", &isolated("a\u{202c}b"))]);
         assert_eq!(unframed(&sentence), "In the file: a<U+202C>b");
+    }
+
+    #[test]
+    fn a_long_value_is_cut_inside_of_its_frame() {
+        let long = format!("{}\u{202c}", "ق".repeat(80));
+        let framed = shown(&long);
+        assert!(framed.starts_with('\u{202b}') && framed.ends_with("...\u{202c}"));
+        assert_eq!(framed.chars().count(), 62);
+        assert_eq!(shown(" 14-5"), isolated(" 14-5"));
+    }
+
+    #[test]
+    fn a_sentence_that_misses_a_value_is_not_said() {
+        let w = Words(Lang::En);
+        let why = |values| w.maybe("q.maybe-date.why", values);
+        assert_eq!(why(&[("new", "46380")]), None);
+        let both = [("new", "46380"), ("date", "2026-12-24")];
+        assert!(why(&both).is_some_and(|why| why.contains("46380 stands for 2026-12-24")));
+        assert!(
+            w.maybe("remove.head", &[]).is_some(),
+            "the name of the program is always known"
+        );
+    }
+
+    #[test]
+    fn a_sentence_can_stand_without_its_link() {
+        for (lang, sentence) in [
+            (Lang::En, "The rows are written in the new order."),
+            (Lang::Ar, "سيُحفظ الترتيب الجديد أيضًا."),
+        ] {
+            let text = Words(lang).without_link("changed.sorted.new", &[]);
+            assert_eq!((text.text.as_str(), text.link), (sentence, None));
+        }
     }
 
     #[test]
