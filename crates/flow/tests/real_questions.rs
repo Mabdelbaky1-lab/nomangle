@@ -1,16 +1,20 @@
 //! Every question that the real engine asks about the workbooks in `vectors/`: the window for it, and that each answer writes what it says.
 
+#[path = "../../core/tests/excel/mod.rs"]
+mod excel;
 mod real;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use nomangle_core::*;
 use nomangle_flow::asking::{self, Ask};
+use nomangle_flow::folder::Rows;
 use nomangle_flow::page::{Page, id};
 use nomangle_flow::texts::{Words, unframed};
 use nomangle_flow::world::Lang;
+use serde_json::{Value, json};
 
-use real::{Read, Seen};
+use real::{Read, Save, Seen, common};
 
 /// The windows of one question, and what each of its answers says to the engine.
 struct Asked {
@@ -141,5 +145,103 @@ fn check_the_answer(
     assert_eq!(&first.text, writes, "{what}");
     if let Some(writes) = writes {
         check_the_words(asked, number, writes, &what);
+    }
+}
+
+/// A CSV with these values in its second column, and in Excel this cell was typed over the last one.
+fn typed_over(values: &str, cell: Value) -> Save {
+    let values: Vec<&str> = values.split(' ').collect();
+    let rows = (1..).zip(&values);
+    let rows: String = rows
+        .map(|(number, value)| format!("A{number},\"{value}\"\n"))
+        .collect();
+    let csv = format!("no,value\n{rows}").into_bytes();
+    let table = common::table(&csv).map_err(|why| why.code()).unwrap();
+    let last = values.len() + 1;
+    let mut sheet: Vec<Value> = (1..last).map(|row| json!(row)).collect();
+    sheet.push(json!([last, {"2": cell}]));
+    let note = table.note();
+    Save {
+        file: "orders.csv".into(),
+        workbook: excel::after_work(&table, &sheet, &excel::unmoved(&table)),
+        disk: csv.clone(),
+        rows: Rows::opened(&note),
+        csv,
+        note,
+    }
+}
+
+/// What the window of the only question says about it.
+fn said_about(save: &Save, kind: Kind) -> Vec<String> {
+    save.look(Answers::Given(&[]), Rest::Stay, |seen| {
+        let kinds: Vec<Kind> = seen.asks.iter().map(|ask| ask.question.kind).collect();
+        assert_eq!(kinds, [kind]);
+        let page = asking::page(Words(Lang::En), seen.facts, seen.asks, 0, 0, false);
+        let lines = page.unwrap().lines;
+        lines.iter().map(|line| unframed(&line.text)).collect()
+    })
+}
+
+/// Texts and numbers that were typed over the last of these values, and the reason that the window gives for its question.
+#[test]
+fn a_reason_is_true_for_the_column_that_it_names() {
+    let text = |typed: &str| json!(["s", typed]);
+    let number = |typed: &str| json!(["n", typed]);
+    let numbers_or_dates = "All other values there are numbers or dates.";
+    let different = "The other values there look different.";
+    let zeros = "Other values in this column have 3 digits.";
+    let comma = "Other numbers in this column have a comma.";
+    let far = "It is more than ten times as large as the largest value in this column so far.";
+    for (values, cell, kind, why) in [
+        ("4.19 0.34 53.94", text("n/a"), Kind::Word, numbers_or_dates),
+        (
+            "24/12/2026 31/12/2026",
+            text("soon"),
+            Kind::Word,
+            numbers_or_dates,
+        ),
+        (
+            "(12.50) 80.00 75.25",
+            number("-80"),
+            Kind::Word,
+            numbers_or_dates,
+        ),
+        ("4.19 0.34 - 53.94 0.35", text("?"), Kind::Word, different),
+        ("more more less", number("5"), Kind::Word, different),
+        ("0x1F 0x2A 0x3B", number("0"), Kind::Word, different),
+        ("007 012 1234", number("9"), Kind::Zeros, zeros),
+        (
+            "1,234.50 900.00 2,500.00",
+            number("1500000"),
+            Kind::Comma,
+            comma,
+        ),
+        ("5.00 12.50 7.10", number("-1250"), Kind::Far, far),
+    ] {
+        let lines = said_about(&typed_over(values, cell), kind);
+        assert_eq!(lines.last().map(String::as_str), Some(why), "{values}");
+    }
+}
+
+/// The engine does not say how many decimals it has expected, so the window counts them in the file. In a column of words the engine asks because the cell
+/// shows fewer, and then nothing is said that is no reason.
+#[test]
+fn the_most_decimals_are_those_of_the_file() {
+    let codes = "007 1E5 1.125 A-7";
+    for (values, typed, most) in [
+        ("12.50 0.99 7.00 1.25", "13.505", Some(2)),
+        ("2 10 1 3", "2.5", Some(0)),
+        // no zeros are added here, so the shorter answer is only "14"
+        ("1.5 2.25 3.125 4", "14.00049", Some(3)),
+        (codes, "13.4567", Some(3)),
+        (codes, "13.456", None),
+        ("good 12.5 bad x", "13.456", Some(1)),
+    ] {
+        let save = typed_over(values, json!(["n", typed, "", 2]));
+        let mut said = said_about(&save, Kind::Decimals);
+        said.retain(|line| line.contains("decimals"));
+        let most =
+            most.map(|most: usize| format!("The most decimals in this column so far: {most}."));
+        assert_eq!(said, Vec::from_iter(most), "{typed} below {values}");
     }
 }

@@ -521,6 +521,15 @@ fn a_new_column_is_one_line() {
     assert_eq!(page.list.unwrap().rows[0].kind, RowKind::Summary);
 }
 
+/// This file has no titles, and its first row is empty. What is typed beside the empty row goes into the file, so the list has to say it.
+#[test]
+fn without_titles_a_new_column_begins_with_the_first_row() {
+    let mut made = Made::new("rows.csv", ",\n1,2\n3,4\n5,6\n");
+    assert_eq!((made.disk.titles, made.disk.head), (false, Some(0)));
+    made.add_column(2, "", &[(1, "7"), (2, "8")]);
+    assert_eq!(read(&listed(&made).page), ["|C|–|7, 8|new column"]);
+}
+
 /// An open question lets its row stand as it was opened. What would go back by that alone is not her work, and nothing may be written.
 #[test]
 fn what_goes_back_only_because_of_a_question_is_not_hers() {
@@ -629,6 +638,21 @@ fn a_file_without_names_has_no_empty_column() {
     made.change(4, PRICE, "0").look = vec![LookAt::Zero];
     let page = listed(&made).page;
     assert_eq!(read(&page)[1], "4|Price|p4|0|is 0 now");
+}
+
+/// The rows have numbers of their own, and beside them the names that people use.
+#[test]
+fn a_row_is_named_as_people_call_it() {
+    let mut made = Made::new(
+        "shop.csv",
+        "No,Name,Price\n417,Olive,3.00\n418,,4.00\n419,Milk,5.00\n",
+    );
+    (made.name, made.called) = (Some(0), Some(1));
+    made.change(2, Col::Old(2), "3.50");
+    made.change(3, Col::Old(2), "4.50");
+    let lines = read(&listed(&made).page);
+    let expected = ["2|Olive|Price|3.00|3.50", "3|418|Price|4.00|4.50"];
+    assert_eq!(lines, expected, "the second one has no name");
 }
 
 #[test]

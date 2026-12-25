@@ -58,6 +58,8 @@ pub struct Made {
     pub added_columns: Vec<(usize, String)>,
     /// The column with the names of the rows.
     pub name: Option<usize>,
+    /// When these are numbers: the column with the names that people use.
+    pub called: Option<usize>,
     pub outcome: Outcome,
     pub since: Since,
     pub changed: Vec<(Named, Change)>,
@@ -88,6 +90,7 @@ impl Made {
             columns: (0..disk.width).map(ColName::Old).collect(),
             added_columns: vec![],
             name: None,
+            called: None,
             outcome: Outcome {
                 lines: (0..rows).map(line).collect(),
                 csv: Some(vec![]),
@@ -186,10 +189,11 @@ impl Made {
         self.added_columns.push((place, title.into()));
         self.since.columns_in.push(self.column_name(column));
         self.outcome.columns_in.push(place);
+        let titles = self.disk.head.filter(|_| self.disk.titles);
         for line in &mut self.outcome.lines {
             let text = texts.iter().find(|(row, _)| line.row == Some(row - 1));
             let text = match line.source {
-                Some(0) => title,
+                Some(row) if titles == Some(row) => title,
                 _ => text.map_or("", |(_, text)| *text),
             };
             line.texts.push(text.into());
@@ -276,20 +280,23 @@ impl Known for Made {
     }
 
     fn row(&self, row: Option<usize>, old_row: Option<usize>, changed: Option<Col>) -> Named {
-        let name = self.name.filter(|name| changed != Some(Col::Old(*name)));
         let below_the_titles = |row: &usize| self.disk.head != Some(*row);
         let old = old_row.filter(below_the_titles);
         let line = || {
             let mut lines = self.outcome.lines.iter();
             lines.find(|line| line.source.is_none() && line.row == row)
         };
-        let text = name.and_then(|name| match (old_row, old) {
-            (Some(_), old) => Some(self.disk.text_at(old?, name).into_owned()),
-            (None, _) => line()?.texts.get(name).cloned(),
-        });
+        let text = |column: Option<usize>| {
+            let column = column.filter(|column| changed != Some(Col::Old(*column)))?;
+            let text = match (old_row, old) {
+                (Some(_), old) => self.disk.text_at(old?, column).into_owned(),
+                (None, _) => line()?.texts.get(column)?.clone(),
+            };
+            Some(text).filter(|text| !text.is_empty())
+        };
         Named {
-            name: text.filter(|text| !text.is_empty()),
-            called: None,
+            name: text(self.name),
+            called: text(self.called),
         }
     }
 }
