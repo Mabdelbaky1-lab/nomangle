@@ -1,0 +1,321 @@
+//! A page as the plain window can show it: a headline, a text, round choices, one box to tick, and buttons one below the other. Everything that can be read or
+//! pressed on the page is here too. A link is a button of its own, because Windows would take a `<a` in the name of a file for a link as well.
+
+use nomangle_flow::page::{Cell, Excerpt, Page, Row, RowKind, Text, Tick};
+use nomangle_flow::texts::{Words, isolated};
+use nomangle_flow::world::Lang;
+
+/// So many lines of a list fit above the buttons on a small screen.
+const LINES: usize = 12;
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Sheet {
+    pub text: String,
+    pub small: String,
+    pub choices: Vec<String>,
+    /// `None`: none of the ones that can be seen here.
+    pub chosen: Option<usize>,
+    pub tick: Option<(String, bool)>,
+    pub buttons: Vec<Push>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Push {
+    pub does: Does,
+    /// With & before the letter for Alt. A line break begins the small text below it.
+    pub text: String,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Does {
+    /// The same as the control with this number in our own window.
+    Press(u16),
+    Speak(Lang),
+    /// The list is longer than this box, so it is shown in parts: the part that begins with this row.
+    GoTo(usize),
+    Minimise,
+}
+
+impl Sheet {
+    /// `from`: the first row of the list that can be seen.
+    pub fn of(page: &Page, lang: Lang, from: usize) -> Sheet {
+        let words = Words(lang);
+        let rows = page.list.iter().flat_map(|list| &list.rows);
+        let part: Vec<&Row> = rows.skip(from).take(LINES).collect();
+        let one_of_them = page.list.as_ref().and_then(|list| list.selected);
+        let is_a_choice =
+            one_of_them.is_some() && part.iter().all(|row| row.kind != RowKind::Group);
+        let lines = part.iter().map(|row| line_of(row));
+        let mut text: Vec<String> = page.lines.iter().map(|line| line.text.clone()).collect();
+        text.extend(page.excerpt.iter().map(|line| excerpt(line, lang)));
+        let (choices, chosen): (Vec<String>, _) = match is_a_choice {
+            true => (
+                lines.collect(),
+                one_of_them.and_then(|row| row.checked_sub(from)),
+            ),
+            false => {
+                text.extend(lines);
+                let choices = page.choices.iter();
+                let choices = choices.map(|choice| below(&choice.text, &choice.note, "  "));
+                (choices.collect(), Some(page.chosen))
+            }
+        };
+        let help = page.tick.iter().map(|tick| &tick.help);
+        let small = page.small.iter().map(|line| &line.text).chain(help);
+        let small: Vec<&str> = small
+            .map(String::as_str)
+            .filter(|line| !line.is_empty())
+            .collect();
+        Sheet {
+            text: text.join("\n"),
+            small: small.join("\n"),
+            chosen: chosen.filter(|chosen| *chosen < choices.len()),
+            choices,
+            tick: page
+                .tick
+                .as_ref()
+                .map(|Tick { text, on, .. }| (text.clone(), *on)),
+            buttons: buttons(page, words, from),
+        }
+    }
+}
+
+fn buttons(page: &Page, words: Words, from: usize) -> Vec<Push> {
+    let push = |does, text: String| Push {
+        does,
+        text,
+        enabled: true,
+    };
+    let answers = page.answers.iter().map(|answer| {
+        let text = below(&answer.text, &answer.note, "\n");
+        push(Does::Press(answer.id), as_it_is(&text))
+    });
+    let sentences = page.lines.iter().chain(&page.small);
+    let links = sentences.filter_map(|line| {
+        let (id, text) = link_of(line)?;
+        Some(push(Does::Press(id), as_it_is(text)))
+    });
+    let mut all: Vec<Push> = parts_of_the_list(page, from).collect();
+    all.extend(answers);
+    for button in page.buttons.iter().chain(&page.foot) {
+        all.push(Push {
+            does: Does::Press(button.id),
+            text: button.text.clone(),
+            enabled: button.enabled,
+        });
+    }
+    all.extend(links);
+    if let Some((_, now)) = &page.language {
+        let others = Lang::ALL.into_iter().filter(|lang| lang != now);
+        all.extend(others.map(|lang| push(Does::Speak(lang), lang.name().into())));
+    }
+    if all.is_empty() {
+        all.push(push(Does::Minimise, words.t("b.hide", &[]))); // Windows would put an "OK" there, and nobody knows what that does
+    }
+    all
+}
+
+/// `1–12 / 300` for the part before this one and for the one behind it.
+fn parts_of_the_list(page: &Page, from: usize) -> impl Iterator<Item = Push> {
+    let count = page.list.as_ref().map_or(0, |list| list.rows.len());
+    let before = (from > 0).then(|| from.saturating_sub(LINES));
+    let behind = Some(from + LINES).filter(|next| *next < count);
+    before.into_iter().chain(behind).map(move |first| {
+        let last = (first + LINES).min(count);
+        Push {
+            does: Does::GoTo(first),
+            text: isolated(&format!("{}\u{2013}{last} / {count}", first + 1)),
+            enabled: true,
+        }
+    })
+}
+
+fn link_of(line: &Text) -> Option<(u16, &str)> {
+    let (id, place) = line.link.clone()?;
+    Some((id, line.text.get(place)?))
+}
+
+fn line_of(row: &Row) -> String {
+    let cells: Vec<String> = row.cells.iter().map(shown).collect();
+    let line = cells.join("  |  ");
+    match row.kind {
+        RowKind::Group => format!("\n{line}"),
+        RowKind::Unclear => format!("\u{26a0} {line}"),
+        RowKind::Look | RowKind::Plain | RowKind::Summary => line,
+    }
+}
+
+fn shown(cell: &Cell) -> String {
+    match cell.ours {
+        true => cell.text.clone(),
+        false => isolated(&cell.text),
+    }
+}
+
+/// The line, and the wrong part of it once more: there are no colours here.
+fn excerpt(line: &Excerpt, lang: Lang) -> String {
+    let arrow = match lang {
+        Lang::En => '\u{2192}',
+        Lang::Ar => '\u{2190}',
+    };
+    let mark = line.mark.clone().and_then(|place| line.text.get(place));
+    let mark = mark.map(|wrong| format!("  {arrow}  {}", isolated(wrong)));
+    let (number, text) = (isolated(&line.line.to_string()), isolated(&line.text));
+    format!("{number}  {text}{}", mark.unwrap_or_default())
+}
+
+fn below(text: &str, note: &str, between: &str) -> String {
+    match note.is_empty() {
+        true => text.into(),
+        false => format!("{text}{between}{note}"),
+    }
+}
+
+/// Two of them are one on a button. A single one would be the sign for the Alt key.
+fn as_it_is(text: &str) -> String {
+    text.replace('&', "&&")
+}
+
+#[cfg(test)]
+mod tests {
+    use nomangle_flow::page::{Answer, NAMES};
+    use nomangle_flow::{pages, samples};
+
+    use super::*;
+
+    fn all_pages() -> impl Iterator<Item = (Page, Lang)> {
+        Lang::ALL.into_iter().flat_map(|lang| {
+            let words = Words(lang);
+            let drawn = NAMES.map(|name| samples::page(name, lang).unwrap());
+            let others = [
+                samples::hard(lang),
+                pages::opening(words, "list.csv", true),
+                pages::comparing(words, "list.csv"),
+            ];
+            drawn
+                .into_iter()
+                .chain(others)
+                .map(move |page| (page, lang))
+        })
+    }
+
+    /// Everything that can be read in the box, in all parts of its list.
+    fn read(page: &Page, lang: Lang) -> String {
+        let count = page.list.as_ref().map_or(1, |list| list.rows.len().max(1));
+        let parts = (0..count).step_by(LINES);
+        let parts = parts.map(|from| {
+            let sheet = Sheet::of(page, lang, from);
+            let buttons: Vec<String> = (sheet.buttons.iter())
+                .map(|button| button.text.replace("&&", "&"))
+                .collect();
+            let choices = sheet.choices.join("\n");
+            let tick = sheet.tick.map(|(text, _)| text).unwrap_or_default();
+            [sheet.text, sheet.small, choices, tick, buttons.join("\n")].join("\n")
+        });
+        parts.collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn nothing_that_can_be_read_on_a_page_is_lost() {
+        for (page, lang) in all_pages() {
+            let read = read(&page, lang);
+            let mut wanted: Vec<&str> = Vec::new();
+            wanted.extend(page.lines.iter().chain(&page.small).map(|line| &*line.text));
+            wanted.extend(page.excerpt.iter().map(|line| &*line.text));
+            wanted.extend(page.choices.iter().flat_map(|one| [&*one.text, &one.note]));
+            wanted.extend(page.answers.iter().flat_map(|one| [&*one.text, &one.note]));
+            wanted.extend((page.buttons.iter().chain(&page.foot)).map(|button| &*button.text));
+            wanted.extend(page.tick.iter().flat_map(|tick| [&*tick.text, &tick.help]));
+            let rows = page.list.iter().flat_map(|list| &list.rows);
+            wanted.extend(rows.flat_map(|row| &row.cells).map(|cell| &*cell.text));
+            for text in wanted {
+                assert!(read.contains(text), "{} {lang:?}: {text}", page.name);
+            }
+        }
+    }
+
+    #[test]
+    fn everything_that_can_be_pressed_on_a_page_can_be_pressed_here() {
+        for (page, lang) in all_pages() {
+            let sheet = Sheet::of(&page, lang, 0);
+            let mut wanted: Vec<(u16, bool)> =
+                page.answers.iter().map(|one| (one.id, true)).collect();
+            let buttons = page.buttons.iter().chain(&page.foot);
+            wanted.extend(buttons.map(|button| (button.id, button.enabled)));
+            let links = page.lines.iter().chain(&page.small);
+            wanted.extend(links.filter_map(|line| line.link.as_ref().map(|link| (link.0, true))));
+            let mut found: Vec<(u16, bool)> = (sheet.buttons.iter())
+                .filter_map(|button| match button.does {
+                    Does::Press(id) => Some((id, button.enabled)),
+                    _ => None,
+                })
+                .collect();
+            wanted.sort_unstable();
+            found.sort_unstable();
+            assert_eq!(found, wanted, "{} {lang:?}", page.name);
+            let speaks = |button: &Push| matches!(button.does, Does::Speak(other) if other != lang);
+            assert_eq!(
+                sheet.buttons.iter().any(speaks),
+                page.language.is_some(),
+                "{}",
+                page.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_long_list_comes_in_parts() {
+        let mut page = samples::page("changed-3", Lang::En).unwrap();
+        let list = page.list.as_mut().unwrap();
+        list.rows = list.rows.iter().cloned().cycle().take(30).collect();
+        let parts = |from: usize| -> Vec<Push> {
+            let mut buttons = Sheet::of(&page, Lang::En, from).buttons;
+            buttons.retain(|button| matches!(button.does, Does::GoTo(_)));
+            buttons
+        };
+        let does = |from| -> Vec<Does> { parts(from).iter().map(|part| part.does).collect() };
+        assert_eq!(does(0), [Does::GoTo(12)]);
+        assert_eq!(does(12), [Does::GoTo(0), Does::GoTo(24)]);
+        assert_eq!(does(24), [Does::GoTo(12)]);
+        assert!(parts(0)[0].text.contains("13\u{2013}24 / 30"));
+        assert!(parts(12)[1].text.contains("25\u{2013}30 / 30"));
+        let lines = |from| {
+            let text = Sheet::of(&page, Lang::En, from).text;
+            text.lines().count() - page.lines.len()
+        };
+        assert_eq!((lines(0), lines(24)), (12, 6));
+    }
+
+    #[test]
+    fn the_file_in_the_list_of_the_first_window_can_be_chosen() {
+        let page = samples::page("home", Lang::En).unwrap();
+        let rows = &page.list.as_ref().unwrap().rows;
+        let sheet = Sheet::of(&page, Lang::En, 0);
+        assert_eq!((sheet.choices.len(), sheet.chosen), (rows.len(), Some(0)));
+        assert!(!sheet.text.contains(&rows[0].cells[0].text), "only once");
+        let alphabet = Sheet::of(&samples::page("alphabet", Lang::En).unwrap(), Lang::En, 0);
+        assert_eq!((alphabet.choices.len(), alphabet.chosen), (3, Some(0)));
+    }
+
+    #[test]
+    fn a_value_is_never_a_sign_for_the_keyboard() {
+        let mut page = samples::page("ask", Lang::En).unwrap();
+        page.answers = vec![Answer {
+            id: 30,
+            text: "Keep A&B".into(),
+            note: "R&D".into(),
+        }];
+        let sheet = Sheet::of(&page, Lang::En, 0);
+        assert_eq!(sheet.buttons[0].text, "Keep A&&B\nR&&D");
+    }
+
+    #[test]
+    fn a_page_without_a_button_gets_one_that_does_no_harm() {
+        let page = pages::comparing(Words(Lang::En), "list.csv");
+        let does: Vec<Does> = (Sheet::of(&page, Lang::En, 0).buttons.iter())
+            .map(|button| button.does)
+            .collect();
+        assert_eq!(does, [Does::Minimise]);
+    }
+}

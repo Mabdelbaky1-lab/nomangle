@@ -3,6 +3,7 @@
 pub mod layout;
 pub mod parts;
 pub mod place;
+pub mod plain;
 pub mod signs;
 pub mod theme;
 
