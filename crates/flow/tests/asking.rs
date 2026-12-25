@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use made::{KINDS, Made, item, keep_or};
 use nomangle_core::{
-    Alphabet, Choice, Col, ColName, Item, Kind, Limits, Open, Reply, Table, short_pair,
+    Alphabet, Choice, Col, ColName, Item, Kind, Limits, Open, Reply, Table, encode, short_pair,
 };
 use nomangle_flow::asking::{self, About, asks};
 use nomangle_flow::page::{Page, id};
@@ -21,13 +21,14 @@ const EN: Words = Words(Lang::En);
 /// A CSV with so many rows and columns, and with this text in one cell. `c3` is the title of the third column.
 fn csv_with(rows: usize, columns: usize, row: Option<usize>, column: usize, text: &str) -> String {
     let quoted = |text: &str| format!("\"{}\"", text.replace('"', "\"\""));
+    let field = |at: usize, place: usize| match at {
+        _ if (Some(at), place) == (row, column) => quoted(text),
+        0 => format!("c{}", place + 1),
+        _ => format!("v{at}.{place}"),
+    };
     let line = |at: usize| {
-        let field = |place: usize| match (at, place) {
-            place if Some(place.0) == row && place.1 == column => quoted(text),
-            (0, place) => format!("c{}", place + 1),
-            (at, place) => format!("v{at}.{place}"),
-        };
-        (0..columns).map(field).collect::<Vec<_>>().join(",") + "\n"
+        let fields: Vec<String> = (0..columns).map(|place| field(at, place)).collect();
+        fields.join(",") + "\n"
     };
     (0..rows).map(line).collect()
 }
@@ -95,6 +96,9 @@ fn real_questions() -> Vec<Real> {
             made.added_columns = vec![(place, "note".into())];
         }
         let kind = kind.unwrap();
+        if kind == Kind::Letters {
+            made.disk = in_an_old_alphabet(&made.disk);
+        }
         made.ask(kind, column, vec![item.clone()]);
         Real {
             made,
@@ -104,6 +108,20 @@ fn real_questions() -> Vec<Real> {
         }
     };
     data.as_array().unwrap().iter().map(read).collect()
+}
+
+/// The same file as a program from before UTF-8 writes it: only such a file can have no place for a letter.
+fn in_an_old_alphabet(table: &Table) -> Table {
+    let text = str::from_utf8(&table.data).unwrap();
+    let alphabets = [1252, 1256].map(Alphabet::Windows).into_iter();
+    let mut written = alphabets.filter_map(|letters| Some((letters, encode(text, letters).ok()?)));
+    let (letters, data) = written.next().unwrap();
+    let how = Open::First {
+        system: None,
+        letters: Some(letters),
+        separator: Some(','),
+    };
+    Table::open(data, how, &Limits::default()).unwrap()
 }
 
 /// The page of the first question, when none was answered before.
@@ -135,6 +153,63 @@ fn every_question_of_the_engine_can_be_asked_in_both_languages() {
                 assert!(!answer.text.is_empty(), "{what}: {answer:?}");
             }
         }
+    }
+}
+
+/// One question as a person reads it, with a star at the suggested answer.
+fn as_read(page: &Page) -> String {
+    let lines = page.lines.iter().map(|line| line.text.clone());
+    let answers = page.answers.iter().map(|answer| {
+        let mark = if page.main == Some(answer.id) {
+            '*'
+        } else {
+            '-'
+        };
+        let note = [" | ", &answer.note].concat();
+        let note = note.strip_suffix(" | ").unwrap_or(&note);
+        format!("{mark} {}{note}", answer.text)
+    });
+    let same = page.tick.iter().map(|tick| format!("[ ] {}", tick.text));
+    let all = [page.headline.clone()].into_iter().chain(lines);
+    let all: Vec<String> = all.chain(answers).chain(same).collect();
+    unframed(&all.join("\n"))
+}
+
+/// `data/questions.txt` has every question with all its answers in both languages, to be read by people. Who has changed a word or a rule sees here which
+/// questions are other ones now, and keeps them after reading: `KEEP=1 cargo test --test asking`.
+#[test]
+fn every_question_is_as_it_was_read_and_kept() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/questions.txt");
+    let mut now = String::new();
+    for (number, mut real) in (1..).zip(real_questions()) {
+        // the engine asks about a moved column when three of its cells are other ones, and rows below the list often come together
+        if [Kind::Alone, Kind::LooseRow].contains(&real.kind) {
+            let further = |behind: usize| Item {
+                row: real.item.row.map(|row| row + behind),
+                old_row: real.item.old_row.map(|row| row + behind),
+                ..real.item.clone()
+            };
+            let items = &mut real.made.outcome.questions[0].items;
+            items.extend([1, 2].map(further));
+        }
+        let (kind, item) = (real.kind.code(), &real.item);
+        now += &format!(
+            "==== {number}. {kind}: {:?} -> {:?}\n\n",
+            item.old, item.now
+        );
+        for lang in Lang::ALL {
+            now += &as_read(&page_of(&real.made, Words(lang)));
+            now += "\n\n";
+        }
+    }
+    if std::env::var_os("KEEP").is_some() {
+        std::fs::write(path, &now).unwrap();
+    }
+    let kept = std::fs::read_to_string(path).unwrap();
+    let (now, kept) = (now.split("==== "), kept.split("==== "));
+    assert_eq!(now.clone().count(), kept.clone().count());
+    for (now, kept) in now.zip(kept) {
+        assert_eq!(now, kept);
     }
 }
 
@@ -396,13 +471,8 @@ fn a_column_that_moved_alone_is_one_question() {
 
     let second = made.look(|facts| asking::page(EN, facts, &asks(&made.outcome), 1, 0, false));
     let second = second.unwrap();
-    assert_eq!((second.name, second.tick), ("ask", None));
-    assert_eq!(said(&second_lines(&made))[0], "Row 20, v19.2, column c5");
-}
-
-fn second_lines(made: &Made) -> Page {
-    let page = made.look(|facts| asking::page(EN, facts, &asks(&made.outcome), 1, 0, false));
-    page.unwrap()
+    assert_eq!((second.name, &second.tick), ("ask", &None));
+    assert_eq!(said(&second)[0], "Row 20, v19.2, column c5");
 }
 
 #[test]
