@@ -454,50 +454,6 @@ impl Review {
         Ok(())
     }
 
-    /// The new rows in the form that can be compared with the CSV on the disk.
-    pub fn standing(&self, outcome: &Outcome) -> Vec<Standing> {
-        let titles = self.extra.iter().map(|column| column.title.as_str());
-        let places = self.extra.iter().map(|column| column.place);
-        let names: Vec<(usize, ColName)> = places.zip(ColName::new_ones(titles)).collect();
-        let name = |column: &Col| match column {
-            Col::Old(column) => Some(ColName::Old(*column)),
-            Col::New(place) => {
-                let found = names
-                    .binary_search_by_key(place, |(place, _)| *place)
-                    .ok()?;
-                names.get(found).map(|(_, name)| name.clone())
-            }
-        };
-        let standing = |line: &Line| {
-            let cells = line.origins.iter().zip(&line.texts);
-            let filled = cells.filter(|(_, text)| !text.is_empty());
-            Standing {
-                source: line.source,
-                cells: filled
-                    .filter_map(|(column, text)| Some((name(column)?, text.clone())))
-                    .collect(),
-                waits: line.waits,
-            }
-        };
-        outcome.lines.iter().map(standing).collect()
-    }
-
-    /// The opened CSV in the same form.
-    pub fn opened(&self) -> Vec<Standing> {
-        let standing = |row| {
-            let cells = self.table.texts(row).enumerate();
-            let filled = cells.filter(|(_, text)| !text.is_empty());
-            Standing {
-                source: Some(row),
-                cells: filled
-                    .map(|(column, text)| (ColName::Old(column), text.into_owned()))
-                    .collect(),
-                waits: false,
-            }
-        };
-        (0..self.table.rows.len()).map(standing).collect()
-    }
-
     /// What a person calls this column: its title, or the letter that she sees in Excel when the title is empty or stands there twice.
     pub fn title(&self, column: Col) -> String {
         let head = self.table.head.filter(|_| self.table.titles);

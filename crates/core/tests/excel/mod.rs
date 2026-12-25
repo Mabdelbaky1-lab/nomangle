@@ -1,7 +1,7 @@
 //! A workbook as Excel saves it after some work, made from the short form of a sheet that `vectors/README.md` describes.
 #![allow(dead_code)]
 
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use nomangle_core::*;
 use serde_json::{Value, json};
@@ -35,15 +35,7 @@ pub fn unmoved(table: &Table) -> Vec<Option<usize>> {
 fn our_workbook(table: &Table) -> Value {
     let mut book = Cursor::new(Vec::new());
     write_workbook(table, "orders", &Layout::default(), &mut book).unwrap();
-    let mut book = zip::ZipArchive::new(book).unwrap();
-    let mut parts = json!({});
-    for number in 0..book.len() {
-        let mut part = book.by_index(number).unwrap();
-        let mut text = String::new();
-        part.read_to_string(&mut text).unwrap();
-        parts[&*part.name().unwrap()] = json!(text);
-    }
-    parts
+    common::parts_of(book.get_ref()).into_iter().collect()
 }
 
 /// Excel moves our hidden names together with their columns.
