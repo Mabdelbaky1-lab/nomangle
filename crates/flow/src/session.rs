@@ -225,7 +225,7 @@ impl<W: World> Session<W> {
     // ---- a CSV
 
     fn open(&mut self, csv: &Path) -> Vec<Act> {
-        todo!("the work on a CSV: package 2, step 5")
+        todo!("the work on {}: package 2, step 5", csv.display())
     }
 }
 

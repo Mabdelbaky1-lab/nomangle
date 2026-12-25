@@ -512,7 +512,7 @@ fn written(w: Words) -> Page {
 
 // ---- questions ----
 
-fn question(w: Words, name: &'static str, width: u16, sign: Sign, title: String) -> Page {
+fn question(name: &'static str, width: u16, sign: Sign, title: String) -> Page {
     Page {
         name,
         form: Form::Question,
@@ -565,7 +565,7 @@ fn ask(w: Words, old: &str, new: &str) -> Page {
         }),
         buttons: vec![harmless(w, "b.cancel")],
         main: Some(id::ANSWER),
-        ..question(w, "ask", 470, Sign::Ask, title)
+        ..question("ask", 470, Sign::Ask, title)
     }
 }
 
@@ -583,7 +583,7 @@ fn ask_alone(w: Words) -> Page {
             .collect(),
         buttons: vec![harmless(w, "b.cancel")],
         main: Some(id::ANSWER),
-        ..question(w, "ask-alone", 470, Sign::Ask, w.titled(FILE))
+        ..question("ask-alone", 470, Sign::Ask, w.titled(FILE))
     }
 }
 
@@ -610,7 +610,7 @@ fn alphabet(w: Words) -> Page {
             harmless(w, "b.cancel"),
         ],
         main: Some(id::MAIN),
-        ..question(w, "alphabet", 470, Sign::Ask, w.app())
+        ..question("alphabet", 470, Sign::Ask, w.app())
     }
 }
 
@@ -625,7 +625,7 @@ fn again(w: Words) -> Page {
         ],
         buttons: vec![harmless(w, "b.cancel")],
         main: Some(id::ANSWER),
-        ..question(w, "again", 470, Sign::Ask, w.titled(FILE))
+        ..question("again", 470, Sign::Ask, w.titled(FILE))
     }
 }
 
@@ -650,7 +650,7 @@ fn conflict(w: Words) -> Page {
             ),
         ],
         main: Some(id::ANSWER),
-        ..question(w, "conflict", 470, Sign::Warning, w.titled(file))
+        ..question("conflict", 470, Sign::Warning, w.titled(file))
     }
 }
 
@@ -686,7 +686,7 @@ fn undo(w: Words) -> Page {
             harmless(w, "b.cancel"),
         ],
         main: Some(id::MAIN),
-        ..question(w, "undo", 470, Sign::Back, w.app())
+        ..question("undo", 470, Sign::Back, w.app())
     }
 }
 
@@ -699,7 +699,7 @@ fn close_early(w: Words) -> Page {
             Button::new(id::ANSWER, w.t("wait.close.go", &[])),
         ],
         main: Some(id::HARMLESS),
-        ..question(w, "close-early", 470, Sign::Warning, w.titled(FILE))
+        ..question("close-early", 470, Sign::Warning, w.titled(FILE))
     }
 }
 
@@ -710,7 +710,7 @@ fn close_unwritten(w: Words) -> Page {
         lines: vec![w.s("changed.close.body", &[("file", &isolated(FILE))])],
         buttons: vec![write(w, 3), harmless(w, "changed.close.go")],
         main: Some(id::MAIN),
-        ..question(w, "close-unwritten", 470, Sign::Ask, w.titled(FILE))
+        ..question("close-unwritten", 470, Sign::Ask, w.titled(FILE))
     }
 }
 
@@ -723,7 +723,7 @@ fn refused(w: Words, name: &'static str, width: u16, file: &str, lines: Vec<Text
         lines,
         buttons: vec![harmless(w, "b.close")],
         main: Some(id::HARMLESS),
-        ..question(w, name, width, Sign::Warning, w.app())
+        ..question(name, width, Sign::Warning, w.app())
     }
 }
 
@@ -773,7 +773,7 @@ fn cannot_locked(w: Words) -> Page {
             harmless(w, "b.close"),
         ],
         main: Some(id::MAIN),
-        ..question(w, "cannot-locked", 470, Sign::Warning, w.titled(FILE))
+        ..question("cannot-locked", 470, Sign::Warning, w.titled(FILE))
     }
 }
 
@@ -788,7 +788,7 @@ fn rescue(w: Words, name: &'static str, key: &str) -> Page {
             Button::new(id::SHOW_IN_FOLDER, w.t("b.show", &[])),
         ],
         main: Some(id::MAIN),
-        ..question(w, name, 500, Sign::Warning, w.titled(FILE))
+        ..question(name, 500, Sign::Warning, w.titled(FILE))
     }
 }
 
@@ -887,7 +887,7 @@ fn pc(w: Words) -> Page {
             harmless(w, "b.close"),
         ],
         main: Some(id::HARMLESS),
-        ..question(w, "pc", 470, Sign::Info, w.app())
+        ..question("pc", 470, Sign::Info, w.app())
     }
 }
 
@@ -907,6 +907,6 @@ fn remove(w: Words) -> Page {
             harmless(w, "b.cancel"),
         ],
         main: Some(id::MAIN),
-        ..question(w, "remove", 470, Sign::Ask, w.app())
+        ..question("remove", 470, Sign::Ask, w.app())
     }
 }
