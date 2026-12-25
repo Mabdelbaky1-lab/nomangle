@@ -105,7 +105,7 @@ struct Trying {
 struct Open {
     /// A program had it. Before that nothing can be closed: a slow PC needs a minute until Excel is there.
     was_seen: bool,
-    /// When we looked the last time. One that is there from the beginning may come from a crash of yesterday.
+    /// Was it there when we last looked or heard of it? One that is there from the beginning may come from a crash of yesterday.
     had_owner_file: Option<bool>,
     held_since: Option<Duration>,
     /// Somebody was seen, and now nobody has it.
