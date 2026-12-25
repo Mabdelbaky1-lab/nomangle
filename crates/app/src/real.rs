@@ -266,7 +266,7 @@ pub fn held(workbook: &Path) -> Held {
     }
 }
 
-/// In this program itself does not count: the watcher reads the workbook too.
+/// This program itself does not count, because the watcher reads the workbook too.
 fn is_open_elsewhere(file: &Path) -> io::Result<bool> {
     let processes = files::processes_with(file)?;
     Ok(processes.iter().any(|one| *one != std::process::id()))

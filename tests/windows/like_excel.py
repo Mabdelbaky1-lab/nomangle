@@ -10,7 +10,8 @@ folder, delete the old one, rename the new one). Other people saw another order,
     rename    new file, rename the old one to .tmp, name the new one, delete    (seen in 2019)
     replace   new file, ReplaceFile                                            (what Windows recommends)
 
-The one thing that must never happen: Excel gets an error because we were reading. "disturbed" counts exactly that.
+The one thing that must never happen: Excel gets an error because we were reading, or asking Windows who has the workbook. "disturbed"
+counts exactly that.
 
 The last round has its CSV in a network folder of this machine, with the right that offices usually give there: "Change". It allows to
 write files, but not to change who may read them, and a program that swaps files must cope with that.
