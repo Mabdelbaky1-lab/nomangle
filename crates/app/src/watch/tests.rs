@@ -129,7 +129,7 @@ impl Story {
             if let Some((at, now)) = steps.next_if(|(at, _)| *at <= next) {
                 now.iter().for_each(|step| step(&mut folder.borrow_mut()));
                 if std::mem::take(&mut folder.borrow_mut().is_stirred) {
-                    watch.stir(Duration::from_millis(at));
+                    watch.stir(Duration::from_millis(at), &folder);
                 }
                 continue;
             }
@@ -343,8 +343,9 @@ fn a_workbook_that_nobody_has_opened_yet_is_not_closed() {
 
 #[test]
 fn an_owner_file_of_yesterday_opens_nothing() {
-    let old = Story::default().at(0, |folder| folder.owner_file = true);
-    is_told(old, 600_000, &[]);
+    let old = || Story::default().at(0, |folder| folder.owner_file = true);
+    is_told(old(), 600_000, &[]);
+    is_told(old().at(10_000, Folder::close), 600_000, &[]); // somebody has cleaned up
 }
 
 #[test]
@@ -373,6 +374,20 @@ fn a_workbook_that_was_open_only_for_a_short_time_is_closed_too() {
     };
     is_told(short(Held::Yes), 90_000, &[(12_400, "closed")]);
     is_told(short(Held::Unknown), 90_000, &[(12_400, "closed")]);
+}
+
+/// Somebody opens the workbook, sees what he wants to know and closes it again. When it is quiet and we look, nobody is there any more.
+#[test]
+fn a_visit_that_is_over_before_we_look_counts_too() {
+    for lasts in [10, 390, 1_000] {
+        let short = Story::default()
+            .at(4_100, Folder::open)
+            .at(4_100 + lasts, Folder::close)
+            .at(20_000, Folder::open)
+            .at(20_000 + lasts, Folder::close);
+        let ends = [(7_500 + lasts, "closed"), (23_400 + lasts, "closed")];
+        is_told(short, 90_000, &ends);
+    }
 }
 
 /// The owner file can be from yesterday, so only Windows can say that somebody has the workbook. It has no answer the first time.

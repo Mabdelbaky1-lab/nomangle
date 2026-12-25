@@ -173,7 +173,7 @@ impl<M: Mind, H: Hands> Worker<M, H> {
             }
             Mail::Stirred => {
                 if let Some(watched) = &mut self.watched {
-                    watched.watch.stir(self.start.elapsed());
+                    watched.watch.stir(self.start.elapsed(), &watched.eyes);
                 }
                 Ok(())
             }

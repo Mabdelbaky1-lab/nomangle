@@ -26,6 +26,7 @@ struct Day {
     story: Story,
     now: u64,
     dice: Dice,
+    is_silent: bool,
     saved: Vec<String>,
     visits: Vec<Visit>,
 }
@@ -54,10 +55,12 @@ impl Day {
             story: Story::default(),
             now: 0,
             dice: Dice(number * 7_919 + 1),
+            is_silent: false,
             saved: Vec::new(),
             visits: Vec::new(),
         };
         if day.dice.up_to(3) == 0 {
+            day.is_silent = true;
             day.does(|folder| folder.is_silent = true);
         }
         for _ in 0..=day.dice.up_to(2) {
@@ -75,7 +78,8 @@ impl Day {
         self.now += 1 + self.dice.up_to(longest);
     }
 
-    /// Excel opens the workbook, saves it a few times and closes it, or it crashes. At one place the person stops to think for longer than two seconds.
+    /// Excel opens the workbook, saves it a few times and closes it, or it crashes. A visit can be as short as it likes, with two exceptions: where the
+    /// folder says nothing, and where the owner file of a crash lies there already. Then the person stops to think at one place for longer than two seconds.
     fn visit(&mut self) {
         self.waits(&[100, 5_000, 20_000]);
         if self.dice.up_to(1) == 0 {
@@ -89,9 +93,11 @@ impl Day {
             folder.stir();
         });
         let saves = self.dice.up_to(4);
+        let after_a_crash = self.visits.last().is_some_and(|one| one.ends_with_a_crash);
+        let rests = self.is_silent || after_a_crash || self.dice.up_to(1) == 0;
         let rest = self.dice.up_to(saves);
         for number in 0..=saves {
-            if number == rest {
+            if rests && number == rest {
                 self.now += 2_500;
             }
             self.waits(&[100, 3_000, 30_000]);

@@ -105,13 +105,11 @@ struct Trying {
 struct Open {
     /// A program had it. Before that nothing can be closed: a slow PC needs a minute until Excel is there.
     was_seen: bool,
-    /// An owner file that was there from the beginning may come from a crash of yesterday.
-    was_without_owner_file: bool,
+    /// When we looked the last time. One that is there from the beginning may come from a crash of yesterday.
+    had_owner_file: Option<bool>,
     held_since: Option<Duration>,
     /// Somebody was seen, and now nobody has it.
     alone_since: Option<Duration>,
-    /// At the last look at which nobody had it.
-    had_owner_file: bool,
     asked_at: Option<Duration>,
 }
 
@@ -128,10 +126,12 @@ impl Watch {
         }
     }
 
-    /// Something has happened in the folder.
-    pub fn stir(&mut self, now: Duration) {
+    /// Something has happened in the folder. The owner file cannot wait until it is quiet: a person can open the workbook, see what he wants to know and
+    /// close it again before that.
+    pub fn stir(&mut self, now: Duration, eyes: &impl Eyes) {
         let first = self.stirred.map_or(now, |stirred| stirred.first);
         self.stirred = Some(Stirred { first, last: now });
+        self.open.notice(eyes.owner_file());
     }
 
     /// When to look again.
@@ -215,14 +215,11 @@ impl Watch {
 
     fn closed(&mut self, now: Duration, eyes: &impl Eyes) -> Option<News> {
         let owner_file = eyes.owner_file();
+        self.open.notice(owner_file);
         if self.open.is_held(now, eyes, owner_file) || !self.open.was_seen {
             self.open.alone_since = None; // the time before anybody came does not count
             return None;
         }
-        if self.open.had_owner_file && !owner_file {
-            self.open.alone_since = None; // whoever has taken it away was here until a moment ago
-        }
-        self.open.had_owner_file = owner_file;
         let alone_since = *self.open.alone_since.get_or_insert(now);
         let enough = match owner_file {
             true => CLOSED_AFTER_A_CRASH,
@@ -240,12 +237,25 @@ impl Watch {
         if self.is_in_the_middle_of_a_save() {
             return None;
         }
-        self.open = Open::default(); // the person may open it again
+        // The person may open it again
+        self.open = Open {
+            had_owner_file: Some(owner_file),
+            ..Open::default()
+        };
         Some(News::Closed)
     }
 }
 
 impl Open {
+    /// When the owner file comes, somebody has opened the workbook. When it goes, somebody was here until a moment ago.
+    fn notice(&mut self, owner_file: bool) {
+        let had = self.had_owner_file.replace(owner_file);
+        if had.is_some_and(|had| had != owner_file) {
+            self.alone_since = None;
+            self.was_seen |= owner_file;
+        }
+    }
+
     /// When Windows cannot say it, somebody has it: ending too late is a small nuisance, ending too early loses the list.
     fn is_held(&mut self, now: Duration, eyes: &impl Eyes, owner_file: bool) -> bool {
         let is_fresh = |at: Duration| now.saturating_sub(at) < ASK;
@@ -254,8 +264,6 @@ impl Open {
             return true;
         }
         self.asked_at = Some(now);
-        self.was_without_owner_file |= !owner_file;
-        self.was_seen |= owner_file && self.was_without_owner_file;
         match eyes.held() {
             Held::Yes => {
                 // A virus scanner has a new file for a moment too. Who has it for longer is a program that a person works with
