@@ -131,6 +131,42 @@ fn a_note_is_the_same_one_after_it_was_kept() {
     }
 }
 
+#[test]
+fn a_note_that_does_not_fit_is_made_again() {
+    let csv = "id,name\r\n1,Example \u{e9}\r\n";
+    let fresh = common::table(csv.as_bytes()).unwrap().note();
+    let with_separator = |separator| Note {
+        separator,
+        ..fresh.clone()
+    };
+    let damaged = [
+        // the first byte of the last letter in the CSV
+        ("half a letter", with_separator('\u{c3}')),
+        ("another sign", with_separator(':')),
+        (
+            "a form is missing",
+            Note {
+                forms: fresh.forms[1..].to_vec(),
+                ..fresh.clone()
+            },
+        ),
+        (
+            "nothing in it is right",
+            Note {
+                separator: ';',
+                letters: Alphabet::Windows(1252),
+                titles: false,
+                forms: vec![],
+                ..fresh.clone()
+            },
+        ),
+    ];
+    for (name, note) in damaged {
+        let table = Table::open(csv.into(), Open::Again(&note), &Limits::default()).unwrap();
+        assert_eq!(table.note(), fresh, "{name}");
+    }
+}
+
 fn parts(table: &Table, sheet: &str, layout: &Layout) -> Vec<(String, String)> {
     let mut book = std::io::Cursor::new(vec![]);
     write_workbook(table, sheet, layout, &mut book).unwrap();

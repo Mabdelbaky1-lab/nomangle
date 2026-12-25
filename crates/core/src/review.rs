@@ -334,12 +334,7 @@ impl Review {
         allowed: Allowed,
         limits: &Limits,
     ) -> Result<Review, Refused> {
-        let first = Open::First {
-            system: None,
-            letters: None,
-            separator: None,
-        };
-        let table = Table::open(csv, note.map_or(first, Open::Again), limits)?;
+        let table = Table::open(csv, note.map_or(ANEW, Open::Again), limits)?;
         let book = Workbook::open(workbook, limits)?;
         let places = find_places(&book, &table, allowed)?;
         let sheet = book.sheet(places.sheet)?;

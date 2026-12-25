@@ -81,6 +81,13 @@ pub enum Open<'a> {
     Again(&'a Note),
 }
 
+/// As if this CSV was never opened before.
+pub(crate) const ANEW: Open<'_> = Open::First {
+    system: None,
+    letters: None,
+    separator: None,
+};
+
 pub struct Table {
     pub data: Vec<u8>,
     pub sha256: String,
@@ -107,6 +114,9 @@ impl Table {
         let sha256 = fingerprint(&data);
         if let Open::Again(note) = how {
             note.fits(&sha256)?;
+            if !SEPARATORS.contains(&note.separator) {
+                return Table::open(data, ANEW, limits); // a damaged note is no note
+            }
         }
         find_kind(&data)?;
         let letters = letters_of(&data, &how)?;
@@ -130,6 +140,11 @@ impl Table {
         if cells > MOST_CELLS * 4 {
             return Err(Refused::TooManyCells(cells));
         }
+        if let Open::Again(note) = how
+            && note.forms.len() != width
+        {
+            return Table::open(data, ANEW, limits);
+        }
         let mut table = Table {
             sha256,
             data,
@@ -146,8 +161,8 @@ impl Table {
         let is_filled = |row: &usize| table.texts(*row).any(|text| !text.is_empty());
         let first = (0..table.rows.len()).find(is_filled).unwrap_or(0);
         (table.titles, table.forms) = match how {
-            Open::Again(note) if note.forms.len() == width => (note.titles, note.forms.clone()),
-            _ => find_forms(&table, first),
+            Open::Again(note) => (note.titles, note.forms.clone()),
+            Open::First { .. } => find_forms(&table, first),
         };
         table.head = if table.titles {
             Some(first)
