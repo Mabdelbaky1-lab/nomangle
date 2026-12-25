@@ -267,7 +267,6 @@ fn a_letter_in_the_search_field_changes_only_the_lines() {
     lines.rows.truncate(1);
     lines.searched = "soap".into();
     stage.shows_page(found);
-    assert_eq!(stage.said(), []);
     assert_eq!(send(list, LVM_GETITEMCOUNT, 0, 0), 1);
     assert_eq!((frame(), widths().collect()), (before, widths_before));
     assert_eq!(text_of(field), "soap");
@@ -276,6 +275,7 @@ fn a_letter_in_the_search_field_changes_only_the_lines() {
         .map(number_of)
         .collect();
     assert_eq!(drawn_again, [id::LIST]);
+    assert_eq!(stage.said(), []);
 
     // a new save, and its list has all lines again: what stands in the field is said once more
     let mut again = Page::clone(&page);

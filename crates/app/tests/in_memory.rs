@@ -430,6 +430,7 @@ fn without_its_workbook_the_program_ends_and_a_list_on_the_screen_stays() {
     start(&pc, move |sara| {
         sara.must_see(&["waiting"]);
         sara.waits_for_excel();
+        thread::sleep(Duration::from_secs(3)); // what nobody has seen open cannot be closed, and the watcher looks every two seconds
         sara.does(deletes);
         sara.must_see(&["the end 0"]);
     });
