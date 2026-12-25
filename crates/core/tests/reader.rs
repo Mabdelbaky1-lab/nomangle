@@ -45,6 +45,8 @@ fn cell_of(sheet: &Sheet, row: usize, column: usize) -> &Cell {
 #[test]
 fn a_wrong_thing_is_refused() {
     let many: String = (0..251).map(|number| format!(" a{number}=\"\"")).collect();
+    // the names of all open elements stay in memory
+    let long = "a".repeat(1_001);
     let cases = [
         (SHEET, "</worksheet>", "</worksheet><worksheet/>"),
         (SHEET, "</worksheet>", "</worksheet>1"),
@@ -61,6 +63,10 @@ fn a_wrong_thing_is_refused() {
         (SHEET, "<cols>", "<cols a=\"&#2;\">"),
         (SHEET, "<cols>", "<cols a=\"<\">"),
         (SHEET, "<cols>", &format!("<cols{many}>")),
+        (SHEET, "<cols>", &format!("<{long}/><cols>")),
+        (SHEET, "<cols>", &format!("<cols {long}=\"\">")),
+        (SHEET, "<cols>", &format!("<cols xmlns:b=\"{long}\">")),
+        (SHEET, "<cols>", &format!("<b xmlns=\"{long}\"/><cols>")),
         (SHEET, "<row r=\"3\">", "<row r=\"1048577\">"),
         // the row behind the last one that a sheet can have
         (

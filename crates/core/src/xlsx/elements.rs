@@ -19,6 +19,8 @@ use crate::*;
 const MOST_ATTRIBUTES: usize = 250;
 /// The shortest attribute is ` a=""`.
 const SHORTEST_ATTRIBUTE: usize = 5;
+/// Excel writes less than 100 letters. The names of all open elements stay in memory, and so do the namespaces.
+const LONGEST_NAME: usize = 1_000;
 
 pub(crate) struct Elements<'a> {
     reader: Reader<Stretch<'a>>,
@@ -282,8 +284,8 @@ impl<'a> Elements<'a> {
 
     fn check_name(&self, name: QName<'_>, value: &str) -> Result<(), Refused> {
         let is_known = match name.0.split_once(':') {
-            None => true,
-            Some(("xmlns", _)) => !value.is_empty(),
+            None => name.0 != "xmlns" || value.len() <= LONGEST_NAME,
+            Some(("xmlns", _)) => matches!(value.len(), 1..=LONGEST_NAME),
             Some(_) => matches!(
                 self.prefixes.resolve_attribute(name).0,
                 ResolveResult::Bound(_)
@@ -385,8 +387,9 @@ fn is_name(name: &str) -> bool {
                     || matches!(sign, '-' | '.')
             })
     };
-    match name.split_once(':') {
-        Some((prefix, name)) => is_part(prefix) && is_part(name),
-        None => is_part(name),
-    }
+    name.len() <= LONGEST_NAME
+        && match name.split_once(':') {
+            Some((prefix, name)) => is_part(prefix) && is_part(name),
+            None => is_part(name),
+        }
 }
