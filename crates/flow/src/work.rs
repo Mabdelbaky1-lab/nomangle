@@ -272,7 +272,7 @@ impl Work {
             Event::Look => self.look(world),
             Event::NoAnswer if self.is_starting() => self.ask(Above::Silent),
             Event::NotOpened(number) if self.excel == Excel::Starting => {
-                self.ask(Above::NotStarted(*number))
+                self.not_started(w, *number)
             }
             Event::Press(_, id) => {
                 self.why.clear();
@@ -303,6 +303,20 @@ impl Work {
     fn is_starting(&self) -> bool {
         let is_waiting = matches!(self.below, Below::Waiting) && self.above.is_none();
         is_waiting && self.excel == Excel::Starting
+    }
+
+    /// Windows has not started Excel. The window for that says that the CSV was not touched, so it never lies over one that speaks of a writing.
+    fn not_started(&mut self, w: Words, number: i32) -> Step {
+        let why = match &mut self.below {
+            Below::Written { in_excel, .. } | Below::Undone { in_excel, .. } => {
+                *in_excel = false;
+                reasons::not_started(w, number)
+            }
+            Below::Rescue(_) => vec![], // the CSV itself is in danger, and that comes first
+            _ => return self.ask(Above::NotStarted(number)),
+        };
+        self.excel = Excel::Closed;
+        self.stay(why)
     }
 
     /// A question lies over what the window has shown. The text in the search box is gone with its window.

@@ -532,6 +532,56 @@ fn a_workbook_that_she_opens_by_hand_is_open() {
     assert_eq!(window.page.name, "changed-3");
 }
 
+/// She was faster than Windows. The window for a CSV that was not opened says that it was not touched, and that is not true any more.
+#[test]
+fn excel_can_be_late_with_its_no() {
+    let safe = "The file was not touched.";
+    let why = "Windows knows no program for Excel files (.xlsx) on this PC. NoMangle needs one.";
+    let goes_on = "You can go on in Excel.";
+    let written = |pc: &Pc| {
+        let mut window = open(pc);
+        window.press(id::ANSWER);
+        window.press(id::MAIN);
+        window
+    };
+    let has =
+        |window: &Window, line: &str| window.lines().iter().any(|said| said.starts_with(line));
+
+    let pc = pc_with_an_unwritten_price();
+    let mut window = written(&pc);
+    assert!(has(&window, goes_on), "it is starting");
+    window.on(Event::NotOpened(1155));
+    assert_eq!(window.page.name, "written");
+    assert!(has(&window, why) && !has(&window, safe) && !has(&window, goes_on));
+    window.press(id::UNDO);
+    window.press(id::MAIN);
+    assert_eq!(window.page.name, "undone");
+    assert!(!has(&window, why), "that was said");
+
+    let pc = pc_with_an_unwritten_price();
+    let mut window = written(&pc);
+    window.press(id::UNDO);
+    window.press(id::MAIN);
+    window.on(Event::NotOpened(1155));
+    assert_eq!(window.page.name, "undone");
+    assert!(has(&window, why) && !has(&window, safe));
+    window.close();
+    assert_eq!(window.end, Some(4), "her price is in no CSV now");
+
+    // what is in danger comes first
+    let pc = pc_with_an_unwritten_price();
+    pc.at("swap products.csv", Break::Lost);
+    pc.at("place products.csv", Break::Error(Trouble::Network));
+    let mut window = written(&pc);
+    assert_eq!((window.page.name, pc.read(CSV)), ("lost", None));
+    let page = window.page.clone();
+    window.on(Event::NotOpened(1155));
+    assert_eq!(window.page, page);
+    window.press(id::MAIN);
+    assert_eq!(window.page.name, "undone");
+    assert_eq!(pc.read(CSV).unwrap(), SHOP.as_bytes());
+}
+
 /// She has opened it by hand and closed it again before our window has looked. The click for "Try again" does not mean the list behind it.
 #[test]
 fn a_click_on_try_again_never_writes() {
