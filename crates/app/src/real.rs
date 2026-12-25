@@ -243,20 +243,28 @@ pub fn has_owner_file(workbook: &Path) -> bool {
     owner_files(workbook).iter().any(|file| files::there(file))
 }
 
-/// Does another program than this one have the workbook open?
+/// Does another program than this one work with the workbook? Then it has the file open, and its owner file lies beside it. For a moment only one of the two
+/// can be true: nobody has the file in the middle of a save, and a virus scanner, the search of Windows or a cloud folder has it too, above all when it is
+/// new. So that has to last before it counts, or we would miss that Excel is open, or wait for the end of a program that was never there.
 pub fn held(workbook: &Path) -> Held {
     const MOMENTS: u32 = 5;
-    for _ in 0..MOMENTS {
-        match others_with(workbook) {
+    let mut is_held = false;
+    for moment in 0..MOMENTS {
+        if moment > 0 {
+            sleep(Duration::from_millis(200));
+        }
+        is_held = match others_with(workbook) {
             Err(_) => return Held::Unknown,
-            Ok(others) if !others.is_empty() => return Held::Yes,
-            Ok(_) if !has_owner_file(workbook) => return Held::No,
-            Ok(_) => sleep(Duration::from_millis(200)), // in the middle of a save nobody has it for a moment
+            Ok(others) => !others.is_empty(),
+        };
+        if is_held == has_owner_file(workbook) {
+            break;
         }
     }
-    // The program is gone and has left its owner file. Only for a file on a server this can be wrong: nobody tells us who has it there
-    match files::is_on_a_server(workbook) {
-        true => Held::Unknown,
+    match is_held {
+        true => Held::Yes,
+        // The program is gone and has left its owner file. Only for a file on a server this can be wrong: nobody tells us who has it there
+        false if has_owner_file(workbook) && files::is_on_a_server(workbook) => Held::Unknown,
         false => Held::No,
     }
 }
@@ -478,5 +486,21 @@ mod tests {
             Held::No,
             "a crash leaves the owner file"
         );
+    }
+
+    #[test]
+    fn who_has_a_workbook_only_for_a_moment_does_not_work_with_it() {
+        let folder = Folder::new("scanned");
+        let workbook = folder.0.join("list.csv.xlsx");
+        fs::write(&workbook, "x").unwrap();
+        let scanner = Editor::open(&workbook);
+        assert!(!others_with(&workbook).unwrap().is_empty());
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                sleep(Duration::from_millis(300));
+                drop(scanner);
+            });
+            assert_eq!(held(&workbook), Held::No);
+        });
     }
 }
