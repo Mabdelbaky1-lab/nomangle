@@ -4,7 +4,8 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
-use serde_json::Value;
+use nomangle_core::{OtherFile, Refused};
+use serde_json::{Value, json};
 
 pub fn place(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -94,4 +95,37 @@ impl Dice {
     pub fn below(&mut self, limit: usize) -> usize {
         (self.next() % limit as u64) as usize
     }
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// A refusal in the form of the test files: its code, and what fills the names in its sentence.
+pub fn refusal(refused: &Refused) -> Value {
+    let facts = match refused {
+        Refused::NotCsv(OtherFile::Packed) => {
+            json!({"what": "an Excel workbook or another packed file"})
+        }
+        Refused::NotCsv(OtherFile::Pdf) => json!({"what": "a PDF"}),
+        Refused::NotCsv(OtherFile::Web) => json!({"what": "a web page or an XML file"}),
+        Refused::LettersBroken { letters, line } => json!({"letters": letters, "line": line}),
+        Refused::LettersMixed { line } | Refused::OpenQuote { line } => json!({"line": line}),
+        Refused::LettersNotExact(letters) => json!({"letters": letters}),
+        Refused::TooManyRows(rows) => json!({"rows": rows}),
+        Refused::TooManyColumns(columns) => json!({"columns": columns}),
+        Refused::TooManyCells(cells) => json!({"cells": cells}),
+        Refused::TextTooLong { row, column } => json!({"row": row, "column": column}),
+        _ => json!({}),
+    };
+    json!({"refused": refused.code(), "facts": facts})
+}
+
+/// Everything in `case` but the names in `but` must be in `got`, and nothing else.
+pub fn same(case: &Value, got: &Value, but: &[&str]) {
+    let mut want = case.clone();
+    for name in but {
+        want.as_object_mut().unwrap().remove(*name);
+    }
+    assert_eq!(&want, got, "{}", case["name"]);
 }
