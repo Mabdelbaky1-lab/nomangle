@@ -130,30 +130,32 @@ def counted():
             len(lines('8-attacks.jsonl.gz')), len(lines('18-two-doubts.jsonl.gz')), len(trips)}
 
 
+def mistakes_on(page, words, end, price, tested, cannot, rules):
+    """-> a sentence for everything on one page that does not come out again"""
+    yield from one_price(part(page, price), end)
+    if not for_git(page):
+        yield 'the two lines of "git diff" are not those of the files'
+    block, wanted = re.search(r'^> nomangle check .*\n((?:.+\n)+?)```$', page, flags=re.M), list(output_of_check(words))
+    if not block or block.group(1).splitlines() != wanted:
+        yield 'the output of "check" should be:\n' + '\n'.join(wanted)
+    listed, tests = numbers('\n'.join(re.findall(r'^- .*$', part(page, tested), flags=re.M))), counted()
+    if listed != tests:
+        yield 'the numbers of the tests should be %s, and are %s' % (sorted(tests), sorted(listed))
+    first = numbers(re.search(r'^- .*$', part(page, cannot), flags=re.M).group())
+    limits = {core.MAX_ROWS, core.MAX_COLUMNS, core.MAX_TEXT, core.MAX_BREAKS, core.MAX_BYTES >> 20, core.MAX_CELLS // 1000000}
+    if first != limits:
+        yield 'the limits should be %s, and are %s' % (sorted(limits), sorted(first))
+    kinds = len(json.loads(read('vectors/0-messages.json'))['kinds'])
+    if kinds not in numbers(read(rules)):
+        yield '%s: there are %d kinds of questions' % (rules, kinds)
+
+
 def main():
     with open(TOP / 'texts.csv', encoding='utf-8-sig', newline='') as file:
         words = {row['key']: row['english'] for row in csv.DictReader(file)}
-    tests = counted()
-    limits = {core.MAX_ROWS, core.MAX_COLUMNS, core.MAX_TEXT, core.MAX_BREAKS, core.MAX_BYTES >> 20, core.MAX_CELLS // 1000000}
-    kinds = len(json.loads(read('vectors/0-messages.json'))['kinds'])
     wrong = list(made_again())
-    for name, end, price, tested, cannot, rules in PAGES:
-        page = read(name)
-        found = list(one_price(part(page, price), end))
-        if not for_git(page):
-            found.append('the two lines of "git diff" are not those of the files')
-        block = re.search(r'^> nomangle check .*\n((?:.+\n)+?)```$', page, flags=re.M)
-        if not block or block.group(1).splitlines() != list(output_of_check(words)):
-            found += ['the output of "check" should be:'] + list(output_of_check(words))
-        listed = '\n'.join(re.findall(r'^- .*$', part(page, tested), flags=re.M))
-        if numbers(listed) != tests:
-            found.append('the numbers of the tests should be %s, and are %s' % (sorted(tests), sorted(numbers(listed))))
-        first = re.search(r'^- .*$', part(page, cannot), flags=re.M).group()
-        if numbers(first) != limits:
-            found.append('the limits should be %s, and are %s' % (sorted(limits), sorted(numbers(first))))
-        if kinds not in numbers(read(rules)):
-            found.append('%s: there are %d kinds of questions' % (rules, kinds))
-        wrong += ['%s: %s' % (name, what) for what in found]
+    for name, *about in PAGES:
+        wrong += ['%s: %s' % (name, what) for what in mistakes_on(read(name), words, *about)]
     print('\n'.join(wrong) or 'all numbers on both pages come out again')
     return 1 if wrong else 0
 
