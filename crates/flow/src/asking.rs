@@ -16,7 +16,7 @@ use nomangle_core::{
 use crate::facts::Facts;
 use crate::page::{Answer, Button, Form, Page, Sign, Text, Tick, Tone, id};
 use crate::shape::alphabet_name;
-use crate::texts::{Words, isolated, number, shown};
+use crate::texts::{Words, isolated, number, shown, unframed};
 
 /// What one answer is for.
 #[derive(Clone, PartialEq, Debug)]
@@ -171,9 +171,9 @@ pub fn page(
     })
 }
 
-/// The word for this question in the last column of the list.
+/// The word for this question in the last column of the list. The window gives a cell its direction, so there are no signs around a value.
 pub fn note(w: Words, facts: &Facts<'_>, ask: &Ask<'_>) -> String {
-    Said { w, facts, ask }.note()
+    unframed(&Said { w, facts, ask }.note())
 }
 
 /// What a click on an answer says to the engine: one answer for each cell and each row. Empty: the person types it again in Excel, and the question stays open.

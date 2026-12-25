@@ -1,7 +1,11 @@
-//! Three people at work. What they have saved in Excel (`data/walks.jsonl.gz`) goes through the real engine into the list, the questions and the new CSV.
+//! Three people at work. What they have saved in Excel (`data/walks.jsonl.gz`) goes through the real engine into the list, the questions and the new CSV: first
+//! step by step, and at the end through the whole program.
 
+mod checks;
 mod fake;
+mod office;
 mod real;
+mod window;
 mod work;
 
 use std::rc::Rc;
@@ -10,15 +14,27 @@ use fake::{DOCUMENTS, Pc};
 use nomangle_core::*;
 use nomangle_flow::folder::Rows;
 use nomangle_flow::listing::Listing;
-use nomangle_flow::page::Tone;
+use nomangle_flow::page::{Tone, id};
 use nomangle_flow::terminal::{self, Command};
 use nomangle_flow::texts::{Words, number, unframed};
 use nomangle_flow::world::Lang;
 use serde_json::{Value, json};
 
+use office::Office;
 use real::common::{self, report::Way};
 use real::{Save, Seen};
 use work::choose_the_alphabet;
+
+/// What stands above the list when every save is written: only what is new against the file. Sara walks twice, because Excel does not always make a date of 5-5.
+const WHAT_IS_NEW: [&str; 7] = [
+    "products.csv: 39 cells changed, 1 question",
+    "products.csv: 2 cells changed",
+    "products.csv: 39 cells changed, 1 question",
+    "products.csv: 2 cells changed",
+    "الموظفون.csv: 3 cells changed, 2 questions",
+    "الموظفون.csv: 1 row added",
+    "countries.csv: 2 cells changed, 1 row added",
+];
 
 struct Walk {
     facts: Value,
@@ -95,13 +111,46 @@ fn say(seen: Seen<'_>) -> Said {
 }
 
 impl Walk {
+    fn file(&self) -> &str {
+        self.facts["file"].as_str().unwrap()
+    }
+
+    fn path(&self) -> String {
+        format!("{DOCUMENTS}/{}", self.file())
+    }
+
+    /// How many cells Excel alone would have changed.
+    fn damage(&self) -> String {
+        number(self.facts["damage"].as_u64().unwrap() as usize)
+    }
+
+    /// The PC of this person, and what was said on it about the alphabet.
+    fn pc(&self) -> Pc {
+        let pc = Pc::new();
+        pc.write(self.path(), &self.csv);
+        if let Some(letters) = self.letters {
+            choose_the_alphabet(&pc, &self.path(), letters);
+        }
+        let set = self.facts["region"].clone();
+        pc.set(|settings| settings.region = Rc::new(move || region(&set)));
+        pc
+    }
+
+    /// The CSV stands in Excel, and our window says what a double click on it would have done.
+    fn at_work(&self) -> Office {
+        let office = Office::open(&self.pc(), &self.path());
+        let cells = self.damage();
+        let harm = format!("Opened in Excel directly, at least {cells} cells");
+        assert!(office.says(&harm), "{:?}", office.window.lines());
+        office
+    }
+
     /// Every save, as if nothing was written before.
     fn saves(&self) -> impl Iterator<Item = (&Value, Save)> {
         let saves = self.facts["saves"].as_array().unwrap();
-        let file = self.facts["file"].as_str().unwrap();
         saves.iter().map(move |save| {
             let (csv, note) = (self.csv.clone(), self.note.clone());
-            (save, Save::first(file, csv, note, &save["parts"]))
+            (save, Save::first(self.file(), csv, note, &save["parts"]))
         })
     }
 }
@@ -116,20 +165,11 @@ fn new_csv(save: &Value) -> Option<Vec<u8>> {
 #[test]
 fn check_counts_what_excel_alone_would_have_changed() {
     for walk in walks() {
-        let file = walk.facts["file"].as_str().unwrap();
-        let csv = format!("{DOCUMENTS}/{file}");
-        let pc = Pc::new();
-        pc.write(&csv, &walk.csv);
-        if let Some(letters) = walk.letters {
-            choose_the_alphabet(&pc, &csv, letters);
-        }
-        let set = walk.facts["region"].clone();
-        pc.set(|settings| settings.region = Rc::new(move || region(&set)));
-
+        let (pc, csv) = (walk.pc(), walk.path());
         let check = Command::Check(csv.into());
         let said = pc.run(|mut world| terminal::run(&mut world, &check, Lang::En));
         let (said, code) = said.unwrap();
-        let cells = number(walk.facts["damage"].as_u64().unwrap() as usize);
+        let (file, cells) = (walk.file(), walk.damage());
         let want = format!("{file}: Excel alone would change at least {cells} cells");
         assert_eq!(said.lines().nth(1), Some(&*want), "{said}");
         assert_eq!(code, 0);
@@ -180,14 +220,76 @@ fn what_is_written_is_not_told_again() {
             (disk, rows) = (save.disk, save.rows);
         }
     }
-    let sara = [
-        "products.csv: 39 cells changed, 1 question",
-        "products.csv: 2 cells changed",
-    ];
-    let huda = [
-        "الموظفون.csv: 3 cells changed, 2 questions",
-        "الموظفون.csv: 1 row added",
-    ];
-    let omar = ["countries.csv: 2 cells changed, 1 row added"];
-    assert_eq!(told, [&sara[..], &sara, &huda, &omar].concat());
+    assert_eq!(told, WHAT_IS_NEW);
+}
+
+/// The whole day at the window. They open the CSV, save, answer what the walk answers, and press "Write".
+#[test]
+fn at_the_window_they_get_the_same_file() {
+    let mut told = vec![];
+    for walk in walks() {
+        let mut office = walk.at_work();
+        for (want, save) in walk.saves() {
+            office.saves(save.workbook);
+            answer(&mut office, want);
+            told.push(office.window.headline());
+            office.writes();
+            let must = new_csv(want).unwrap_or_else(|| common::bytes_of(want, "clear"));
+            let is_right = office.pc.read(walk.path()) == Some(must);
+            assert!(is_right, "{}", want["did"]);
+        }
+    }
+    assert_eq!(told, WHAT_IS_NEW);
+}
+
+/// They save and save, and press nothing. Every list counts from the file as it was opened, and the file stays that.
+#[test]
+fn at_the_window_every_save_counts_the_same() {
+    for walk in walks() {
+        let mut office = walk.at_work();
+        for (want, save) in walk.saves() {
+            office.saves(save.workbook);
+            let counts = &want["counts"];
+            let [cells, added, removed, unclear] =
+                ["cells", "added", "removed", "unclear"].map(|name| &counts[name]);
+            let line = format!(
+                "changes changed={cells} added={added} removed={removed} unclear={unclear}"
+            );
+            assert_eq!(office.log().last(), Some(&line), "{}", want["did"]);
+        }
+        assert!(office.pc.read(walk.path()) == Some(walk.csv));
+    }
+}
+
+/// The payroll program has written the list while Huda was working on it. Its work stays where it is, and hers gets a file of its own.
+#[test]
+fn huda_and_the_payroll_program_both_keep_their_work() {
+    let walk = walks()
+        .into_iter()
+        .find(|walk| walk.file() == "الموظفون.csv");
+    let walk = walk.unwrap();
+    let mut office = Office::open_in(&walk.pc(), &walk.path(), Some(Lang::Ar));
+    let mut hers = None;
+    for (want, save) in walk.saves() {
+        office.saves(save.workbook);
+        hers = new_csv(want);
+    }
+    let foreign = common::bytes_of(&walk.facts, "foreign");
+    office.pc.write(walk.path(), &foreign);
+    office.writes();
+    assert_eq!(office.name(), "conflict");
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "written");
+    assert!(office.pc.read(walk.path()) == Some(foreign));
+    let second = format!("{DOCUMENTS}/الموظفون (تعديلاتي).csv");
+    assert!(hers.is_some() && office.pc.read(second) == hers);
+}
+
+/// The walk says which of the answers it takes. In all of them it is the value that Excel has now, and that is the first button.
+fn answer(office: &mut Office, want: &Value) {
+    for given in Way::of(want).answers.unwrap() {
+        assert_eq!(given.reply, Reply::Choice(Choice::New));
+        office.window.press(id::DECIDE);
+        office.window.press(id::ANSWER);
+    }
 }
