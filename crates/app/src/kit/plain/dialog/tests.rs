@@ -163,7 +163,7 @@ fn a_tick_of_the_person_leaves_the_box_as_it_is() {
     let on = !page.tick.as_ref().unwrap().on;
     ticked.turn += 1;
     ticked.tick.as_mut().unwrap().on = on;
-    let without = sample("ask");
+    let without = sample("waiting");
     assert!(without.tick.is_none());
     for before in [None, Some(&without)] {
         let mut steps: Vec<Step> = before.map(shows).into_iter().collect();
