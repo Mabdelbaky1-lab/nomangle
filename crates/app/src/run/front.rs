@@ -49,9 +49,11 @@ impl Front {
     pub fn takes(&mut self, files: Vec<PathBuf>) -> Vec<Step> {
         let mut files = files.into_iter().take(MOST_WINDOWS);
         let mut steps = Vec::new();
-        if std::mem::take(&mut self.takes_a_file) {
-            let first = files.next().map(Event::Open);
-            steps.extend(first.map(|open| Step::Tell(Mail::Event(open))));
+        if self.takes_a_file
+            && let Some(first) = files.next()
+        {
+            self.takes_a_file = false;
+            steps.push(Step::Tell(Mail::Event(Event::Open(first))));
         }
         let others: Vec<PathBuf> = files.collect();
         if !others.is_empty() {
@@ -123,6 +125,9 @@ mod tests {
                 "the first one is being opened"
             );
         }
+        let mut asked = front(&sample("first"), false);
+        assert_eq!(asked.takes(files(0)), [], "the person has closed the box");
+        assert_eq!(asked.takes(files(1)), [open("0.csv")]);
         let mut waiting = front(&sample("waiting"), false);
         assert_eq!(waiting.takes(files(1)), [Step::StartFor(files(1))]);
         assert_eq!(waiting.takes(files(30)), [Step::StartFor(files(10))]);
