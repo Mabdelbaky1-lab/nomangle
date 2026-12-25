@@ -19,7 +19,10 @@ struct Folder {
     /// Windows says nothing about what happens here.
     is_silent: bool,
     is_stirred: bool,
+    /// Somebody writes this into the file while we are reading it.
+    written_meanwhile: Option<&'static str>,
     times_read: usize,
+    times_asked: usize,
 }
 
 impl Folder {
@@ -32,7 +35,9 @@ impl Folder {
             held: Held::No,
             is_silent: false,
             is_stirred: false,
+            written_meanwhile: None,
             times_read: 0,
+            times_asked: 0,
         }
     }
     fn stir(&mut self) {
@@ -70,10 +75,14 @@ impl Eyes for RefCell<Folder> {
     fn read(&self) -> io::Result<Vec<u8>> {
         let mut folder = self.borrow_mut();
         folder.times_read += 1;
-        match &folder.file {
+        let read = match &folder.file {
             Some((content, _)) if !folder.is_locked => Ok(content.clone().into_bytes()),
             _ => Err(io::ErrorKind::PermissionDenied.into()),
+        };
+        if let Some(content) = folder.written_meanwhile.take() {
+            folder.put(content);
         }
+        read
     }
     fn is_whole(&self, data: &[u8]) -> bool {
         data != HALF.as_bytes()
@@ -82,7 +91,9 @@ impl Eyes for RefCell<Folder> {
         self.borrow().owner_file
     }
     fn held(&self) -> Held {
-        self.borrow().held
+        let mut folder = self.borrow_mut();
+        folder.times_asked += 1;
+        folder.held
     }
 }
 
@@ -218,6 +229,29 @@ fn a_file_that_is_not_whole_is_read_again_until_it_is() {
     let told = slow.told(60_000);
     assert_eq!(told.len(), 1);
     assert!(told[0].1 == "one" && told[0].0 <= 11_400, "{told:?}");
+}
+
+#[test]
+fn a_file_that_changes_while_it_is_read_is_read_again() {
+    let twice = opened().at(10_000, |folder| {
+        folder.put("the first half of one save and the second half of the next");
+        folder.written_meanwhile = Some("one");
+    });
+    let told = twice.told(60_000);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1 == "one" && told[0].0 <= 11_000, "{told:?}");
+}
+
+#[test]
+fn a_save_that_has_failed_leaves_nothing_behind() {
+    let failed = opened()
+        .saved(10_000, HALF)
+        .at(10_900, |folder| {
+            folder.file = Some((FIRST.into(), 0)); // Excel gives the old file its name back
+            folder.stir();
+        })
+        .at(20_000, Folder::close);
+    is_told(failed, 90_000, &[(23_400, "closed")]);
 }
 
 #[test]
@@ -364,6 +398,21 @@ fn a_file_that_nobody_touches_is_not_read_all_the_time() {
     assert_eq!(
         folder.times_read, 1,
         "once at the beginning, then only its outline is asked"
+    );
+}
+
+#[test]
+fn windows_is_not_asked_who_has_a_file_that_is_being_written() {
+    let slow = opened().at(20_000, |folder| {
+        folder.put(HALF);
+        folder.close();
+    });
+    let (_, folder) = slow.watched(Some(Content::of(FIRST.as_bytes())), 29_000);
+    assert!(folder.times_read > 10, "{} times read", folder.times_read);
+    assert!(
+        folder.times_asked <= 3,
+        "{} times asked",
+        folder.times_asked
     );
 }
 
