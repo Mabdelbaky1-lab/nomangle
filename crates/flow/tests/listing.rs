@@ -55,11 +55,11 @@ fn made_with(made: &Made, w: Words, set: Set<'_>) -> Seen {
     let page = listing.page(set.always, set.search);
     checks::check("the list", &page);
     let lines = page.list.as_ref().map_or(0, |list| list.rows.len());
-    assert_eq!(listing.question(set.search, lines), None);
+    assert_eq!(listing.question(set.search, Some(lines)), None);
     Seen {
         page,
         opens: (0..lines)
-            .map(|line| listing.question(set.search, line))
+            .map(|line| listing.question(set.search, Some(line)))
             .collect(),
         copy: listing.copied(),
         numbers: listing.news.numbers,

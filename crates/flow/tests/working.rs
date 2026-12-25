@@ -495,30 +495,16 @@ fn the_list_can_be_copied_and_searched() {
 /// The first list that a person sees says what it is. The second one does not say it again.
 #[test]
 fn the_list_is_explained_once() {
-    let pc = pc_with(SHOP);
-    let explains = |office: &Office| {
-        let small = &office.window.page.small;
-        small.iter().any(|line| line.text.contains("Look at these"))
+    let small = |office: &Office| {
+        let small = office.window.page.small.iter();
+        small.map(|line| line.text.clone()).collect::<Vec<_>>()
     };
-    let mut office = Office::open(&pc, CSV);
+    let mut office = Office::open(&pc_with(SHOP), CSV);
     office.types(&[(2, 3, price("3.5"))]);
-    let first: Vec<_> = office
-        .window
-        .page
-        .small
-        .iter()
-        .map(|line| line.text.clone())
-        .collect();
+    let first = small(&office);
     office.types(&[(2, 3, price("3.6"))]);
-    let second: Vec<_> = office
-        .window
-        .page
-        .small
-        .iter()
-        .map(|line| line.text.clone())
-        .collect();
+    let second = small(&office);
     assert_eq!(first.len(), second.len() + 1, "{first:?} {second:?}");
-    let _ = explains;
 }
 
 // ---- the look of the columns

@@ -96,6 +96,19 @@ enum Seen<'a> {
     Entry(&'a Entry),
 }
 
+impl Seen<'_> {
+    fn question(&self) -> Option<usize> {
+        match self {
+            Seen::Heading(_) => None,
+            Seen::Entry(entry) => entry.ask,
+        }
+    }
+
+    fn is_question(&self) -> bool {
+        self.question().is_some()
+    }
+}
+
 impl Listing {
     /// `is_first`: this person has never seen such a list before.
     pub fn new(w: Words, facts: &Facts<'_>, asks: &[Ask<'_>], is_first: bool) -> Listing {
@@ -126,11 +139,9 @@ impl Listing {
     /// `is_always`: the box "Always write this file without asking" is ticked. `search`: what stands in the search box.
     pub fn page(&self, is_always: bool, search: &str) -> Page {
         let seen = self.seen(search);
-        let is_question =
-            |line: &Seen<'_>| matches!(line, Seen::Entry(entry) if entry.ask.is_some());
         let list = List {
             columns: self.columns.clone(),
-            selected: seen.iter().position(is_question),
+            selected: seen.iter().position(Seen::is_question),
             search: (self.entries.len() > FEW).then(|| self.w.t("changed.find", &[])),
             rows: seen.iter().map(|line| self.row(line)).collect(),
         };
@@ -141,12 +152,12 @@ impl Listing {
         }
     }
 
-    /// The question that Enter opens on this line, while the same text stands in the search box.
-    pub fn question(&self, search: &str, line: usize) -> Option<usize> {
-        match self.seen(search).get(line)? {
-            Seen::Heading(_) => None,
-            Seen::Entry(entry) => entry.ask,
-        }
+    /// The question that Enter opens on this line, while the same text stands in the search box. As long as the person has selected
+    /// no line, it is the one that the page selects: the first question.
+    pub fn question(&self, search: &str, line: Option<usize>) -> Option<usize> {
+        let seen = self.seen(search);
+        let line = line.or_else(|| seen.iter().position(Seen::is_question))?;
+        seen.get(line)?.question()
     }
 
     /// The whole list for the clipboard, also when only a part of it is found.

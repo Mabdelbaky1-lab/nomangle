@@ -376,8 +376,11 @@ fn answers_in(way: &str, save: &Save) -> Vec<Answer> {
             _ => Some(Reply::Choice(choice)),
         }
     };
+    if way == "clear" {
+        return vec![]; // nobody answers anything
+    }
     let mut given = vec![];
-    while way != "clear" {
+    loop {
         let more = save.look(Answers::Given(&given), Rest::Stay, |seen| {
             let mut more = vec![];
             for question in &seen.outcome.questions {
@@ -394,11 +397,10 @@ fn answers_in(way: &str, save: &Save) -> Vec<Answer> {
             more
         });
         if more.is_empty() {
-            break;
+            return given;
         }
         given.extend(more);
     }
-    given
 }
 
 /// What a save has become.

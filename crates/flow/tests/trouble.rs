@@ -655,5 +655,4 @@ fn without_our_folder_nothing_is_compared_and_nothing_is_written() {
         office.window.lines()
     );
     assert_eq!(office.text(CSV), SHOP);
-    let _ = common::table;
 }

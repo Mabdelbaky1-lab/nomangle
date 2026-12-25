@@ -835,9 +835,8 @@ impl Work {
         let Below::List(save) = &self.below else {
             return Step::Quiet;
         };
-        let line = self.list.selected;
-        let question = line.and_then(|line| save.listing().question(&self.list.search, line));
-        match question {
+        let InTheList { search, selected } = &self.list;
+        match save.listing().question(search, *selected) {
             Some(at) => self.ask(Above::Ask(Place {
                 at,
                 ..Place::default()
