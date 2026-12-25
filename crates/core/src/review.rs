@@ -319,6 +319,8 @@ pub struct Review {
     head: Head,
     /// From left to right.
     pub(crate) extra: Vec<NewColumn>,
+    /// The new file and its questions may have so many texts.
+    most_texts: usize,
     notes: Vec<Notice>,
     warnings: Vec<Notice>,
 }
@@ -341,7 +343,7 @@ impl Review {
         let book = Workbook::open(workbook, limits)?;
         let places = find_places(&book, &table, allowed)?;
         let sheet = book.sheet(places.sheet)?;
-        let mut review = Review::beside(table, places, sheet, &book.contents);
+        let mut review = Review::beside(table, places, sheet, &book.contents, limits);
         if review.found == 0 && review.old_count > 0 {
             return Err(Refused::SheetEmpty);
         }
@@ -350,7 +352,13 @@ impl Review {
         Ok(review)
     }
 
-    fn beside(table: Table, places: Places, sheet: Sheet, contents: &Contents) -> Review {
+    fn beside(
+        table: Table,
+        places: Places,
+        sheet: Sheet,
+        contents: &Contents,
+        limits: &Limits,
+    ) -> Review {
         let mut columns = vec![];
         for (column, place) in places.now.iter().enumerate() {
             if let Some(place) = *place {
@@ -378,6 +386,7 @@ impl Review {
             rows: vec![],
             head: Head::Fine,
             extra: vec![],
+            most_texts: limits.cells.saturating_mul(2),
             notes: vec![],
             warnings: vec![],
             table,
