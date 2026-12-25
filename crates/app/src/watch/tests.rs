@@ -296,6 +296,20 @@ fn a_file_that_nobody_can_read_is_told_as_an_empty_one() {
     assert!(long[0].1.is_empty() && long[1].1 == "one", "{long:?}");
 }
 
+/// The person closes Excel and deletes the workbook in the moment in which we read it.
+#[test]
+fn a_workbook_that_goes_away_while_it_is_read_is_closed_too() {
+    let deleted = opened()
+        .saved(10_000, HALF)
+        .at(10_450, Folder::take_away)
+        .at(10_460, Folder::close);
+    let told = deleted.told(60_000);
+    assert!(
+        matches!(&told[..], [(13_460..=14_500, what)] if what == "closed"),
+        "{told:?}"
+    );
+}
+
 #[test]
 fn closed_means_that_nobody_has_it_for_three_seconds() {
     is_told(

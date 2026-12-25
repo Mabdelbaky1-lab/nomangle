@@ -159,7 +159,11 @@ impl Watch {
 
     /// The content, when the session does not know it yet.
     fn content(&mut self, now: Duration, eyes: &impl Eyes) -> Option<Vec<u8>> {
-        let outline = eyes.outline()?; // Excel takes the old file away before the new one gets its name
+        let Some(outline) = eyes.outline() else {
+            // Excel takes the old file away before the new one gets its name, and that one is another file. Or somebody has deleted it
+            self.trying = None;
+            return None;
+        };
         match eyes.read() {
             Ok(data) if eyes.is_whole(&data) && eyes.outline() == Some(outline) => {
                 self.trying = None;
