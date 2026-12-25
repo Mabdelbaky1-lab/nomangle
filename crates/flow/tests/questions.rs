@@ -101,13 +101,17 @@ fn whoever_leaves_the_questions_keeps_the_answers() {
     assert_eq!(answers(&office)[0], "Keep 4.00");
 }
 
-/// What is clear can be written while questions are open, and the written window counts them.
+/// What is clear can be written while questions are open, and the written window counts them. When she closes Excel they come back.
 #[test]
 fn the_clear_ones_can_be_written_without_an_answer() {
     let mut office = three_questions();
     office.writes();
     assert_eq!(office.text(CSV), PRICES.replace("5.00", "5.50"));
     assert!(office.says("Questions still open: 3. There the file stays as it was."));
+    office.closes_excel();
+    assert_eq!((office.name(), office.window.end), ("unclear", None));
+    assert_eq!(office.window.acts, [Act::Appear]);
+    assert_eq!(office.window.headline(), "products.csv: 3 questions");
 }
 
 /// Two clicks at once: the second one falls on the next question, which she has not read.
