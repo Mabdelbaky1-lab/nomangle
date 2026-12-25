@@ -59,7 +59,7 @@ impl Review {
             waiting: writer.waiting,
             moved,
             moved_by: (moved > 0).then(|| self.moved_by(&now)).flatten(),
-            columns_in: writer.inside,
+            columns_in: writer.inside.iter().map(|column| column.place).collect(),
             notes,
             warnings: self.warnings.clone(),
         };
