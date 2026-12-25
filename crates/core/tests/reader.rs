@@ -45,6 +45,8 @@ fn cell_of(sheet: &Sheet, row: usize, column: usize) -> &Cell {
 #[test]
 fn a_wrong_thing_is_refused() {
     let many: String = (0..251).map(|number| format!(" a{number}=\"\"")).collect();
+    // the names of all open elements stay in memory
+    let long = "a".repeat(1_001);
     let cases = [
         (SHEET, "</worksheet>", "</worksheet><worksheet/>"),
         (SHEET, "</worksheet>", "</worksheet>1"),
@@ -61,6 +63,10 @@ fn a_wrong_thing_is_refused() {
         (SHEET, "<cols>", "<cols a=\"&#2;\">"),
         (SHEET, "<cols>", "<cols a=\"<\">"),
         (SHEET, "<cols>", &format!("<cols{many}>")),
+        (SHEET, "<cols>", &format!("<{long}/><cols>")),
+        (SHEET, "<cols>", &format!("<cols {long}=\"\">")),
+        (SHEET, "<cols>", &format!("<cols xmlns:b=\"{long}\">")),
+        (SHEET, "<cols>", &format!("<b xmlns=\"{long}\"/><cols>")),
         (SHEET, "<row r=\"3\">", "<row r=\"1048577\">"),
         // the row behind the last one that a sheet can have
         (
@@ -171,15 +177,8 @@ fn too_much_is_refused_before_it_is_in_the_memory() {
         ),
         (&merged, Limits { cells: 9, ..usual }, "merged cells"),
         (&formula, Limits { cells: 9, ..usual }, "formulas"),
-        // the five texts have 34 letters, and a letter of the CSV can have four bytes here
-        (
-            &parts(),
-            Limits {
-                csv_bytes: 8,
-                ..usual
-            },
-            "texts",
-        ),
+        // the five texts have 34 letters
+        (&parts(), Limits { texts: 33, ..usual }, "texts"),
     ] {
         let book = common::workbook(parts);
         assert!(read(&book, &usual).is_ok(), "{what}");
@@ -197,6 +196,53 @@ fn more_marks_than_a_sheet_has_columns_are_not_kept() {
         panic!("read");
     };
     assert_eq!(what, "more than a sheet has columns");
+}
+
+/// These lists stay in memory as a whole. The last number is what the workbook may have more than it has already.
+#[test]
+fn a_list_of_the_workbook_has_an_end() {
+    let styles = "xl/styles.xml";
+    let form = "<numFmt numFmtId=\"#\"/>";
+    let relation = "<Relationship Id=\"#\"/>";
+    for (what, part, before, [open, entry, close], most) in [
+        (
+            "too many number forms",
+            styles,
+            "<fonts ",
+            ["<numFmts>", form, "</numFmts>"],
+            131_072,
+        ),
+        (
+            "too many forms of cells",
+            styles,
+            "</cellXfs>",
+            ["", "<xf/>", ""],
+            131_065,
+        ),
+        (
+            "too many relations",
+            RELATIONS,
+            "</Relationships>",
+            ["", relation, ""],
+            9_997,
+        ),
+        (
+            "too many sheets",
+            BOOK,
+            "</sheets>",
+            ["", "<sheet/>", ""],
+            9_999,
+        ),
+    ] {
+        let with = |count: usize| {
+            let entries = (0..count).map(|number| entry.replace('#', &number.to_string()));
+            let entries: String = entries.collect();
+            let parts = changed(part, before, &format!("{open}{entries}{close}{before}"));
+            read(&common::workbook(&parts), &Limits::default()).err()
+        };
+        assert_eq!(with(most), None, "{what}");
+        assert_eq!(with(most + 1), Some(Refused::TooLarge(what.into())));
+    }
 }
 
 #[test]

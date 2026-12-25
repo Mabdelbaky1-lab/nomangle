@@ -34,6 +34,8 @@ pub struct Limits {
     pub unpacked: u64,
     /// Letters of one text.
     pub string: usize,
+    /// Bytes of the texts in all cells of a sheet.
+    pub texts: u64,
     pub cells: usize,
 }
 
@@ -44,6 +46,7 @@ impl Default for Limits {
             parts: 10_000,
             unpacked: 2 << 30,
             string: 1 << 20,
+            texts: 1 << 30, // a letter has one byte or more in a CSV, and at most four here
             cells: 30_000_000,
         }
     }

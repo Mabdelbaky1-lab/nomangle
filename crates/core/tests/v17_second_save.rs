@@ -140,8 +140,9 @@ fn check_since(since: &Since, disk: &Rows, new: &Rows, want: &Value, what: &str)
 
 #[test]
 fn the_list_and_the_button_follow_the_disk() {
-    let (mut cases, mut back) = (0, 0);
+    let (mut cases, mut results, mut back) = (0, 0, 0);
     for case in common::lines("17-second-save.jsonl.gz") {
+        cases += 1;
         let disk = Rows::read(&case["disk rows"]);
         for kind in ["clear", "suggested", "answered"] {
             let Some(want) = case.get(kind) else { continue };
@@ -154,12 +155,12 @@ fn the_list_and_the_button_follow_the_disk() {
                 want,
                 &format!("{} ({kind})", case["name"]),
             );
-            cases += 1;
+            results += 1;
             back += usize::from(since.takes_back);
         }
     }
-    println!("{cases} saves, {back} of them wait for an answer");
-    assert!(cases > 900 && back > 100);
+    println!("{cases} saves, {results} results, {back} of them wait for an answer");
+    assert!(cases >= 576 && results > 1_100 && back > 100);
 }
 
 /// The same answers as in the file: none, all suggested ones, and the new columns only.
@@ -200,8 +201,9 @@ fn sorted_rows(csv: &str) -> Vec<&str> {
 
 #[test]
 fn the_engine_makes_these_rows_and_the_list_names_every_new_value() {
-    let (mut cases, mut other_order) = (0, 0);
+    let (mut cases, mut results, mut other_order) = (0, 0, 0);
     for case in common::lines("17-second-save.jsonl.gz") {
+        cases += 1;
         let text = |name: &str| case[name].as_str().unwrap();
         let (table, book) = (
             common::table(text("csv").as_bytes()).unwrap(),
@@ -269,11 +271,11 @@ fn the_engine_makes_these_rows_and_the_list_names_every_new_value() {
                 assert_eq!(sorted_rows(new), sorted_rows(text("disk")), "{what}");
                 other_order += 1;
             }
-            cases += 1;
+            results += 1;
         }
     }
-    println!("{cases} saves, {other_order} with nothing new but the order");
-    assert!(cases > 900);
+    println!("{cases} saves, {results} results, {other_order} with nothing new but the order");
+    assert!(cases >= 576 && results > 1_100);
 }
 
 /// Two columns of one row.

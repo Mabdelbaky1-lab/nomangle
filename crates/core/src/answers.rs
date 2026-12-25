@@ -82,11 +82,11 @@ pub fn answers_again(review: &Review, memory: &[Remembered], order: Order) -> Ve
                 }
             }
         }
-        let known: HashSet<_> = answers
+        let given: HashSet<_> = answers
             .iter()
             .map(|answer| (answer.kind, answer.column, answer.row))
             .collect();
-        more.retain(|answer| !known.contains(&(answer.kind, answer.column, answer.row)));
+        more.retain(|answer| !given.contains(&(answer.kind, answer.column, answer.row)));
         if more.is_empty() {
             break;
         }

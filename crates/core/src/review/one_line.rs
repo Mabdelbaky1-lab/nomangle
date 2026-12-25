@@ -1,4 +1,4 @@
-//! One row of the new file, field by field. Chapters 10.2 and 10.3 of `docs/core.md`.
+//! One row of the new file, field by field. Chapters 10.1 and 10.4 of `docs/core.md`.
 
 use std::borrow::Cow;
 

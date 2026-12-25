@@ -84,7 +84,12 @@ function readText(data, system) {
 
 // ---------------------------------------------------------------- chapter 3: rows and fields
 
-function readRows(text, sep, limit = Infinity, firstLine = 1) {      // -> [{fields, end}]
+function readRows(text, sep, firstLine = 1) {                        // -> [{fields, end}]
+  const { rows, line } = rowsBeforeOpenQuote(text, sep, Infinity, firstLine)
+  if (line) throw new Refused('open-quote', { line })
+  return rows
+}
+function rowsBeforeOpenQuote(text, sep, limit, firstLine = 1) {      // -> the rows, and the line of the quote behind them that is never closed
   const rows = []
   let i = 0, fields = [], line = firstLine
   while (i < text.length || fields.length) {
@@ -92,46 +97,44 @@ function readRows(text, sep, limit = Infinity, firstLine = 1) {      // -> [{fie
     if (text[i] === '"') {
       for (i++; ; i += 2) {
         i = text.indexOf('"', i)
-        if (i < 0) throw new Refused('open-quote', { line })
+        if (i < 0) return { rows, line }
         if (text[i + 1] !== '"') { i++; break }
       }
     }
     while (i < text.length && text[i] !== sep && text[i] !== '\r' && text[i] !== '\n') i++
     fields.push(text.slice(from, i))
     line += (text.slice(from, i).match(/\r\n|\r|\n/g) ?? []).length
-    if (i < text.length && text[i] === sep) { i++; if (i === text.length) { fields.push(''); rows.push({ fields, end: '' }); return rows } continue }
+    if (i < text.length && text[i] === sep) { i++; if (i === text.length) { fields.push(''); rows.push({ fields, end: '' }); return { rows } } continue }
     const end = text.startsWith('\r\n', i) ? '\r\n' : text[i] ?? ''
     i += end.length; line++
     rows.push({ fields, end }); fields = []
     if (rows.length >= limit) break
   }
-  return rows
+  return { rows }
 }
 const textOf = raw => raw.length > 1 && raw[0] === '"' && raw.at(-1) === '"' && !raw.slice(1, -1).replaceAll('""', '').includes('"') ? raw.slice(1, -1).replaceAll('""', '"') : raw
 function findSeparator(text) {
   let best = null
   const found = {}
   for (const [place, sep] of ['\t', ';', ',', '|'].entries()) {
-    let rows
-    try { rows = readRows(text, sep, 200) } catch { continue }
-    rows = rows.filter(r => r.fields.length > 1 || r.fields[0])
+    const before = rowsBeforeOpenQuote(text, sep, 200), rows = before.rows.filter(r => r.fields.length > 1 || r.fields[0])
     const counts = rows.map(r => r.fields.length), torn = rows.filter(r => r.fields.some(f => f[0] === '"' && textOf(f) === f)).length
     if (!counts.length) continue
     const n = mostCommon(counts, higher)
     if (n < 2) continue
-    found[sep] = [torn * 10 > rows.length ? 0 : 1, counts.filter(c => c === n).length / counts.length, sep === '\t' ? 1 : 0, n, -place, sep]
+    found[sep] = [before.line ? 0 : 1, torn * 10 > rows.length ? 0 : 1, counts.filter(c => c === n).length / counts.length, sep === '\t' ? 1 : 0, n, -place, sep]
   }
   if (found[',']) {                                                  // 12,50;13,20
     const first = text.split(/\r\n|\r|\n/).slice(0, 200).map(l => l.replace(/"[^"]*"/g, '')).join('\n')
-    if (Object.values(found).some(f => f[5] !== ',' && f[1] >= found[','][1]) && !/(^|[^0-9]),|,([^0-9]|$)/.test(first)) delete found[',']
+    if (Object.values(found).some(f => f[6] !== ',' && f[2] >= found[','][2]) && !/(^|[^0-9]),|,([^0-9]|$)/.test(first)) delete found[',']
   }
-  for (const f of Object.values(found)) for (let k = 0; !best || k < 5; k++) { if (!best || f[k] > best[k]) { best = f; break } if (f[k] < best[k]) break }
-  return best ? best[5] : ','
+  for (const f of Object.values(found)) for (let k = 0; !best || k < 6; k++) { if (!best || f[k] > best[k]) { best = f; break } if (f[k] < best[k]) break }
+  return best ? best[6] : ','
 }
 function split(text) {
   const own = /^sep=([,;\t|])(\r\n|\r|\n|$)/i.exec(text), prefix = own ? own[0] : '', rest = text.slice(prefix.length)
   const sep = own ? own[1] : findSeparator(rest)
-  return { sep, prefix, rows: readRows(rest, sep, Infinity, own?.[2] ? 2 : 1) }
+  return { sep, prefix, rows: readRows(rest, sep, own?.[2] ? 2 : 1) }
 }
 
 // ---------------------------------------------------------------- chapter 4: number or text

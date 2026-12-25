@@ -109,9 +109,10 @@ In the program: [`letters.rs`](../crates/core/src/letters.rs).
 **1. The line of Excel.** The text begins with `sep=` (any case), one of `,` `;` tab `|`, and a line end or the end of the file: this line decides the separator. It is kept as
 it is (`prefix`), it is not a row and Excel does not show it.
 
-**2. The separator.** Candidates in this order: tab, `;`, `,`, `|`. Read the first 200 rows with each of them. An open quote: this candidate is out. Empty lines (nothing at all in them; a line `""` counts) are left out. Take the most frequent
-number of fields (two are equally frequent: the higher one). One field: out. The best candidate has the highest share of rows with that number of fields; when equal: tab first, then more fields, then the order above. No candidate: `,`.
+**2. The separator.** Candidates in this order: tab, `;`, `,`, `|`. Read the first 200 rows with each of them, or the rows before a quote that is never closed. Empty lines (nothing at all in them; a line `""` counts) are left out. No row
+is left: out. Take the most frequent number of fields (two are equally frequent: the higher one). One field: out. The best candidate has the highest share of rows with that number of fields; when equal: tab first, then more fields, then the order above. No candidate: `,`.
 A candidate that leaves something behind a closing quote in more than one row of ten comes after all others that do not: `"a"|"1,50"|"x"` read with a comma has the field `"a"|"1`. This helps when the rows do not all have the same number of fields.
+A candidate with a quote that is never closed comes after all others that have none. When it is the best all the same, the file is refused with the line of this quote (point 3), and does not open as one column without a word.
 
 *Decimal commas:* the comma is out when another candidate has at least the same share, and in the first 200 lines every comma stands directly between two digits 0 to 9 (`12,50;13,20`). Commas between two quotes of the same line are not looked at.
 
@@ -237,6 +238,13 @@ The reader has one principle: **a form that Excel does not write is refused, nev
 | in a cell two `f`, two `v` or two `is`; an element inside a value; a place that is none, also an empty one (`r=""`); a text index that does not exist; a number that is none or is infinite; a form number that does not exist; an unknown kind of cell; a formula for a place that is none | `broken` |
 
 A row or a cell without its place stands behind the one before it (allowed, but Excel always writes the place). Missing parts for texts or forms are fine as long as no cell needs them. Accidents on the disk do not come this far: every part has its checksum in the zip.
+
+**The program stops earlier in a few places**, so that a small file cannot ask for more memory than there is. No workbook that Excel makes from a CSV comes near them:
+
+- `too-large`: the texts of all cells are longer than 256 MB and four times the CSV together (a packed file of 16 KB can say one text of a million letters in a thousand cells); a start tag is longer than 4 MB; there are more than 131,072 forms; the new CSV and its questions would hold more than 60,000,000 texts; or the rows of the CSV and of the sheet together, times
+  the longest row, are more than 300,000,000 cells;
+- `broken`: the name of an element, of an attribute or of a namespace has more than 1,000 letters;
+- `too-many-cells`, when a CSV is opened: its rows, times the longest one, are more than 120,000,000. One row with 16,384 fields makes a wide sheet of a million short ones.
 
 **Where every child counts.** An unknown element here would be a value that is lost without a word, or it would move all texts or forms behind it:
 
@@ -610,7 +618,7 @@ The kind of the question stays the first one. An invisible sign before `٠٥٠١
 
 **The button always says what will be written.** For `hidden` it may say "without them" only when the text is the text of the cell without its invisible signs, and nothing else. In every other case the new text itself stands on it.
 
-`5-decide.json` has 31 kinds of columns against 50 kinds of cells: 3,317 decisions, with their answers. `18-two-doubts.jsonl.gz` has 98 cases in which two things went wrong with one value or one column.
+`5-decide.json` has 31 kinds of columns against 51 kinds of cells: 3,384 decisions, with their answers. `18-two-doubts.jsonl.gz` has 98 cases in which two things went wrong with one value or one column.
 
 In the program: [`decide.rs`](../crates/core/src/decide.rs).
 
@@ -1437,8 +1445,8 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 | `trips.py --columns 20000 7` | the same, with columns that come, go and move | 20,000 trips, 0 different |
 | `accidents.py 8000 1` | random tables, and values that move without their row or column (9.5, `shifted-row`) | see below |
 | `books.py 5000 7 books.gz` | random work and random answers in whole workbooks, for the third program (18.3). With `--damaged`: small damage inside the XML | 5,000 and 5,000: the third program says the same about each one |
-| `second_save.py 6000 1` | random days of work, each with up to five saves: does anything that is written go back by itself (10.8)? | 43,582 results, 0 wrong |
-| `test_reference.py` | everything together, in a minute | 27 tests, all right |
+| `second_save.py 6000 1` | random days of work, each with up to five saves: does the list say everything that is new, and does nothing that is written go back by itself (10.8)? | 79,893 results, 0 wrong |
+| `test_reference.py` | everything together, in a minute | 29 tests, all right |
 | `make_vectors.py` | writes the test files 0 to 18 | the same bytes each time |
 
 `nomangle.py` does the rules from the command line: `open`, `back` and `check`. It is there for tests and makes no backup.

@@ -127,7 +127,7 @@ impl Column {
         let formula = chance(dice, 20).then_some("A1*2");
         let is_other = matches!(
             self.kind,
-            Kind::Phone | Kind::Day | Kind::Comma | Kind::Plus | Kind::Long
+            Kind::Phone | Kind::Day | Kind::Comma | Kind::Plus
         );
         Typed {
             cell: json!(["n", number.to_string(), "", decimals, formula]),

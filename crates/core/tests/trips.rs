@@ -123,6 +123,9 @@ fn go(trip: &Trip, dice: &mut Dice, seen: &mut Seen) -> Checked {
     count("rows added", outcome.added.len());
     count("rows removed", outcome.removed.len());
     count("trips with moved rows", usize::from(outcome.moved > 0));
+    if trip.work.is_moved {
+        count("rows found again after a move", trip.known_rows().len());
+    }
     count("new columns", outcome.columns_in.len());
     count("trips with moved or deleted columns", usize::from(is_other));
     let is_same = outcome.csv.as_ref() == Some(&trip.file.data);
@@ -168,4 +171,5 @@ fn only_what_a_person_has_done_comes_into_the_file() {
         some.join("\n")
     );
     assert!(seen["trips"] > 19_000 && seen["cells changed"] > 20_000);
+    assert!(seen["rows found again after a move"] > 5_000);
 }

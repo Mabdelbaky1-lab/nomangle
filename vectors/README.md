@@ -11,10 +11,10 @@ They were made by a first version of the rules in Python, always with the same b
 |---|---|---|
 | `0-messages.json` | 26 | every refusal has a code and a plain sentence. `kinds`: the 32 questions in their order |
 | `1-letters.json` | 32 | bytes to text: marks, UTF-8, UTF-16, ten old alphabets with all 256 letters each, and files that must be refused |
-| `2-fields.json` | 46 | text to raw fields: separators, quotes, line breaks in fields, mixed line ends, empty lines, `sep=;` |
+| `2-fields.json` | 54 | text to raw fields: separators, quotes, line breaks in fields, mixed line ends, empty lines, `sep=;` |
 | `3-cells.json` | 55 | field to cell: number or text, why, the form of each cell, files without titles, right to left, names of sheets, the note |
 | `4-numbers.json` | 1,182 | the small functions: number to text and back, rounding, days, forms of cells, texts in XML |
-| `5-decide.json` | 3,317 in 67 blocks | what a changed cell becomes: 31 kinds of columns against 50 kinds of cells |
+| `5-decide.json` | 3,384 in 67 blocks | what a changed cell becomes: 31 kinds of columns against 51 kinds of cells |
 | `6-rows.json` | 435 | which new row is which old row: sorted, deleted, added, equal rows |
 | `7-reader.json` | 131 | workbooks that no Excel writes: broken XML, bombs, cells in the wrong place. Read right or refused, never guessed |
 | `8-attacks.jsonl.gz` | 316 | every way we found to get a wrong value into the CSV without a word: the workbook, the question or the text that must come out, and why |
@@ -72,7 +72,7 @@ A test compares **the bytes of the new CSV, the questions with their answers, an
     python3 accidents.py 8000 1                        # values that move without their row: what is asked and what is written, without a file
     python3 books.py 5000 7 more.gz                    # 5,000 workbooks with random work and random answers, as in file 16
     python3 books.py --damaged 5000 7 more.gz          # the same with small damage inside their XML: read right, or refused
-    python3 second_save.py 6000 1                      # 6,000 days with many saves: does anything that is written go back by itself?
+    python3 second_save.py 6000 1                      # 6,000 days with many saves: the list against the CSV on the disk
 
 ## About `real-excel/`
 

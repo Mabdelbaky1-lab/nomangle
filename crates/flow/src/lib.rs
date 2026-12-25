@@ -1,6 +1,5 @@
 //! What NoMangle does after what, and every word it says. Nothing in here knows Windows: everything the PC does stands behind [`World`].
 #![forbid(unsafe_code)]
-#![allow(unused)] // START: goes away with the last todo!()
 
 pub mod asking;
 pub mod compared;
@@ -24,6 +23,7 @@ pub mod samples;
 pub mod session;
 pub mod shape;
 pub mod shared;
+pub mod start;
 pub mod terminal;
 pub mod texts;
 pub mod world;

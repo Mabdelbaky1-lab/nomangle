@@ -4,7 +4,6 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::iter::once;
 
 use nomangle_core::{AddedRow, Change, Col, ColName, Line, LookAt, Named, Waiting};
 

@@ -224,8 +224,7 @@ impl SheetReader<'_> {
             return Ok(Content::EmptyText);
         }
         self.text_bytes += text.len() as u64;
-        // a letter has one byte or more in a CSV, and at most four here
-        if self.text_bytes > 4 * self.limits.csv_bytes {
+        if self.text_bytes > self.limits.texts {
             return Err(Refused::TooLarge("the texts in the cells".into()));
         }
         Ok(Content::Value(Value::Text(text)))

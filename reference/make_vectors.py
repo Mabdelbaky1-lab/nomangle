@@ -138,6 +138,10 @@ FIELDS = [
     ('quoted decimal commas between tabs, and rows with fewer fields', '"no"\t"price"\t"note"\r\n"1"\t"2,50"\t"x"\r\n"2"\r\n"3"\t"0,99"\r\n"4"\t"12,00"\t"y"\t"z"\r\n'),
     ('the right separator, and one field in twelve has something behind its quotes', 'a,b\r\n' + '1,"x"\r\n' * 11 + '2,"x"y\r\n'),
     ('sep= at the top', 'sep=;\r\na;b\r\n1;2,5\r\n'), ('SEP= in big letters', 'SEP=|\na|b\n'), ('sep= alone', 'sep=,'), ('sep= with an unknown sign', 'sep=x\r\na,b\r\n'),
+    ('a quote that is never closed, between semicolons', 'a;b;c\n1;2;3\n4;5;6\n7;"x;y\n8;9;10\n'), ('a quote that is never closed, between tabs', 'a\tb\tc\n1\t2\t3\n4\t5\t6\n7\t"x\ty\n8\t9\t10\n'),
+    ('a quote that is never closed, between bars', 'a|b|c\n1|2|3\n4|5|6\n7|"x|y\n8|9|10\n'), ('a quote that is never closed, and only decimal commas', 'Item;Price\nA;1,50\nB;2,50\nC;"x;3,50\n'),
+    ('no whole row before the quote that is never closed', 'note;"one\ntwo\n'), ('a quote that is never closed with semicolons, but with commas', 'a,b\n1;"x,2\n3,4\n'),
+    ('as many semicolons as commas, and only with commas every quote is closed', 'a;b,c\n1;2,3\n4;"x,5\n6;7,8\n'), ('tabs, and more semicolons than tabs', 'a;b;c\t1\n2;3;4\t5\n'),
     ('sep=, then an open quote', 'sep=;\r\na;"b\r\n'), ('a line separator of Unicode is a letter', 'a,b\r\nx\u2028y,2\r\n'), ('spaces and tabs stay', ' a ,\tb\r\n 1 , 2 \r\n'),
     ('an emoji', 'a,b\r\n\U0001F600,2\r\n'), ('titles only', 'a,b,c'), ('the empty text between quotes at the end', 'a,b\r\n1,""')]
 
@@ -247,7 +251,7 @@ COLUMNS = [
     ('days 1447-07-05', ['1447-07-05', '1447-07-12']), ('days 20261224', ['20261224', '20260105']), ('decimal commas', ['12,50', '0,99', '1.120,00']), ('versions', ['1.1', '1.10', '2.0']), ('percents', ['5%', '10%']), ('names', ['Example One', 'Test Two']),
     ('true or false', ['TRUE', 'FALSE']), ('formulas as text', ['=1+1', '=2']), ("codes with ' in front", ["'0123", "'0456"]), ('cities', ["'s-Hertogenbosch", 'Utrecht']), ('empty column', [])]
 TYPED = [
-    ['n', '13.5', '', 2], ['n', '13.0', '', 2], ['n', '13.0'], ['n', '0.0', '', 2], ['n', '-5.0', '', 2], ['n', '13.456', '', 2], ['n', '0.30000000000000004', '', 2, 'A1+B1'], ['n', '4.166666666666667', '', 2, 'A1/3'],
+    ['n', '13.5', '', 2], ['n', '13.0', '', 2], ['n', '13.0'], ['n', '0.0', '', 2], ['n', '-5.0', '', 2], ['n', '13.456', '', 2], ['n', '0.30000000000000004', '', 2, 'A1+B1'], ['n', '4.166666666666667', '', 2, 'A1/3'], ['n', '-1316.6666666666667', '', 2],
     ['n', '5000.0', '', 2], ['n', '1234567890123450.0'], ['n', '1e+20', '', 0], ['n', '46380.0', '', 2], ['n', '46380.0', 'date'], ['n', '46380.5', 'date'], ['n', '0.5', 'date'], ['n', '5.25', 'date'], ['n', '605.0', 'date'], ['n', '0.05', 'percent'],
     ['n', '1234.0', 'pad', 5], ['n', '1234.0', '', 0], ['n', '447700900199.0'], ['n', '447700900123.0'], ['n', '-13.0', '', 2], ['n', '12.5', 'other'], ['n', '7.0', '', 0], ['s', '13.50'], ['s', ' 13.5 '], ['s', '\u00a013.5'], ['s', '1,234.50'], ['s', '12,50'], ['s', '\u0661\u0662'], ['s', 'free'], ['s', 'x'],
     ['s', '0501234567'], ['s', '1e5'], ['s', '2027-01-31'], ['s', '31.01.2027'], ['s', 'a\nb'], ['s', '=1+1'], ['s', 'Example\u200b'], ['s', "'0457"], ['s', '0457', 'mark'], ['s', 's-Hertogenbosch', 'mark'], ['s', 'Leiden'], ['b', True], ['b', False], ['e', '#N/A', '', None, 'A1'], ['e', None, '', None, 'A1'],

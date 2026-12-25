@@ -9,12 +9,11 @@ use nomangle_core::{Damage, FileHarm, Harm, HarmAt};
 
 use crate::excerpt::Reading;
 use crate::harm;
-use crate::numbers::{About, Did, Numbers};
+use crate::numbers::{About, Did};
 use crate::page::{
     Answer, Button, Cell, Choice, Column, ColumnKind, Excerpt, Form, List, Page, Row, RowKind,
     Sign, Text, Tick, Tone, id,
 };
-use crate::reasons;
 use crate::shape::alphabet_name;
 use crate::texts::{Words, counted, counted_key, isolated, number, size, unframed};
 use crate::world::{Moment, Stands};
