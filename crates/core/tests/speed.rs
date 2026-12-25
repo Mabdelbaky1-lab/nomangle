@@ -131,8 +131,7 @@ fn product(row: usize, dice: &mut Dice) -> String {
 
 /// The workbook as if somebody had made these rows out of the table in Excel.
 fn saved_workbook(table: &Table, rows: &str) -> Vec<u8> {
-    let how = Open::Again(&table.note());
-    let mut other = Table::open(rows.into(), how, &Limits::default()).unwrap();
+    let mut other = open_written(rows.into(), &table.note(), &Limits::default()).unwrap();
     // our hidden names in the workbook belong to the opened CSV
     other.sha256.clone_from(&table.sha256);
     let mut book = Cursor::new(Vec::new());
