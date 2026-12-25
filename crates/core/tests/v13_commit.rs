@@ -616,6 +616,21 @@ fn the_state_is_lost_and_no_backup_is_written_over() {
     assert_eq!(open(&disk, b"2").err(), Some(Stop::NoBackup));
 }
 
+/// A virus scanner or a backup program can hold it for a moment. A desk that went on with an empty
+/// list would forget all earlier versions.
+#[test]
+fn a_state_that_cannot_be_read_just_now_is_not_a_lost_one() {
+    let disk = TestDisk::good(opened());
+    written(&disk, &["2"]);
+    let files = disk.files();
+
+    let disk = TestDisk::good(files.clone()).stuck("read state.json", 1);
+    assert_eq!(load(&disk).err(), Some(Stop::NoBackup));
+    assert_eq!(open(&disk, b"2").err(), Some(Stop::NoBackup));
+    assert_eq!(disk.files(), files);
+    assert_eq!(open(&TestDisk::good(files), b"2").unwrap().versions(), [0]);
+}
+
 #[test]
 fn trying_again_makes_no_second_copy() {
     let disk = TestDisk::good(opened());

@@ -4,10 +4,11 @@
 
 mod common;
 
+use std::io::Cursor;
 use std::time::{Duration, Instant};
 
 use common::Dice;
-use nomangle_core::{Key, match_rows};
+use nomangle_core::*;
 
 fn measure<T>(what: &str, goal: Duration, mut work: impl FnMut() -> T) {
     let mut times: Vec<Duration> = (0..5)
@@ -22,18 +23,124 @@ fn measure<T>(what: &str, goal: Duration, mut work: impl FnMut() -> T) {
     assert!(times[2] < goal * 2, "{what} took {:?}", times[2]);
 }
 
-/// Rows made of so few values that most of them are equal, and none has a name. The most difficult lists for chapter 8 of
-/// `docs/core.md`.
-fn equal_rows(count: usize, values: usize, dice: &mut Dice) -> Vec<Vec<Key>> {
-    let mut cell = |letter: char| Key::Text(format!("{letter}{}", dice.below(values)));
-    (0..count)
-        .map(|_| "abcd".chars().map(&mut cell).collect())
-        .collect()
-}
+const ENGLISH: Region = Region {
+    decimal: '.',
+    list: ',',
+    order: DayOrder::MonthDay,
+    sign: '/',
+    letters: Alphabet::Windows(1252),
+};
 
+/// One after the other: two at the same time would measure each other.
 #[test]
 #[ignore = "only with --release"]
-fn speed_of_50_000_equal_rows() {
+fn speed() {
+    whole_file(
+        1_000,
+        Duration::from_millis(200),
+        Duration::from_millis(200),
+    );
+    whole_file(
+        100_000,
+        Duration::from_millis(1_500),
+        Duration::from_millis(2_500),
+    );
+    whole_file(1_000_000, Duration::from_secs(15), Duration::from_secs(30));
+    rows_that_are_equal();
+}
+
+/// From the CSV to the workbook, and from the saved workbook to the list of changes.
+fn whole_file(count: usize, until_excel: Duration, until_the_list: Duration) {
+    let mut dice = Dice(1);
+    let mut rows: Vec<String> = (0..count).map(|row| product(row, &mut dice)).collect();
+    let csv = rows.concat().into_bytes();
+    let limits = Limits::default();
+    let first = || Open::First {
+        system: None,
+        letters: None,
+        separator: None,
+    };
+    measure(
+        &format!("{count} rows, until Excel can begin"),
+        until_excel,
+        || {
+            let table = Table::open(csv.clone(), first(), &limits).unwrap();
+            let mut book = Cursor::new(Vec::new());
+            write_workbook(&table, "products", &Layout::default(), &mut book).unwrap();
+            (damage(&table, &ENGLISH), book)
+        },
+    );
+
+    let table = Table::open(csv.clone(), first(), &limits).unwrap();
+    let note = table.note();
+    let after = |work: &str, rows: &[String]| {
+        let book = saved_workbook(&table, &rows.concat());
+        measure(
+            &format!("{count} rows, {work}, until the list"),
+            until_the_list,
+            || {
+                let review =
+                    Review::new(&book, csv.clone(), Some(&note), Allowed::default(), &limits)
+                        .unwrap();
+                let outcome = review
+                    .result(Answers::Given(&[]), Order::Old, Rest::Stay)
+                    .unwrap();
+                let groups = groups(&review, &outcome, &review.opened());
+                assert!(outcome.csv.is_some());
+                groups
+            },
+        );
+    };
+    for _ in 0..count / 100 {
+        let row = 1 + dice.below(count - 1);
+        rows[row] = rows[row].replace(",EUR,", ",USD,");
+    }
+    after("one of a hundred changed", &rows);
+    for _ in 0..10 {
+        rows.remove(1 + dice.below(rows.len() - 1));
+        rows.push(product(count + rows.len(), &mut dice));
+    }
+    after("and 10 rows other ones", &rows);
+    rows[1..].sort_by_cached_key(|row| row.split(',').nth(2).map(String::from));
+    after("and sorted by name", &rows);
+}
+
+/// One row of a list as shops have it. The first one holds the titles.
+fn product(row: usize, dice: &mut Dice) -> String {
+    if row == 0 {
+        return "code,barcode,name,price,currency,stock,weight,since,phone,note\r\n".into();
+    }
+    let names = ["Dates", "Clay cup", "Rose water", "Wool", "Coffee", "Salt"];
+    let notes = ["", "", "", "fragile", "\"cool, dry\"", "new in 2026"];
+    format!(
+        "{row:07},{},{} {},{}.{:02},EUR,{},{}.{},2026-{:02}-{:02},07700900{:03},{}\r\n",
+        4_006_381_000_000 + dice.below(1_000_000_000),
+        names[dice.below(names.len())],
+        dice.below(9_000),
+        dice.below(900),
+        dice.below(100),
+        dice.below(500),
+        dice.below(30),
+        dice.below(10),
+        1 + dice.below(12),
+        1 + dice.below(28),
+        dice.below(1_000),
+        notes[dice.below(notes.len())],
+    )
+}
+
+/// The workbook as if somebody had made these rows out of the table in Excel.
+fn saved_workbook(table: &Table, rows: &str) -> Vec<u8> {
+    let mut other = open_written(rows.into(), &table.note(), &Limits::default()).unwrap();
+    // our hidden names in the workbook belong to the opened CSV
+    other.sha256.clone_from(&table.sha256);
+    let mut book = Cursor::new(Vec::new());
+    write_workbook(&other, "products", &Layout::default(), &mut book).unwrap();
+    book.into_inner()
+}
+
+/// The most difficult lists for chapter 8 of `docs/core.md`: so few values that most rows are equal, and none has a name.
+fn rows_that_are_equal() {
     let goal = Duration::from_secs(1);
     let mut dice = Dice(1);
     let new = || Key::Text("typed".into());
@@ -68,4 +175,11 @@ fn speed_of_50_000_equal_rows() {
             match_rows(&old, &sorted, None)
         });
     }
+}
+
+fn equal_rows(count: usize, values: usize, dice: &mut Dice) -> Vec<Vec<Key>> {
+    let mut cell = |letter: char| Key::Text(format!("{letter}{}", dice.below(values)));
+    (0..count)
+        .map(|_| "abcd".chars().map(&mut cell).collect())
+        .collect()
 }

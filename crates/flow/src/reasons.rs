@@ -3,13 +3,16 @@
 use std::io;
 use std::path::Path;
 
-use nomangle_core::{OtherFile, Refused, column_letters};
+use nomangle_core::{OtherFile, Refused, Stop, column_letters};
 
+use crate::folder::{Folder, Stopped};
+use crate::home::NotRemoved;
+use crate::names::name_of;
 use crate::shape::alphabet_name;
 use crate::texts::{Words, isolated, number};
 use crate::world::Trouble;
 
-/// A sheet of Excel holds so many rows and columns, and we stop at so many cells: `CORE.md` 3.
+/// A sheet of Excel holds so many rows and columns, and we stop at so many cells: chapter 3 of `docs/core.md`.
 const MOST_ROWS: usize = 1_048_576;
 const MOST_COLUMNS: usize = 16_384;
 const MOST_CELLS: usize = 30_000_000;
@@ -41,7 +44,7 @@ pub fn refused(w: Words, reason: &Refused) -> String {
         Refused::TooManyColumns(n) => say(&[("n", &number(*n)), ("max", &number(MOST_COLUMNS))]),
         Refused::TooManyCells(n) => say(&[("n", &number(*n)), ("max", &number(MOST_CELLS))]),
         Refused::TextTooLong { row, column } => say(&[
-            ("row", &number(*row)),
+            ("row", &isolated(&row.to_string())), // as Excel shows it at the side
             ("col", &isolated(&column_letters(column.saturating_sub(1)))),
         ]),
         Refused::Broken(detail) | Refused::TooLarge(detail) | Refused::MarksBroken(detail) => {
@@ -79,45 +82,127 @@ pub fn not_read(w: Words, trouble: Trouble, holder: Option<&str>) -> String {
     }
 }
 
-/// Nothing was written into the CSV: the reason, and last what is safe. `kept`: here lies the finished CSV.
-pub fn not_written(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -> Vec<String> {
-    let reason = match (trouble, holder) {
-        (Trouble::Gone, _) => w.t("no.csv-gone", &[]),
-        (Trouble::ReadOnly | Trouble::NoRight, _) => w.t("no.readonly", &[]),
-        (Trouble::InUse, None) => w.t("no.csv-in-use", &[]),
-        (Trouble::InUse, Some(program)) => {
-            w.t("no.csv-in-use.by", &[("program", &isolated(program))])
-        }
-        (Trouble::Full, _) => w.t("no.full", &[]),
-        (Trouble::Network, _) => w.t("no.drive-gone", &[]),
-        (Trouble::Cloud, _) => w.t("no.cloud", &[]),
-        (Trouble::Protected, _) => w.t("no.protected", &[("path", &path(kept))]),
-        (Trouble::OwnRights, _) => w.t("no.own-rights", &[]),
-        (Trouble::SecondName, _) => w.t("no.second-name", &[]),
-        (Trouble::Other(_), _) => w.t("no.cannot-write", &[]),
-    };
-    let safe = match trouble {
-        Trouble::Gone => "no.csv-gone.safe", // nobody knows whether it was touched
-        _ => "no.write.safe",
-    };
-    let mut lines = vec![reason];
-    if let Trouble::Other(number) = trouble {
-        lines.push(windows(w, number));
+/// Why a CSV called `file` was not written. `holder`: the program that has it open, when Windows tells its name. `kept`: here lies what it should hold.
+pub fn stopped(
+    w: Words,
+    file: &str,
+    why: Stopped,
+    holder: Option<&str>,
+    kept: &Path,
+) -> Vec<String> {
+    let said = |key: &str| w.t(key, &[]);
+    let named = |key: &str| w.t(key, &[("file", &isolated(file))]);
+    let windows = |usual| cannot_write(w, why.why.unwrap_or(usual), holder, kept);
+    match why.stop {
+        Stop::CsvGone => windows(Trouble::Gone),
+        Stop::CsvInUse => windows(Trouble::InUse),
+        Stop::CannotWrite => match why.why {
+            Some(trouble) => cannot_write(w, trouble, holder, kept),
+            None => vec![said("no.cannot-write")],
+        },
+        Stop::NoBackup => with_more(w, said("no.no-backup"), why.why),
+        Stop::CsvChanged => vec![said("no.csv-changed")],
+        Stop::CsvLost => vec![named("no.csv-lost.head"), said("no.csv-lost")],
+        Stop::CheckAfter => vec![named("no.check-after.head"), said("no.check-after")],
+        Stop::NothingToUndo => vec![named("no.nothing-to-undo")],
+        Stop::BackupChanged => vec![said("no.backup-changed")],
     }
+}
+
+/// The same for a window: last what is safe.
+pub fn not_written(
+    w: Words,
+    file: &str,
+    why: Stopped,
+    holder: Option<&str>,
+    kept: &Path,
+) -> Vec<String> {
+    let safe = match why.stop == Stop::CsvGone || why.why == Some(Trouble::Gone) {
+        true => "no.csv-gone.safe", // nobody knows whether it was touched
+        false => "no.write.safe",
+    };
+    let mut lines = stopped(w, file, why, holder, kept);
     lines.push(w.t(safe, &[]));
     lines
 }
 
-/// Our own folder cannot be written: nothing works without it.
-pub fn own_folder(w: Words, trouble: Trouble, folder: &Path) -> Vec<String> {
-    let mut lines = vec![w.t("no.own-folder", &[("path", &path(folder))])];
-    match trouble {
-        Trouble::Full => lines.push(w.t("no.full", &[])),
-        Trouble::Network => lines.push(w.t("no.drive-gone", &[])),
-        Trouble::Other(number) => lines.push(windows(w, number)),
-        _ => {}
+/// Why no earlier version came back, and where they are when trying again would not help.
+pub fn not_undone(
+    w: Words,
+    folder: &Folder,
+    why: Stopped,
+    holder: Option<&str>,
+    kept: &Path,
+) -> Vec<String> {
+    let file = name_of(&folder.card.csv);
+    let mut lines = match why.stop {
+        Stop::CsvChanged => vec![w.t("undo.newer", &[("file", &isolated(&file))])],
+        _ => stopped(w, &file, why, holder, kept),
+    };
+    let does_not_pass = matches!(
+        why.stop,
+        Stop::CsvChanged | Stop::CsvGone | Stop::BackupChanged
+    ) || matches!(why.why, Some(Trouble::OwnRights | Trouble::SecondName));
+    if does_not_pass {
+        lines.push(w.t("undo.where", &[("path", &path(&folder.path))]));
     }
     lines
+}
+
+fn cannot_write(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -> Vec<String> {
+    let said = |key: &str| w.t(key, &[]);
+    let reason = match (trouble, holder) {
+        (Trouble::Gone, _) => said("no.csv-gone"),
+        (Trouble::ReadOnly | Trouble::NoRight, _) => said("no.readonly"),
+        (Trouble::InUse, None) => said("no.csv-in-use"),
+        (Trouble::InUse, Some(program)) => {
+            w.t("no.csv-in-use.by", &[("program", &isolated(program))])
+        }
+        (Trouble::Full, _) => said("no.full"),
+        (Trouble::Network, _) => said("no.drive-gone"),
+        (Trouble::Cloud, _) => said("no.cloud"),
+        (Trouble::Protected, _) => w.t("no.protected", &[("path", &path(kept))]),
+        (Trouble::OwnRights, _) => said("no.own-rights"),
+        (Trouble::SecondName, _) => said("no.second-name"),
+        (Trouble::Other(_), _) => return with_more(w, said("no.cannot-write"), Some(trouble)),
+    };
+    vec![reason]
+}
+
+/// Windows has not opened the workbook, and `number` is its reason.
+pub fn not_started(w: Words, number: i32) -> Vec<String> {
+    const NO_PROGRAM_FOR_IT: i32 = 1155;
+    vec![match number {
+        NO_PROGRAM_FOR_IT => w.t("no.noexcel", &[]),
+        _ => windows(w, number),
+    }]
+}
+
+/// Why "Remove" and "Delete the copies of this file" have deleted nothing.
+pub fn not_removed(w: Words, why: &NotRemoved) -> Vec<String> {
+    match why {
+        NotRemoved::Open(file) => vec![w.t("remove.open", &[("file", &isolated(file))])],
+        NotRemoved::Pending(file) => vec![w.t("remove.pending", &[("file", &isolated(file))])],
+        NotRemoved::Entry(trouble) => with_more(w, w.t("no.entry", &[]), Some(*trouble)),
+        NotRemoved::NotKept(why) => own_folder(w, why.trouble, &why.path),
+    }
+}
+
+/// Our own folder cannot be written: nothing works without it.
+pub fn own_folder(w: Words, trouble: Trouble, folder: &Path) -> Vec<String> {
+    let reason = w.t("no.own-folder", &[("path", &path(folder))]);
+    with_more(w, reason, Some(trouble))
+}
+
+/// A sentence of ours for what is not possible, and what Windows says about it when that says more.
+fn with_more(w: Words, reason: String, trouble: Option<Trouble>) -> Vec<String> {
+    let more = match trouble {
+        Some(Trouble::Full) => Some(w.t("no.full", &[])),
+        Some(Trouble::Network) => Some(w.t("no.drive-gone", &[])),
+        Some(Trouble::Other(number)) => Some(windows(w, number)),
+        _ => None,
+    };
+    [reason].into_iter().chain(more).collect()
 }
 
 /// A reason without a sentence of its own, in the words of Windows and in its language.
@@ -201,7 +286,7 @@ mod tests {
                     row: 1042,
                     column: 28,
                 },
-                "The text in row 1,042, column AB is too long",
+                "The text in row 1042, column AB is too long",
             ),
             (Refused::NewerRules, "a newer version of NoMangle"),
             (Refused::CsvChanged, "The CSV was changed in the meantime."),
@@ -253,9 +338,23 @@ mod tests {
         assert!(!said.contains("os error"), "{said}");
     }
 
+    const KEPT: &str = "C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv";
+
+    fn why(stop: Stop, why: Option<Trouble>, holder: Option<&str>) -> Vec<String> {
+        let why = Stopped { stop, why };
+        let lines = not_written(Words(Lang::En), "a.csv", why, holder, Path::new(KEPT));
+        lines.into_iter().map(plain).collect()
+    }
+
+    #[test]
+    fn a_pc_without_excel_is_told_what_is_missing() {
+        let said = |number| plain(not_started(Words(Lang::En), number).swap_remove(0));
+        assert!(said(1155).contains("no program for Excel files (.xlsx)"));
+        assert!(said(5).starts_with("Windows says: ") && said(5).ends_with("(5)"));
+    }
+
     #[test]
     fn a_reason_for_not_writing_ends_with_what_is_safe() {
-        let kept = Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
         for trouble in [
             Trouble::Gone,
             Trouble::ReadOnly,
@@ -269,24 +368,76 @@ mod tests {
             Trouble::SecondName,
             Trouble::Other(1117),
         ] {
-            let lines = not_written(Words(Lang::En), trouble, None, kept);
+            let lines = why(Stop::CannotWrite, Some(trouble), None);
+            assert_eq!(
+                lines.len(),
+                2 + usize::from(trouble == Trouble::Other(1117))
+            );
             let last = lines.last().unwrap();
             assert!(
-                last.contains("your work is still in the Excel file")
-                    || last.contains("Your work is still")
+                last.to_lowercase()
+                    .contains("your work is still in the excel file")
             );
             // it is gone: nobody may say that it was not touched
             assert_eq!(last.contains("was not touched"), trouble != Trouble::Gone);
-            assert!(lines.len() >= 2);
         }
-        let by = not_written(
-            Words(Lang::En),
-            Trouble::InUse,
-            Some("Microsoft Excel"),
-            kept,
-        );
-        assert!(plain(by[0].clone()).starts_with("Microsoft Excel has the CSV open."));
-        let protected = not_written(Words(Lang::En), Trouble::Protected, None, kept);
-        assert!(protected[0].contains("NoMangle\\files\\a\\products.csv"));
+    }
+
+    #[test]
+    fn what_windows_said_decides_the_reason() {
+        let first = |stop, trouble, holder| why(stop, trouble, holder).swap_remove(0);
+        let excel = Some("Microsoft Excel");
+        for (stop, trouble, holder, reason) in [
+            (
+                Stop::CsvInUse,
+                None,
+                None,
+                "Another program has the CSV open.",
+            ),
+            (
+                Stop::CsvInUse,
+                Some(Trouble::InUse),
+                excel,
+                "Microsoft Excel has the CSV open.",
+            ),
+            // the engine only knows that it could not take the place of the CSV
+            (
+                Stop::CsvInUse,
+                Some(Trouble::ReadOnly),
+                excel,
+                "The CSV is write-protected",
+            ),
+            (
+                Stop::CsvGone,
+                None,
+                None,
+                "The CSV is not in its place any more.",
+            ),
+            (
+                Stop::CsvGone,
+                Some(Trouble::Network),
+                None,
+                "The drive or the network folder",
+            ),
+            (
+                Stop::CannotWrite,
+                None,
+                None,
+                "The new file could not be written into",
+            ),
+            (Stop::NoBackup, None, None, "The backup could not be made"),
+            (
+                Stop::CsvChanged,
+                None,
+                None,
+                "The CSV was changed in the meantime.",
+            ),
+        ] {
+            let said = first(stop, trouble, holder);
+            assert!(said.starts_with(reason), "{stop:?} {trouble:?}: {said}");
+        }
+        assert!(first(Stop::CannotWrite, Some(Trouble::Protected), None).ends_with(KEPT));
+        let full = why(Stop::NoBackup, Some(Trouble::Full), None);
+        assert_eq!(full[1], "There is not enough space on the disk.");
     }
 }

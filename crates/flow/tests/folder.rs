@@ -5,197 +5,28 @@
 
 #[allow(dead_code)] // every test file uses other parts of it
 mod fake;
+#[allow(dead_code)]
+mod work;
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use fake::{Break, DOCUMENTS, EXCEL, HOME, Hold, Pc, Program};
-use nomangle_core::{Disk, Layout, Limits, Note, Open, State, Stop, Table};
-use nomangle_flow::folder::{Finished, Folder, Old, Rows, Stopped};
-use nomangle_flow::home::{Fresh, Home, NoWorkbook, NotRemoved};
-use nomangle_flow::names;
-use nomangle_flow::numbers::{Did, Numbers};
+use nomangle_core::{Alphabet, Choice, Kind, Layout, Remembered, Reply, State, Stop, Who};
+use nomangle_flow::folder::{Finished, Folder, Old, Stopped};
+use nomangle_flow::home::{Home, NoWorkbook, NotRemoved, Removed};
+use nomangle_flow::numbers::Did;
 use nomangle_flow::own::NotKept;
 use nomangle_flow::pages::Version;
 use nomangle_flow::shared::{Logged, Settings};
 use nomangle_flow::texts::Words;
 use nomangle_flow::world::{Lang, Trouble, World};
+use work::*;
 
-const EN: Words = Words(Lang::En);
-const CSV: &str = "C:/Users/Sara/Documents/products.csv";
 const NORTH: &str = "C:/Users/Sara/Documents/north/products.csv";
-const WORKBOOK: &str = "C:/Users/Sara/NoMangle/products.csv.xlsx";
 const SECOND: &str = "C:/Users/Sara/Documents/products (my changes).csv";
-
-const ONE: &[u8] = b"no,price\r\n1,2.50\r\n";
-const TWO: &[u8] = b"no,price\r\n1,3.00\r\n";
-const THREE: &[u8] = b"no,price\r\n1,4.00\r\n";
-/// What another program writes into the CSV.
-const FOREIGN: &[u8] = b"no,price\r\n1,9.99\r\n2,1.00\r\n";
-/// What Excel writes into our workbook.
-const SAVED: &[u8] = b"saved in Excel";
-
-const PRICE: Did = Did::Changes(Numbers {
-    cells: 1,
-    added: 0,
-    removed: 0,
-    columns_in: 0,
-    columns_out: 0,
-});
 
 /// What happens on the PC in one case of a test.
 type Act = fn(&Pc);
-
-// ---- what the session does, without the engine
-
-fn note(data: &[u8]) -> Note {
-    let how = Open::First {
-        system: None,
-        letters: None,
-        separator: None,
-    };
-    let table = Table::open(data.to_vec(), how, &Limits::default());
-    table.unwrap().note()
-}
-
-fn sha256(data: &[u8]) -> String {
-    note(data).sha256
-}
-
-fn workbook_of(data: &[u8]) -> Vec<u8> {
-    [b"the workbook of ", data].concat()
-}
-
-fn anew(world: &Program, folder: &mut Folder) -> Result<(PathBuf, bool), NoWorkbook> {
-    let csv = folder.card.csv.clone();
-    let data = world.read(&csv).map_err(|error| NotKept {
-        trouble: world.trouble(&error, &csv),
-        path: csv,
-    })?;
-    let fresh = Fresh {
-        data: &data,
-        note: &note(&data),
-        workbook: &workbook_of(&data),
-    };
-    Home(world).open(folder, fresh)
-}
-
-/// Nobody else has it.
-fn take(world: &Program, csv: &str) -> Result<Folder, NotKept> {
-    Ok(Home(world).take(Path::new(csv))?.unwrap())
-}
-
-/// Somebody opens a CSV. When there is something new in the old workbook, she says "Go on with it".
-fn start(world: &Program, csv: &str) -> Result<(Folder, PathBuf), NoWorkbook> {
-    let mut folder = take(world, csv)?;
-    folder.load(world)?;
-    let path = match folder.old_workbook(world)? {
-        Old::NothingNew => anew(world, &mut folder)?.0,
-        Old::InExcel | Old::Perhaps(_) => folder.workbook(world).unwrap(),
-    };
-    Ok((folder, path))
-}
-
-/// The same, and she says "Start again from the CSV".
-fn start_again(world: &Program, csv: &str) -> Result<(Folder, PathBuf), NoWorkbook> {
-    let mut folder = take(world, csv)?;
-    folder.load(world)?;
-    let (path, _) = anew(world, &mut folder)?;
-    Ok((folder, path))
-}
-
-fn rows_of(world: &Program, folder: &Folder, data: &[u8]) -> Result<Rows, NotKept> {
-    let (_, opened) = folder.opened(world)?.unwrap();
-    let lines = [Some(1), Some(2)];
-    Ok(Rows::pack(&sha256(data), &opened.sha256, &lines, vec![]))
-}
-
-fn write(world: &Program, folder: &mut Folder, data: &[u8]) -> Result<bool, Stopped> {
-    let rows = rows_of(world, folder, data).map_err(|why| Stopped {
-        stop: Stop::NoBackup,
-        why: Some(why.trouble),
-    })?;
-    let finished = Finished {
-        data,
-        rows: &rows,
-        did: PRICE,
-    };
-    folder.write(world, &finished)
-}
-
-// ---- PCs to begin with
-
-fn pc_with_a_csv() -> Pc {
-    let pc = Pc::new();
-    pc.write(CSV, ONE);
-    pc
-}
-
-/// Somebody has worked in the workbook and saved it, and both programs are closed now. Nothing is written into the CSV.
-fn pc_with_saved_work() -> Pc {
-    let pc = pc_with_a_csv();
-    pc.run(|world| start(&world, CSV).unwrap());
-    pc.clock("2026-12-25T15:00:00");
-    pc.write(WORKBOOK, SAVED);
-    pc.clock("2026-12-26T09:00:00");
-    pc
-}
-
-/// Two writings: the CSV holds `THREE`, and there are two versions from before.
-fn pc_with_versions() -> Pc {
-    let pc = pc_with_saved_work();
-    pc.run(|world| {
-        let (mut folder, _) = start(&world, CSV).unwrap();
-        folder.seen(&world, SAVED, true);
-        for (clock, data) in [("2026-12-26T09:10:00", TWO), ("2026-12-26T09:20:00", THREE)] {
-            pc.clock(clock);
-            assert_eq!(write(&world, &mut folder, data), Ok(true));
-        }
-    });
-    pc.clock("2026-12-26T10:00:00");
-    pc
-}
-
-// ---- what a test looks at
-
-fn folder_of(csv: &str) -> PathBuf {
-    let files = Path::new(HOME).join("files");
-    files.join(names::folder(Path::new(csv), 1))
-}
-
-/// The files in the folder of this CSV.
-fn files_of(pc: &Pc, csv: &str) -> Vec<String> {
-    pc.list(folder_of(csv))
-}
-
-/// Everything on this PC, with its bytes.
-fn everything(pc: &Pc) -> BTreeMap<String, Vec<u8>> {
-    let files = pc.list("C:/Users").into_iter();
-    let with_data = files.map(|name| {
-        let data = pc.read(Path::new("C:/Users").join(&name));
-        (name, data.unwrap())
-    });
-    with_data.collect()
-}
-
-fn is_somewhere(pc: &Pc, data: &[u8]) -> bool {
-    everything(pc).values().any(|file| file == data)
-}
-
-/// The next morning. Somebody opens this CSV and goes on, or gets a new workbook.
-fn next_start(pc: &Pc, csv: &str, case: &str) -> (Folder, PathBuf) {
-    pc.switch_on();
-    pc.clock("2026-12-27T08:00:00");
-    let started = pc.run(|world| start(&world, csv)).unwrap();
-    started.unwrap_or_else(|why| panic!("{case}: {why:?}"))
-}
-
-/// The files that lie in our folder itself, not in one below it.
-fn on_top(pc: &Pc) -> Vec<String> {
-    let mut files = pc.list(HOME);
-    files.retain(|name| !name.contains('/'));
-    files
-}
 
 // ---- opening
 
@@ -258,17 +89,28 @@ fn work_that_somebody_has_saved_moves_out_of_the_way() {
     assert_eq!(pc.read(old).unwrap(), SAVED);
 }
 
+/// "Keep 1-2": about a new row, in a column without a title.
+fn keep() -> Remembered {
+    Remembered {
+        kind: Kind::Date,
+        column: None,
+        who: Who::New(vec![(0, "1-2".into())]),
+        reply: Reply::Choice(Choice::Keep),
+        text: "1-2".into(),
+    }
+}
+
 /// The versions of a CSV outlive every workbook. The answers belong to one workbook, and so do not.
 #[test]
 fn a_new_workbook_keeps_the_versions_and_forgets_the_answers() {
     let pc = pc_with_versions();
     pc.run(|world| {
         let mut folder = take(&world, CSV).unwrap();
-        folder.keep_answers(&world, &["keep"]).unwrap();
-        assert_eq!(folder.answers::<_, String>(&world), ["keep"]);
+        folder.keep_answers(&world, &[keep()]).unwrap();
+        assert_eq!(folder.answers(&world), [keep()]);
         anew(&world, &mut folder).unwrap();
         assert_eq!(folder.versions(&world).len(), 2);
-        assert_eq!(folder.answers::<_, String>(&world), [""; 0]);
+        assert_eq!(folder.answers(&world), []);
     });
 }
 
@@ -848,10 +690,10 @@ fn from_now_on_the_workbook_belongs_to_the_second_file() {
     pc.mark(CSV, |file| file.from_the_internet = true);
     pc.run(|world| {
         let mut first = take(&world, CSV).unwrap();
-        first.keep_answers(&world, &["keep"]).unwrap();
+        first.keep_answers(&world, &[keep()]).unwrap();
         let made = second(&world, &mut first).unwrap();
         assert_eq!(made.card.csv, Path::new(SECOND));
-        assert_eq!(made.answers::<_, String>(&world), ["keep"]);
+        assert_eq!(made.answers(&world), [keep()]);
         assert_eq!(pc.read(CSV).unwrap(), FOREIGN);
         let file = pc.about(SECOND).unwrap();
         assert_eq!((file.data.as_slice(), file.from_the_internet), (TWO, true));
@@ -876,6 +718,27 @@ fn from_now_on_the_workbook_belongs_to_the_second_file() {
     });
     let (_, path) = next_start(&pc, CSV, "the first one");
     assert_eq!(path, Path::new(HOME).join("products (2).csv.xlsx"));
+}
+
+/// The window asks for the alphabet once for each file, and `note.json` goes away with the workbook.
+#[test]
+fn the_chosen_alphabet_outlives_the_workbook_and_goes_over_to_a_second_file() {
+    let arabic = Some(Alphabet::Windows(1256));
+    let pc = pc_with_a_csv();
+    pc.run(|world| {
+        let mut folder = take(&world, CSV).unwrap();
+        assert_eq!(folder.card.letters, None);
+        folder.card.letters = arabic;
+        anew(&world, &mut folder).unwrap();
+        folder.close(&world);
+    });
+    assert_eq!(files_of(&pc, CSV), ["file.json", "state.json"]);
+    pc.run(|world| {
+        let (mut first, _) = start(&world, CSV).unwrap();
+        assert_eq!(first.card.letters, arabic);
+        let second = second(&world, &mut first).unwrap();
+        assert_eq!(second.card.letters, arabic);
+    });
 }
 
 #[test]
@@ -1084,14 +947,17 @@ fn remove_keeps_the_versions_and_the_saved_work_when_it_should() {
     let keep = pc.copy();
     assert_eq!(
         keep.run(|world| Home(&world).remove(true)).unwrap(),
-        Ok(true)
+        Ok(Removed::Kept)
     );
     assert!(!keep.has_entry());
     assert_eq!(on_top(&keep), ["my notes.txt"]);
     for data in [SAVED, ONE, TWO] {
         assert!(is_somewhere(&keep, data));
     }
-    assert_eq!(files_of(&keep, NORTH), ["file.json", "state.json"]);
+    assert!(
+        !keep.has_folder(folder_of(NORTH)),
+        "nothing was ever written there"
+    );
     let next = keep.start();
     let mut folder = take(&next, CSV).unwrap();
     folder.load(&next).unwrap();
@@ -1104,19 +970,36 @@ fn remove_keeps_the_versions_and_the_saved_work_when_it_should() {
     let all = pc.copy();
     assert_eq!(
         all.run(|world| Home(&world).remove(false)).unwrap(),
-        Ok(true)
+        Ok(Removed::Kept),
+        "a file that is not ours"
     );
     assert!(!all.has_entry());
     assert_eq!(all.list(HOME), ["my notes.txt"]);
     all.delete(Path::new(HOME).join("my notes.txt"));
     assert_eq!(
         all.run(|world| Home(&world).remove(false)).unwrap(),
-        Ok(false)
+        Ok(Removed::Nothing)
     );
     assert!(!all.has_folder(HOME), "an empty folder goes too");
     for pc in [keep, all] {
         assert_eq!(pc.read(CSV).unwrap(), THREE);
         assert_eq!(pc.read(NORTH).unwrap(), ONE);
+    }
+}
+
+/// Nothing was ever written, but the workbook can hold what the CSV cannot: a second sheet, a comment. And a person can have put something into the folder.
+#[test]
+fn remove_keeps_what_somebody_else_has_made_without_any_version() {
+    let saved = pc_with_saved_work();
+    saved.run(|world| take(&world, CSV).unwrap().seen(&world, SAVED, true));
+    let noted = pc_with_a_csv();
+    noted.run(|world| start(&world, CSV).unwrap());
+    noted.write(folder_of(CSV).join("my notes.txt"), "not ours");
+    for (pc, what) in [(saved, SAVED), (noted, b"not ours")] {
+        let removed = pc.run(|world| Home(&world).remove(true));
+        assert_eq!(removed.unwrap(), Ok(Removed::Kept));
+        assert_eq!(on_top(&pc), [""; 0]);
+        assert!(is_somewhere(&pc, what));
     }
 }
 
@@ -1181,6 +1064,18 @@ fn remove_touches_nothing_while_something_is_open_or_not_written() {
         }
         assert_eq!(everything(&pc), before, "{case}");
         assert!(pc.has_entry(), "{case}");
+    }
+}
+
+#[test]
+fn remove_touches_nothing_when_windows_keeps_the_entry() {
+    let pc = pc_to_leave();
+    let before = everything(&pc);
+    for keep_versions in [true, false] {
+        pc.at("entry off", Break::Error(Trouble::NoRight));
+        let removed = pc.run(|world| Home(&world).remove(keep_versions));
+        assert_eq!(removed.unwrap(), Err(NotRemoved::Entry(Trouble::NoRight)));
+        assert_eq!(everything(&pc), before);
     }
 }
 

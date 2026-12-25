@@ -246,7 +246,7 @@ fn or_empty(w: Words, text: &str) -> Cell {
 /// `at`: the number of the row that Excel shows. `now`: the old value, the new one.
 fn change(w: Words, kind: RowKind, at: usize, place: [&str; 2], now: [&str; 2]) -> Row {
     let mut cells = vec![
-        Cell::value(number(at)),
+        Cell::value(at.to_string()),
         Cell::value(place[0]),
         Cell::value(place[1]),
     ];
@@ -381,22 +381,22 @@ fn unclear(w: Words) -> Page {
         row.cells.push(Cell::ours(w.t(note, &[])));
         row
     };
-    let clear = |at, place: [&str; 2], now: [&str; 2], note: String| {
+    let clear = |at, place: [&str; 2], now: [&str; 2], note: Cell| {
         let mut row = plain_change(w, at, place, now);
-        row.cells.push(Cell::ours(note));
+        row.cells.push(note);
         row
     };
     let price = price(w);
     let sesame = pick(w, "Sesame bars, 12 pieces", "سمسمية، 12 قطعة");
     let gift = pick(w, "Gift box, large", "علبة هدايا، كبيرة");
-    let none = String::new;
-    let waits = w.t("changed.waits", &[]);
+    let none = || Cell::value("");
+    let waits = Cell::ours(w.t("changed.waits", &[]));
     let rows = vec![
         group(w, "changed.group.asks", 3),
         open(12, [tea(w), price], ["14.00", "2026-05-14"], "q.date.note"),
         clear(12, [tea(w), stock(w)], ["18", "30"], waits),
         open(19, [sesame, price], ["16.00", "2026-05-16"], "q.date.note"),
-        open(31, [gift, stock(w)], ["40", "#VALUE!"], "q.error.note"),
+        open(31, [gift, price], ["60.00", "10%"], "q.percent.note"),
         group(w, "changed.group.rest", 10),
         clear(2, [arabic_coffee(w), price], ["32.00", "33.00"], none()),
         clear(3, [dates(w), price], ["18.00", "18.50"], none()),
@@ -419,7 +419,7 @@ fn sorted(w: Words) -> Page {
         Cell::value(candle),
         Cell::ours(w.t("changed.newrow", &[])),
         Cell::ours("–"),
-        Cell::value("6.75, 40"),
+        Cell::value(pick(w, "6.75, 40", "6.75، 40")),
     ];
     let rows = vec![
         plain_change(w, 5, [coffee(w), price(w)], ["13.50", "14.00"]),

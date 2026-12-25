@@ -1,6 +1,8 @@
 //! Reads the test files in `vectors/`. No crate of its own: base64 and the random numbers are a few lines here.
 #![allow(dead_code)]
 
+pub mod report;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -80,6 +82,19 @@ pub fn workbook(parts: &Value) -> Vec<u8> {
         zip.write_all(&data).unwrap();
     }
     zip.finish().unwrap().into_inner()
+}
+
+/// The parts of a workbook as texts, in their order.
+pub fn parts_of(book: &[u8]) -> Vec<(String, String)> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(book)).unwrap();
+    let count = zip.len();
+    let part = |number| {
+        let mut part = zip.by_index(number).unwrap();
+        let mut text = String::new();
+        part.read_to_string(&mut text).unwrap();
+        (part.name().unwrap().into_owned(), text)
+    };
+    (0..count).map(part).collect()
 }
 
 /// A CSV in a case: `csv` as text, or `csv64`.

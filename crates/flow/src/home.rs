@@ -54,6 +54,16 @@ impl From<Stopped> for NoWorkbook {
     }
 }
 
+/// What "Remove" has left.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Removed {
+    /// There was nothing of ours.
+    Nothing,
+    All,
+    /// Something in our folder stays: earlier versions, work that somebody has saved, or a file that is not ours.
+    Kept,
+}
+
 /// Why nothing was deleted. The names are those of the CSV files.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum NotRemoved {
@@ -61,6 +71,8 @@ pub enum NotRemoved {
     Open(String),
     /// It has changes that are not in the CSV, or nobody has looked yet.
     Pending(String),
+    /// Windows does not let us take the entry in "Open with" away.
+    Entry(Trouble),
     NotKept(NotKept),
 }
 
@@ -338,6 +350,7 @@ impl<W: World> Home<'_, W> {
         }
         second.keep_rows(self.0, finished.rows)?;
         second.begin(self.0, finished.data)?;
+        second.card.letters = first.card.letters;
         second.card.opened = first.card.opened;
         second.card.written = Some(Written {
             at: self.0.now(),
@@ -399,23 +412,28 @@ impl<W: World> Home<'_, W> {
     }
 
     /// "Remove". `keep_versions`: the earlier versions and the Excel files in which somebody has saved stay. A CSV always stays, also one that lies in our
-    /// folder. False: there was nothing.
-    pub fn remove(&self, keep_versions: bool) -> Result<bool, NotRemoved> {
+    /// folder.
+    pub fn remove(&self, keep_versions: bool) -> Result<Removed, NotRemoved> {
         let home = self.0.home();
         let was_there = self.0.open_with() || !Own(self.0).names(&home)?.is_empty();
         let folders = self.every_folder()?;
         let removed = self.may_all_go(&folders).and_then(|()| {
             let entry = self.0.set_open_with(false);
-            Own(self.0).or_why(entry, &self.0.exe())?;
+            entry.map_err(|error| NotRemoved::Entry(self.0.trouble(&error, &self.0.exe())))?;
             for folder in &folders {
                 self.remove_one(folder.clone(), keep_versions)?;
             }
-            Ok(self.remove_shared(keep_versions)?)
+            let is_empty = self.remove_shared(keep_versions)?;
+            Ok(match is_empty {
+                false => Removed::Kept,
+                true if was_there => Removed::All,
+                true => Removed::Nothing,
+            })
         });
         for folder in &folders {
             self.0.release(&folder.card.csv);
         }
-        removed.map(|()| was_there)
+        removed
     }
 
     /// First a look at all of them, so either everything goes or nothing.
@@ -443,10 +461,14 @@ impl<W: World> Home<'_, W> {
             _ => NotRemoved::Open(name_of(&folder.card.csv)),
         })?;
         folder.leave_workbook(self.0);
+        if folder.holds_only_notes(self.0)? {
+            folder.delete(self.0)?;
+        }
         Ok(())
     }
 
-    fn remove_shared(&self, keep_versions: bool) -> Result<(), NotKept> {
+    /// True: nothing is left in our folder, so it is gone too.
+    fn remove_shared(&self, keep_versions: bool) -> Result<bool, NotKept> {
         let (own, home) = (Own(self.0), self.0.home());
         for name in shared::OURS {
             own.remove(&home.join(name))?;
@@ -454,14 +476,15 @@ impl<W: World> Home<'_, W> {
         }
         self.remove_untouched_samples()?;
         let files = self.path(FILES);
-        if !keep_versions {
-            // what is left there now are starts that broke off
+        // without the versions, what is left there now are starts that broke off
+        if !keep_versions || own.names(&files)?.is_empty() {
             own.remove_folder(&files)?;
         }
-        match own.names(&home)?.is_empty() {
-            true => own.remove_folder(&home),
-            false => Ok(()),
+        let is_empty = own.names(&home)?.is_empty();
+        if is_empty {
+            own.remove_folder(&home)?;
         }
+        Ok(is_empty)
     }
 
     pub(crate) fn path(&self, name: &str) -> PathBuf {

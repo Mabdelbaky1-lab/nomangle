@@ -33,24 +33,37 @@ pub fn form(n: usize, lang: Lang) -> &'static str {
     }
 }
 
-/// A value inside a sentence, or alone in a window that runs from right to left. Without the two signs around it `14-5` reads 5-14 there.
+/// How a value begins that runs from left to right, or from right to left. The first sign opens a frame around it: without that `14-5` reads 5-14 in an
+/// Arabic line. The second sign holds what comes first in its place: without that Windows turns `-0.50` into 0.50- there.
+const FROM_THE_LEFT: &str = "\u{202a}\u{200e}";
+const FROM_THE_RIGHT: &str = "\u{202b}\u{200f}";
+const END: &str = "\u{202c}";
+
+/// A value inside a sentence, or alone in a window that runs from right to left.
 ///
 /// What nobody would see is made visible first: so no value can close its frame, and no name of a file can turn itself around.
 /// These are the old signs, because Windows draws the newer U+2068 and U+2069 as boxes. They are for the eye only: never in a CSV, a name or a copied list.
 pub fn isolated(value: &str) -> String {
-    const LINE_ENDS: [char; 3] = ['\u{85}', '\u{2028}', '\u{2029}']; // a line break as well, and `visible` leaves them
-    let shown = nomangle_core::visible(value).replace(LINE_ENDS, "⏎");
-    let open = match runs_from_the_right(&shown) {
-        true => '\u{202b}',
-        false => '\u{202a}',
+    let shown = nomangle_core::visible(value);
+    let begin = match runs_from_the_right(&shown) {
+        true => FROM_THE_RIGHT,
+        false => FROM_THE_LEFT,
     };
-    format!("{open}{shown}\u{202c}")
+    format!("{begin}{shown}{END}")
+}
+
+/// A value from the file inside a sentence: as in the list, a long one is cut after 60 characters.
+pub fn shown(value: &str) -> String {
+    isolated(&nomangle_core::short(&nomangle_core::visible(value)))
 }
 
 /// A sentence without the signs of [`isolated`]: for a cell of a list, for what is copied, and for an English line in a terminal. In a value nothing is lost,
 /// because a sign that came with it was made visible.
 pub fn unframed(sentence: &str) -> String {
-    sentence.replace(['\u{202a}', '\u{202b}', '\u{202c}'], "")
+    let signs = [FROM_THE_LEFT, FROM_THE_RIGHT, END];
+    signs
+        .iter()
+        .fold(sentence.to_owned(), |said, sign| said.replace(sign, ""))
 }
 
 /// The first letter decides. A value without any runs like a number. The letters in `<U+200F>` are ours and say nothing about the value.
@@ -120,6 +133,12 @@ fn filled(template: &str, lang: Lang, values: &[(&str, &str)]) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// The names between `{` and `}`.
+fn holes(template: &str) -> impl Iterator<Item = &str> {
+    let parts = template.split('{').skip(1);
+    parts.filter_map(|part| Some(part.split_once('}')?.0))
 }
 
 fn template_app(lang: Lang) -> &'static str {
@@ -192,6 +211,19 @@ impl Words {
     /// A sentence with a link.
     pub fn link(self, key: &str, values: &[(&str, &str)], id: u16) -> Text {
         line(key, self.0, values, id)
+    }
+    /// The same sentence without its link: what the link would do cannot be done now.
+    pub fn without_link(self, key: &str, values: &[(&str, &str)]) -> Text {
+        let whole = template(key, self.0);
+        let before = whole.split("<a>").next().unwrap_or(whole);
+        Text::plain(filled(before.trim_end(), self.0, values))
+    }
+    /// `None`: one of its values is missing. For a sentence that a window can do without.
+    pub fn maybe(self, key: &str, values: &[(&str, &str)]) -> Option<String> {
+        let is_known = |name| name == "app" || values.iter().any(|(known, _)| *known == name);
+        holes(template(key, self.0))
+            .all(is_known)
+            .then(|| self.t(key, values))
     }
     pub fn app(self) -> String {
         self.t("app.name", &[])
@@ -270,19 +302,30 @@ mod tests {
 
     #[test]
     fn a_value_keeps_its_direction_in_every_line() {
-        for (value, framed) in [
-            ("14-5", "\u{202a}14-5\u{202c}"), // no letter: from left to right, or an Arabic line shows 5-14
-            ("+966 50 000 0100", "\u{202a}+966 50 000 0100\u{202c}"),
-            ("Clay cup (small)", "\u{202a}Clay cup (small)\u{202c}"),
-            ("قهوة عربية", "\u{202b}قهوة عربية\u{202c}"),
-            ("קפה 250", "\u{202b}קפה 250\u{202c}"),
-            // mixed: the first letter decides, not the first sign
-            ("250 جم Arabica", "\u{202b}250 جم Arabica\u{202c}"),
-            ("Arabica قهوة 250", "\u{202a}Arabica قهوة 250\u{202c}"),
-            ("٧٥٠٠", "\u{202a}٧٥٠٠\u{202c}"), // digits are no letters
-            ("", "\u{202a}\u{202c}"),
+        let from_the_left = |value: &str| format!("\u{202a}\u{200e}{value}\u{202c}");
+        let from_the_right = |value: &str| format!("\u{202b}\u{200f}{value}\u{202c}");
+        for value in [
+            "14-5", // no letter: from left to right, or an Arabic line shows 5-14
+            // inside of an Arabic line Windows shows 0.50- for the first of these, and does the same to all of them
+            "-0.50",
+            "+5%",
+            "$5.00",
+            "(12)",
+            "+966 50 000 0100",
+            "Clay cup (small)",
+            "Arabica قهوة 250",
+            "٧٥٠٠", // digits are no letters
+            "",
         ] {
-            assert_eq!(isolated(value), framed);
+            assert_eq!(isolated(value), from_the_left(value));
+        }
+        for value in [
+            "قهوة عربية",
+            "(قهوة)",
+            "קפה 250",
+            "250 جم Arabica", // mixed: the first letter decides, not the first sign
+        ] {
+            assert_eq!(isolated(value), from_the_right(value));
         }
     }
 
@@ -295,15 +338,21 @@ mod tests {
     #[test]
     fn a_value_cannot_leave_its_frame() {
         // The first would end the frame in the middle, the second shows the name of a program as that of a table.
-        assert_eq!(isolated("14\u{202c}-5"), "\u{202a}14<U+202C>-5\u{202c}");
+        assert_eq!(
+            isolated("14\u{202c}-5"),
+            "\u{202a}\u{200e}14<U+202C>-5\u{202c}"
+        );
         assert_eq!(
             isolated("prices\u{202e}vsc.exe"),
-            "\u{202a}prices<U+202E>vsc.exe\u{202c}"
+            "\u{202a}\u{200e}prices<U+202E>vsc.exe\u{202c}"
         );
-        assert_eq!(isolated("two\r\nlines"), "\u{202a}two⏎lines\u{202c}");
+        assert_eq!(
+            isolated("two\r\nlines"),
+            "\u{202a}\u{200e}two⏎lines\u{202c}"
+        );
         assert_eq!(
             isolated("\u{200f}قهوة"),
-            "\u{202b}<U+200F>قهوة\u{202c}",
+            "\u{202b}\u{200f}<U+200F>قهوة\u{202c}",
             "the U of <U+200F> is not a letter of the value"
         );
         let signs = ('\0'..='\u{ffff}').filter(|sign| {
@@ -314,7 +363,7 @@ mod tests {
         for sign in signs {
             let framed = isolated(&format!("a{sign}b"));
             let inside = framed
-                .strip_prefix('\u{202a}')
+                .strip_prefix("\u{202a}\u{200e}")
                 .and_then(|rest| rest.strip_suffix('\u{202c}'))
                 .unwrap_or_else(|| panic!("U+{:04X}: no frame", u32::from(sign)));
             assert!(
@@ -330,6 +379,44 @@ mod tests {
     fn a_sentence_without_frames_still_says_every_sign_of_the_value() {
         let sentence = text("ask.old", Lang::En, &[("old", &isolated("a\u{202c}b"))]);
         assert_eq!(unframed(&sentence), "In the file: a<U+202C>b");
+        for value in ["-0.50", "(قهوة)", "\u{200e}14-5", "\u{200f}قهوة"] {
+            assert_eq!(unframed(&isolated(value)), nomangle_core::visible(value));
+        }
+        // the Arabic words hold such signs of their own, and these are not ours to take away
+        assert_eq!(unframed("\u{200e}14-5\u{200e}"), "\u{200e}14-5\u{200e}");
+    }
+
+    #[test]
+    fn a_long_value_is_cut_inside_of_its_frame() {
+        let long = format!("{}\u{202c}", "ق".repeat(80));
+        let framed = shown(&long);
+        assert!(framed.starts_with('\u{202b}') && framed.ends_with("...\u{202c}"));
+        assert_eq!(framed.chars().count(), 63);
+        assert_eq!(shown(" 14-5"), isolated(" 14-5"));
+    }
+
+    #[test]
+    fn a_sentence_that_misses_a_value_is_not_said() {
+        let w = Words(Lang::En);
+        let why = |values| w.maybe("q.maybe-date.why", values);
+        assert_eq!(why(&[("new", "46380")]), None);
+        let both = [("new", "46380"), ("date", "2026-12-24")];
+        assert!(why(&both).is_some_and(|why| why.contains("46380 stands for 2026-12-24")));
+        assert!(
+            w.maybe("remove.head", &[]).is_some(),
+            "the name of the program is always known"
+        );
+    }
+
+    #[test]
+    fn a_sentence_can_stand_without_its_link() {
+        for (lang, sentence) in [
+            (Lang::En, "The rows are written in the new order."),
+            (Lang::Ar, "سيُحفظ الترتيب الجديد أيضًا."),
+        ] {
+            let text = Words(lang).without_link("changed.sorted.new", &[]);
+            assert_eq!((text.text.as_str(), text.link), (sentence, None));
+        }
     }
 
     #[test]

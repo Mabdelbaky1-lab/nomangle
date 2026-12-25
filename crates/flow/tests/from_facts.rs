@@ -5,9 +5,20 @@
 
 #[allow(dead_code)] // every test file uses other parts of it
 mod checks;
+#[allow(dead_code)]
+mod made;
 
-use nomangle_core::{Alphabet, Damage, FileHarm, Harm, HarmAt, Refused};
+use std::path::Path;
+
+use made::{Made, keep_or};
+use nomangle_core::{
+    Alphabet, Choice, Col, ColumnSummary, Damage, FileHarm, Harm, HarmAt, Item, Kind, LookAt,
+    Refused, Step, Stop,
+};
+use nomangle_flow::asking::{self, asks};
 use nomangle_flow::excerpt::{self, Reading};
+use nomangle_flow::folder::Stopped;
+use nomangle_flow::listing::Listing;
 use nomangle_flow::numbers::{Did, Numbers};
 use nomangle_flow::page::{Button, NAMES, NOT_DRAWN, Page, id};
 use nomangle_flow::pages::{self, Recent, Rescue, Second, Version, Waiting};
@@ -40,10 +51,10 @@ fn cells(cells: usize) -> Did {
     })
 }
 
-/// The drawn window with this name, made by the program. `None`: a list or a question, see the end of this file.
-fn made(name: &str, w: Words) -> Option<Page> {
+/// The drawn window with this name, made by the program.
+fn made(name: &str, w: Words) -> Page {
     let staff = pick(w, "staff.csv", "الموظفون.csv");
-    Some(match name {
+    match name {
         "first" => pages::first(w, Stands::Firm, true, Some("Microsoft Excel")),
         "home" => home(w, staff),
         "waiting" => {
@@ -102,8 +113,8 @@ fn made(name: &str, w: Words) -> Option<Page> {
             pages::cannot_open(w, "sensors-2026.csv", why, vec![], false)
         }
         "cannot-locked" => {
-            let kept = std::path::Path::new("kept.csv");
-            let why = reasons::not_written(w, Trouble::InUse, Some("Microsoft Excel"), kept);
+            let kept = Path::new("kept.csv");
+            let why = not_written(w, Trouble::InUse, Some("Microsoft Excel"), kept);
             pages::cannot_write(w, FILE, why, true, None)
         }
         "lost" => pages::rescue(w, FILE, Rescue::Lost),
@@ -114,8 +125,281 @@ fn made(name: &str, w: Words) -> Option<Page> {
             pages::pc(w, folder, Some(38 << 20), true, true)
         }
         "remove" => pages::remove(w, Some(38 << 20), true),
-        _ => return None,
-    })
+        "ask" => question(w, &unclear(w)),
+        "ask-alone" => question(w, &alone(w)),
+        "changed-3" => list(w, &changed_3(w)),
+        "changed-300" => list(w, &changed_300(w)),
+        "unclear" => list(w, &unclear(w)),
+        "sorted" => list(w, &sorted(w)),
+        "columns" => list(w, &columns(w)),
+        "back" => list(w, &back(w)),
+        _ => panic!("nobody makes the page {name}"),
+    }
+}
+
+// ---- the list and the questions ----
+
+/// The CSV has this trouble, and the finished one lies at `kept`.
+fn not_written(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -> Vec<String> {
+    let why = Stopped {
+        stop: Stop::CannotWrite,
+        why: Some(trouble),
+    };
+    reasons::not_written(w, FILE, why, holder, kept)
+}
+
+fn list(w: Words, made: &Made) -> Page {
+    let asks = asks(&made.outcome);
+    made.look(|facts| Listing::new(w, facts, &asks, false).page(false, ""))
+}
+
+fn question(w: Words, made: &Made) -> Page {
+    let asks = asks(&made.outcome);
+    made.look(|facts| asking::page(w, facts, &asks, 0, 0, false).unwrap())
+}
+
+const PRICE: Col = Col::Old(4);
+const STOCK: Col = Col::Old(5);
+const PHONE: Col = Col::Old(6);
+
+/// The invented shop with 420 rows. `known`: the rows that a drawing shows, with their name and what stands in one of their columns.
+fn products(w: Words, known: &[(usize, &str, Col, &str)]) -> Made {
+    let titles = [
+        "No.",
+        "Code",
+        pick(w, "Name", "الاسم"),
+        "Size",
+        pick(w, "Price", "السعر"),
+        pick(w, "Stock", "الكمية"),
+        pick(w, "Supplier phone", "جوال المورّد"),
+    ];
+    let mut rows = vec![titles.map(str::to_owned)];
+    for row in 2..=420 {
+        let mut cells = [""; 7].map(str::to_owned);
+        cells[0] = row.to_string();
+        for (_, name, column, text) in known.iter().filter(|one| one.0 == row) {
+            cells[2] = (*name).to_owned();
+            if let Col::Old(column) = column {
+                cells[*column] = (*text).to_owned();
+            }
+        }
+        rows.push(cells);
+    }
+    let lines = rows
+        .iter()
+        .map(|cells| format!("\"{}\"\n", cells.join("\",\"")));
+    let mut made = Made::new(FILE, &lines.collect::<String>());
+    made.name = Some(2);
+    made
+}
+
+fn coffee(w: Words) -> (usize, &'static str, Col, &'static str) {
+    let name = pick(w, "Cardamom coffee 250 g", "قهوة بالهيل 250 جم");
+    (5, name, PRICE, "13.50")
+}
+
+fn cup(w: Words, stock: &'static str) -> (usize, &'static str, Col, &'static str) {
+    let name = pick(w, "Clay cup, small", "كوب فخار، صغير");
+    (9, name, STOCK, stock)
+}
+
+fn changed_3(w: Words) -> Made {
+    let syrup = pick(w, "Date syrup 500 ml", "دبس تمر 500 مل");
+    let rows = [coffee(w), cup(w, "0"), (14, syrup, PHONE, "07700900118")];
+    let mut made = products(w, &rows);
+    made.change(5, PRICE, "14.00");
+    made.change(9, STOCK, "24");
+    made.change(14, PHONE, "07700900161");
+    made
+}
+
+/// All 300 changes. The drawing shows the first nine.
+fn changed_300(w: Words) -> Made {
+    let rows = [
+        (
+            2,
+            pick(w, "Arabic coffee 500 g", "قهوة عربية 500 جم"),
+            "32.00",
+            "33.60",
+        ),
+        (
+            3,
+            pick(w, "Dates, box 1 kg", "تمر، علبة 1 كجم"),
+            "18.00",
+            "18.90",
+        ),
+        (5, coffee(w).1, "13.50", "14.18"),
+        (
+            6,
+            pick(w, "Sidr honey 250 g", "عسل سدر 250 جم"),
+            "45.00",
+            "47.25",
+        ),
+        (
+            7,
+            pick(w, "Copper tray 30 cm", "صينية نحاس 30 سم"),
+            "22.00",
+            "23.10",
+        ),
+        (8, pick(w, "Incense burner", "مبخرة"), "9.50", "9.98"),
+    ];
+    let looks = [
+        (
+            118,
+            pick(w, "Olive soap 100 g", "صابون زيت الزيتون 100 جم"),
+            "4.50",
+            "450.00",
+            LookAt::High(100),
+        ),
+        (
+            203,
+            pick(w, "Rose water 250 ml", "ماء ورد 250 مل"),
+            "9.95",
+            "",
+            LookAt::Empty,
+        ),
+        (
+            251,
+            pick(w, "Linen bag, blue", "حقيبة كتان، زرقاء"),
+            "12.00",
+            "0.00",
+            LookAt::Zero,
+        ),
+    ];
+    let known = rows
+        .iter()
+        .map(|(row, name, old, _)| (*row, *name, PRICE, *old));
+    let known = known.chain(
+        looks
+            .iter()
+            .map(|(row, name, old, ..)| (*row, *name, PRICE, *old)),
+    );
+    let mut made = products(w, &known.collect::<Vec<_>>());
+    for (row, _, _, new) in rows {
+        made.change(row, PRICE, new);
+    }
+    for row in 9..=302 {
+        match looks.iter().find(|look| look.0 == row) {
+            Some((_, _, _, new, look)) => made.change(row, PRICE, new).look.push(*look),
+            None => made.change(row, PRICE, "10.50").look.clear(),
+        }
+    }
+    assert_eq!(made.changed.len(), 300);
+    made.sums = vec![ColumnSummary {
+        column: PRICE,
+        count: 300,
+        look: vec![],
+        filled: 0,
+        emptied: 1,
+        up: 298,
+        down: 1,
+        step: Some(Step::Percent("5".into(), 297)),
+        same: vec![],
+        part: None,
+        examples: vec![],
+    }];
+    made
+}
+
+/// Ten clear changes. The drawing shows the first six.
+fn unclear(w: Words) -> Made {
+    let tea = pick(w, "Saffron tea 50 g", "شاي بالزعفران 50 جم");
+    let sesame = pick(w, "Sesame bars, 12 pieces", "سمسمية، 12 قطعة");
+    let gift = pick(w, "Gift box, large", "علبة هدايا، كبيرة");
+    let prices = [
+        (
+            2,
+            pick(w, "Arabic coffee 500 g", "قهوة عربية 500 جم"),
+            "32.00",
+            "33.00",
+        ),
+        (
+            3,
+            pick(w, "Dates, box 1 kg", "تمر، علبة 1 كجم"),
+            "18.00",
+            "18.50",
+        ),
+        (5, coffee(w).1, "13.50", "14.00"),
+        (
+            6,
+            pick(w, "Sidr honey 250 g", "عسل سدر 250 جم"),
+            "45.00",
+            "47.00",
+        ),
+        (
+            17,
+            pick(w, "Dried mint 50 g", "نعناع مجفف 50 جم"),
+            "3.25",
+            "3.50",
+        ),
+    ];
+    let mut rows = vec![
+        cup(w, "0"),
+        (12, tea, PRICE, "14.00"),
+        (12, tea, STOCK, "18"),
+        (19, sesame, PRICE, "16.00"),
+        (31, gift, PRICE, "60.00"),
+    ];
+    rows.extend(prices.map(|(row, name, old, _)| (row, name, PRICE, old)));
+    let mut made = products(w, &rows);
+    let date = |row, old, new| keep_or(row, old, Choice::Form, new);
+    let dates = vec![
+        date(12, "14.00", "2026-05-14"),
+        date(19, "16.00", "2026-05-16"),
+    ];
+    made.ask(Kind::Date, Some(PRICE), dates);
+    made.wait(12, STOCK, "30");
+    let percent = keep_or(31, "60.00", Choice::New, "10%");
+    made.ask(Kind::Percent, Some(PRICE), vec![percent]);
+    for (row, _, _, new) in prices {
+        made.change(row, PRICE, new);
+    }
+    made.change(9, STOCK, "24");
+    for row in [21, 24, 28, 40] {
+        made.change(row, PRICE, "1.00");
+    }
+    made
+}
+
+fn sorted(w: Words) -> Made {
+    let mint = pick(w, "Dried mint 50 g", "نعناع مجفف 50 جم");
+    let mut made = products(w, &[coffee(w), (17, mint, PRICE, "3.25")]);
+    made.change(5, PRICE, "14.00");
+    made.change(17, PRICE, "3.50");
+    let candle = pick(w, "Beeswax candle", "شمعة من شمع العسل");
+    made.add(32, &["", "", candle, "", "6.75", "40", ""], &[]);
+    made.outcome.moved = 29;
+    made.outcome.moved_by = Some((4, false));
+    made
+}
+
+fn columns(w: Words) -> Made {
+    let mut made = products(w, &[coffee(w), cup(w, "24")]);
+    let (brown, white) = (pick(w, "brown", "بني"), pick(w, "white", "أبيض"));
+    let colours = [(5, brown), (7, white), (9, brown)];
+    made.add_column(7, pick(w, "Colour", "اللون"), &colours);
+    made.change(5, PRICE, "14.00");
+    made.change_back(9, STOCK, "0");
+    made
+}
+
+/// 18 was written over the opened value, and then a question came into this row.
+fn back(w: Words) -> Made {
+    let tea = pick(w, "Saffron tea 50 g", "شاي بالزعفران 50 جم");
+    let mut made = products(w, &[coffee(w), (12, tea, STOCK, "18")]);
+    let typed = keep_or(12, "12", Choice::Form, "2026-05-05");
+    made.ask(Kind::Date, Some(STOCK), vec![typed]);
+    made.change(5, PRICE, "14.00");
+    made.change_back(12, STOCK, "12");
+    made.since.takes_back = true;
+    made
+}
+
+fn alone(w: Words) -> Made {
+    let mut made = products(w, &[]);
+    let moved = |row| -> Item { keep_or(row, "", Choice::New, "1.00") };
+    made.ask(Kind::Alone, Some(PRICE), (2..30).map(moved).collect());
+    made
 }
 
 fn home(w: Words, staff: &str) -> Page {
@@ -184,29 +468,20 @@ fn damage(w: Words) -> Page {
 
 #[test]
 fn every_window_is_the_one_that_was_drawn() {
-    let mut missing = vec![];
     for name in NAMES {
         for lang in Lang::ALL {
             let drawn = samples::page(name, lang).unwrap();
-            match made(name, Words(lang)) {
-                Some(page) => assert_eq!(page, drawn, "{name}, {}", lang.name()),
-                None => missing.push(name),
+            let mut page = made(name, Words(lang));
+            checks::check(name, &page);
+            // a drawing shows the first lines of a long list
+            if let (Some(list), Some(drawn)) = (&mut page.list, &drawn.list) {
+                let is_long = ["changed-300", "unclear"].contains(&name);
+                assert!(list.rows.len() == drawn.rows.len() || is_long, "{name}");
+                list.rows.truncate(drawn.rows.len());
             }
+            assert_eq!(page, drawn, "{name}, {}", lang.name());
         }
     }
-    missing.dedup();
-    // START: the lists and the questions come from `listing.rs`
-    let listing = [
-        "changed-3",
-        "changed-300",
-        "unclear",
-        "sorted",
-        "columns",
-        "back",
-        "ask",
-        "ask-alone",
-    ];
-    assert_eq!(missing, listing);
 }
 
 #[test]
@@ -227,7 +502,7 @@ fn the_list_of_the_files_ends_at_some_point() {
 /// The states that no drawing shows: each window with other facts, and the six pages of `NOT_DRAWN`.
 fn others(w: Words) -> Vec<(&'static str, Page)> {
     let then = at("2026-12-21T09:10:00");
-    let kept = std::path::Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
+    let kept = Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
     let second = |ours| Second {
         name: "products (my changes) 2.csv",
         ours,
@@ -259,8 +534,8 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         file: vec![],
     };
     let waits = pages::waiting(w, FILE, &waiting);
-    let locked = reasons::not_written(w, Trouble::Gone, None, kept);
-    let own_rights = reasons::not_written(w, Trouble::OwnRights, None, kept);
+    let locked = not_written(w, Trouble::Gone, None, kept);
+    let own_rights = not_written(w, Trouble::OwnRights, None, kept);
     let own_folder = reasons::own_folder(w, Trouble::Full, kept);
     vec![
         (

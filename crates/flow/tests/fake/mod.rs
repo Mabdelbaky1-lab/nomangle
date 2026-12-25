@@ -95,6 +95,8 @@ pub struct File {
     /// With the letters that its maker has typed. Windows finds it with others too.
     pub path: PathBuf,
     pub data: Vec<u8>,
+    /// Windows says so. For a file that is too big for a test; `None`: as many as there are in `data`.
+    pub size: Option<u64>,
     pub changed: Moment,
     pub exact: u64,
     pub read_only: bool,
@@ -272,6 +274,7 @@ impl State {
         let new = || File {
             path: path.into(),
             data: vec![],
+            size: None,
             changed,
             exact,
             read_only: false,
@@ -837,7 +840,7 @@ impl World for Program {
         self.step("stamp", path, nothing, |state| {
             let file = state.file(path)?;
             Ok(Stamp {
-                size: file.data.len() as u64,
+                size: file.size.unwrap_or(file.data.len() as u64),
                 changed: file.changed,
                 exact: file.exact,
                 read_only: file.read_only,

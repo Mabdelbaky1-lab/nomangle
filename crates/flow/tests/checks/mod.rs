@@ -94,17 +94,16 @@ pub fn every_number_stands_once(what: &str, page: &Page) {
     assert_eq!(once.len(), controls.len(), "{what}: {controls:?}");
 }
 
-/// Only while Excel has the file and nothing is to be shown there is no button at all.
+/// Only while Excel has the file and nothing is to be shown there is no button at all. And where nothing is suggested, Enter must not choose an answer.
 pub fn enter_and_escape_have_a_meaning(what: &str, page: &Page) {
     assert_eq!(page.close, id::HARMLESS, "{what}");
-    match page.main {
-        Some(main) => assert!(controls(page).contains(&main), "{what}: nothing has {main}"),
-        None => {
-            assert!(
-                ["waiting", "opening", "comparing"].contains(&page.name),
-                "{what}: Enter does nothing"
-            );
-            assert!(page.buttons.is_empty(), "{what}: Enter does nothing");
+    let ids: Vec<u16> = page.buttons.iter().map(|button| button.id).collect();
+    match (page.main, page.name) {
+        (Some(main), _) => assert!(controls(page).contains(&main), "{what}: nothing has {main}"),
+        (None, "ask") => assert_eq!(ids, [id::HARMLESS], "{what}"),
+        (None, name) => {
+            let is_silent = ["waiting", "opening", "comparing"].contains(&name);
+            assert!(is_silent && ids.is_empty(), "{what}: Enter does nothing");
         }
     }
 }

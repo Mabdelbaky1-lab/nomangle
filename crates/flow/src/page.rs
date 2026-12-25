@@ -209,6 +209,10 @@ impl Cell {
             Cell::cut(short_new, nomangle_core::visible(new)),
         ]
     }
+    /// Everything that it stands for: a search looks at this, and this is copied.
+    pub fn all(&self) -> &str {
+        self.whole.as_deref().unwrap_or(&self.text)
+    }
     fn cut(text: String, whole: String) -> Cell {
         Cell {
             whole: Some(whole).filter(|whole| *whole != text),

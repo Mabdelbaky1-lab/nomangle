@@ -130,8 +130,10 @@ impl SheetReader<'_> {
                 )));
             }
         }
-        cells.shrink_to_fit();
-        Ok(cells)
+        // shrinking would leave them in the large block that they have grown into, and there can be a million rows
+        let mut exact = Vec::with_capacity(cells.len());
+        exact.append(&mut cells);
+        Ok(exact)
     }
 
     fn read_cell(

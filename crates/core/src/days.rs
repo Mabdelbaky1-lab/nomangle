@@ -22,6 +22,12 @@ pub fn day_text(serial: f64) -> Option<String> {
     }
 }
 
+/// The same in a workbook that counts from another day. `shift`: the days between the two ways in which Excel counts.
+/// A time alone has no day that could be counted from another year.
+pub(crate) fn shifted_day_text(value: f64, shift: f64) -> Option<String> {
+    day_text(if value >= 1.0 { value + shift } else { value })
+}
+
 fn clock_text(seconds: u64) -> String {
     let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     match seconds {
