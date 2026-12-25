@@ -3,7 +3,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use nomangle_flow::texts::Words;
+use nomangle_flow::texts::{Words, unframed};
 use nomangle_flow::world::{Lang, Stands};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
@@ -78,7 +78,8 @@ impl OpenWith {
     fn write(&self, exe: &Path, lang: Lang) -> io::Result<()> {
         let words = Words(lang);
         let (command, sign) = (command_for(exe), format!("\"{}\",0", exe.display()));
-        let shown = words.t("shell.openwith", &[]);
+        // the signs that keep a name in its place in a sentence would become a part of it here
+        let shown = unframed(&words.t("shell.openwith", &[]));
         let about = words.t("app.line", &[]);
         let abilities = self.key(r"NoMangle\Capabilities");
         for (key, name, value) in [
@@ -204,6 +205,20 @@ mod tests {
             (r"NoMangle\Capabilities", "ApplicationName"),
         ] {
             assert_eq!(read(key, name), None, "{key} {name}");
+        }
+    }
+
+    #[test]
+    fn windows_gets_our_name_and_nothing_around_it() {
+        for lang in Lang::ALL {
+            let place = Place::new("name");
+            place.0.turn_on(Path::new(EXE), lang).unwrap();
+            for (key, name) in [
+                (r"Classes\Applications\nomangle.exe", "FriendlyAppName"),
+                (r"NoMangle\Capabilities", "ApplicationName"),
+            ] {
+                assert_eq!(place.read(key, name).as_deref(), Some(NAME), "{lang:?}");
+            }
         }
     }
 
