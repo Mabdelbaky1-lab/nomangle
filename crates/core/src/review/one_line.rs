@@ -28,7 +28,7 @@ impl<'a> Writer<'a> {
         let open = self.asking.open;
         let mut changed = vec![];
         let fields = match row.source {
-            Some(old) if what == What::Keep && row.more.is_empty() => self.old_fields(old),
+            Some(old) if what == What::Keep && self.beside(row).is_empty() => self.old_fields(old),
             Some(_) if what == What::New && row.slots.is_empty() && self.has_old_columns => {
                 Fields::Old
             }
@@ -182,18 +182,17 @@ impl<'a> Writer<'a> {
     /// The same questions for what stands in new columns. With the places of these columns.
     fn texts_beside(&mut self, row: &Row) -> Vec<(usize, String)> {
         let review = self.review;
+        let is_title = review.is_title_row(row.source);
         let mut texts = vec![];
-        for (place, slot) in &row.more {
-            if self.inside.binary_search(place).is_err() {
-                continue;
-            }
-            let cell = || review.sheet.row(row.row)?.cell(*place);
-            let now = || review.shown(cell()).into_owned();
-            let (how, text) = self.text(row, Col::New(*place), slot, None, now);
+        for (column, cell) in self.beside(row) {
+            let at = Col::New(column.place);
+            let slot = review.slot_beside(column, cell, is_title);
+            let now = || review.shown(Some(cell)).into_owned();
+            let (how, text) = self.text(row, at, &slot, None, now);
             if how != Some(Source::New) {
-                self.unlike.cells.insert((row.row, Col::New(*place)));
+                self.unlike.cells.insert((row.row, at));
             }
-            texts.push((*place, text));
+            texts.push((column.place, text));
         }
         texts
     }

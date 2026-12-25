@@ -405,7 +405,7 @@ impl Review {
         let mut rows = self.rows_of(&partners, limits)?;
         self.ask_about_lone_columns(&mut rows, &partners, &before);
         self.head = self.head_of(&rows, &partners);
-        self.extra = self.find_new_columns(&mut rows, &partners);
+        self.extra = self.find_new_columns(&partners);
         self.rows = rows;
         Ok(())
     }
