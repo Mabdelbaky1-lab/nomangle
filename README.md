@@ -129,8 +129,8 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 | Program | Date | What | Result |
 |---|---|---|---|
 | Excel 16.118.1 for Mac | 24 December 2026 | the rules, with a first version in Python: five files, 152 steps typed and saved in the real Excel | 152 right |
-| LibreOffice 26.8.4.1 on Windows Server 2025 and 2022 | 25 December 2026 | the finished program: open, change, save, write and take back, in both languages | every CSV right, byte for byte |
-| A script that saves as Excel does, on the same two | 25 December 2026 | the finished program: ten days with at least 104 saves each, and 23 bad moments | every CSV right, and never an error for the script |
+| LibreOffice 26.8.4.1 on Windows Server 2025 and 2022 | 26 December 2026 | the finished program: open, change, save, write and take back, in both languages | every CSV right, byte for byte |
+| A script that saves as Excel does, on the same two | 26 December 2026 | the finished program: ten days with at least 104 saves each, and 23 bad moments | every CSV right, and never an error for the script |
 
 **Not tested yet:** Excel for Windows, a real PC with Windows 10 or 11, OneDrive, network drives on a real server. [Every test with its day](docs/TESTED.md)
 

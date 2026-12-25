@@ -6,9 +6,9 @@ Only what was really done stands here, with the version and the day.
 |---|---|---|---|
 | 24 December 2026 | Microsoft Excel 16.118.1 for Mac | the rules, with trial programs in Python: five files, 152 steps typed and saved in the real Excel | 152 of 152 right |
 | 24 December 2026 | the same Excel | 25 saves, while the workbook was read 96,342 times | no half-written copy, and no error in Excel |
-| 25 December 2026 | LibreOffice 26.8.4.1 on Windows Server 2025 (build 26100) and 2022 (build 20348) | the finished program in both languages: files go [the whole way](../tests/windows/whole_way.py) from the CSV to the CSV, and [three people](../tests/windows/three_people.py) do their work | every CSV right, byte for byte |
-| 25 December 2026 | Windows Server 2025 (build 26100) and 2022 (build 20348) | the finished program, while a script saves as Excel does: [ten days](../tests/windows/like_excel.py) with at least 104 saves each, and [23 bad moments](../tests/windows/bad_moments.py), for example a hard end in the middle of writing | every CSV right, byte for byte, and never an error for the script |
-| 25 December 2026 | the same two | all 781 tests of the source code | all right |
+| 26 December 2026 | LibreOffice 26.8.4.1 on Windows Server 2025 (build 26100) and 2022 (build 20348) | the finished program in both languages: files go [the whole way](../tests/windows/whole_way.py) from the CSV to the CSV, and [three people](../tests/windows/three_people.py) do their work | every CSV right, byte for byte |
+| 26 December 2026 | Windows Server 2025 (build 26100) and 2022 (build 20348) | the finished program, while a script saves as Excel does: [ten days](../tests/windows/like_excel.py) with at least 104 saves each, and [23 bad moments](../tests/windows/bad_moments.py), for example a hard end in the middle of writing | every CSV right, byte for byte, and never an error for the script |
+| 26 December 2026 | the same two | all 782 tests of the source code | all right |
 | 25 December 2026 | the same two | how Windows puts a new file in the place of an old one, with a [small script](../tests/windows/probe.py) and without NoMangle | the file keeps its rights, its date of birth and the mark of a download. In a network folder the rights can get lost, so NoMangle compares them there before it writes |
 
 What Excel saved on that first day is one of the [test files](../vectors/README.md) now, and the finished program passes all of them. **Nobody has tried the finished program with a real Excel yet.**
