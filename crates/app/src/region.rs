@@ -230,6 +230,8 @@ mod tests {
             ("yyyy年M月d日", YearMonth, '/'),
             ("d.M.yyyy 'г.'", DayMonth, '.'),
             ("'M' d-M-yyyy", DayMonth, '-'),
+            ("d/M-yyyy", DayMonth, '/'),
+            ("(dd.MM.yyyy)", DayMonth, '.'), // everybody can type a pattern of his own
             ("", DayMonth, '/'),
         ] {
             assert_eq!(days_as_in(pattern), (order, sign), "{pattern}");
