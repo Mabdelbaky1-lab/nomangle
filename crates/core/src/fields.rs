@@ -7,22 +7,36 @@ use std::collections::BTreeMap;
 use crate::letters::line_ends;
 use crate::*;
 
+/// What stands behind a row. The later one wins when two are there equally often.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum LineEnd {
     None,
     Lf,
     Cr,
     CrLf,
-} // the order decides a tie, chapter 10
+}
+
+impl LineEnd {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            LineEnd::None => "",
+            LineEnd::Lf => "\n",
+            LineEnd::Cr => "\r",
+            LineEnd::CrLf => "\r\n",
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct RawRow {
+    /// Places in the text: nothing is copied.
     pub fields: Vec<std::ops::Range<usize>>,
     pub end: LineEnd,
-} // places in the text: no copies
+}
 
 pub(crate) const SEPARATORS: [char; 4] = ['\t', ';', ',', '|']; // in this order when everything else is equal
 const MOST_ROWS: usize = 1_048_576;
-const MOST_CELLS: usize = 30_000_000;
+pub(crate) const MOST_CELLS: usize = 30_000_000;
 
 /// The separator that gives the most even rows, in the first 200 rows that are not empty.
 pub fn find_separator(text: &str) -> char {

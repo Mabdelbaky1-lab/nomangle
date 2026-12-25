@@ -81,6 +81,43 @@ fn file_3_names_of_the_sheet() {
     assert!(names.len() >= 9);
 }
 
+/// The new CSV when nobody touched the workbook that was made with this note.
+fn untouched(csv: &[u8], note: &Note) -> Result<Vec<u8>, Refused> {
+    let limits = Limits::default();
+    let table = Table::open(csv.to_vec(), Open::Again(note), &limits)?;
+    let mut packed = std::io::Cursor::new(vec![]);
+    write_workbook(&table, "list", &Layout::default(), &mut packed).unwrap();
+    let review = Review::new(
+        packed.get_ref(),
+        csv.to_vec(),
+        Some(note),
+        Allowed::default(),
+        &limits,
+    )?;
+    let outcome = review.result(Answers::Suggested, Order::Old, Rest::Wait)?;
+    assert!(outcome.questions.is_empty() && outcome.changed.is_empty());
+    Ok(outcome.csv.unwrap())
+}
+
+#[test]
+fn file_3_notes() {
+    let file = common::json("3-cells.json");
+    let cases = file["notes"].as_array().unwrap();
+    for case in cases {
+        let csv = case["csv"].as_str().unwrap().as_bytes();
+        let note: Note = serde_json::from_value(case["note"].clone()).unwrap();
+        let got = match untouched(csv, &note) {
+            Ok(new) => json!({"new": String::from_utf8(new).unwrap()}),
+            Err(refused) => common::refusal(&refused),
+        };
+        common::same(case, &got, &["name", "csv", "note"]);
+        if case["name"] == "a new note" {
+            assert_eq!(common::table(csv).unwrap().note(), note);
+        }
+    }
+    assert!(cases.len() >= 5);
+}
+
 #[test]
 fn a_note_is_the_same_one_after_it_was_kept() {
     for csv in [
