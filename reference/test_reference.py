@@ -332,6 +332,22 @@ class Reference(unittest.TestCase):
             self.assertEqual(e.exception.code, 'csv-changed')
             self.assertEqual(sorted(os.listdir(folder)), ['desk', 'orders.csv'])
 
+    def test_a_quote_that_is_never_closed_is_told(self):
+        """With every separator, and never as a file with one column"""
+        def opened(text):
+            try:
+                return core.Table(text.encode('utf-8')).separator
+            except core.Refused as e:
+                return e.code, e.facts
+        for separator in core.SEPARATORS:
+            text = 'a;b;c\n1;2;3\n4;5;6\n7;"x;y\n8;9;10\n'.replace(';', separator)
+            self.assertEqual(opened(text), ('open-quote', {'line': 4}), text)
+            self.assertEqual(opened(text.replace('"', '')), separator)
+        for text, result in (('Item;Price\nA;1,50\nB;2,50\nC;"x;3,50\n', ('open-quote', {'line': 4})),    # every comma is a decimal comma
+                             ('note;"one\ntwo\n', ','),                                                # no whole row before the quote
+                             ('a,b\n1;"x,2\n3,4\n', ',')):                                             # nothing is open with commas
+            self.assertEqual(opened(text), result, text)
+
     def test_a_question_keeps_the_file_closed(self):
         for c in cases.CASES:
             result = cases.run(c._replace(options=dict(c.options, answers=None)))[1]

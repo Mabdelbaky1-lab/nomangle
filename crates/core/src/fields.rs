@@ -38,14 +38,27 @@ pub(crate) const SEPARATORS: [char; 4] = ['\t', ';', ',', '|']; // in this order
 const MOST_ROWS: usize = 1_048_576;
 pub(crate) const MOST_CELLS: usize = 30_000_000;
 
+/// What speaks for a separator, the most important first.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Candidate {
+    /// Every quote is closed. When another one is the best all the same, the reading says where its open quote is.
+    closed: bool,
+    /// Text behind a closing quote is rare: `"a"|"1,50"|"x"` read with a comma has the field `"a"|"1`.
+    whole: bool,
+    /// How many rows of a million have the most frequent number of fields.
+    share: usize,
+    is_tab: bool,
+    width: usize,
+    place: Reverse<usize>,
+    separator: char,
+}
+
 /// The separator that gives the most even rows, in the first 200 rows that are not empty.
 pub fn find_separator(text: &str) -> char {
     let mut found = Vec::new();
     for (place, separator) in SEPARATORS.into_iter().enumerate() {
-        let rows = match read_rows(text, separator, 1, Some(200)) {
-            Ok(rows) => rows,
-            Err(Refused::TooManyCells(_)) => return separator, // the reading then says the same, with the number
-            Err(_) => continue,
+        let Ok((rows, open_quote)) = rows_before_open_quote(text, separator, Some(200)) else {
+            return separator; // too many cells: the reading then says the same, with the number
         };
         let rows: Vec<Vec<&str>> = rows
             .into_iter()
@@ -65,30 +78,29 @@ pub fn find_separator(text: &str) -> char {
         if width == 1 {
             continue;
         }
-        // text behind a closing quote: `"a"|"1,50"|"x"` read with a comma has the field `"a"|"1`
         let torn = |row: &&Vec<&str>| {
             row.iter()
                 .any(|raw| raw.starts_with('"') && text_of(raw) == *raw)
         };
-        let whole = rows.iter().filter(torn).count() * 10 <= rows.len();
-        let share = count * 1_000_000 / rows.len(); // at most 200 rows, so two different shares are never the same here
-        found.push((
-            whole,
-            share,
-            separator == '\t',
+        found.push(Candidate {
+            closed: open_quote.is_none(),
+            whole: rows.iter().filter(torn).count() * 10 <= rows.len(),
+            share: count * 1_000_000 / rows.len(), // at most 200 rows, so two different shares are never the same here
+            is_tab: separator == '\t',
             width,
-            Reverse(place),
+            place: Reverse(place),
             separator,
-        ));
+        });
     }
-    let share_of_comma = found.iter().find(|one| one.5 == ',').map(|one| one.1);
+    let is_comma = |one: &Candidate| one.separator == ',';
+    let share_of_comma = found.iter().find(|one| is_comma(one)).map(|one| one.share);
     let another = found
         .iter()
-        .any(|one| one.5 != ',' && Some(one.1) >= share_of_comma);
+        .any(|one| !is_comma(one) && Some(one.share) >= share_of_comma);
     if share_of_comma.is_some() && another && only_decimal_commas(text) {
-        found.retain(|one| one.5 != ',');
+        found.retain(|one| !is_comma(one));
     }
-    found.into_iter().max().map_or(',', |best| best.5)
+    found.into_iter().max().map_or(',', |best| best.separator)
 }
 
 /// In the first 200 lines every comma stands between two digits: `12,50;13,20`. Commas between two quotes of a line are not looked at.
@@ -125,13 +137,27 @@ fn only_decimal_commas(text: &str) -> bool {
 }
 
 /// The rows of `text`, at most `limit`. `first_line` is the number of its first line, for what is said about an open quote.
-/// What a sheet cannot hold is only counted from there on and not kept: a file of nothing but line ends must not fill the memory.
 pub fn read_rows(
     text: &str,
     separator: char,
     first_line: usize,
     limit: Option<usize>,
 ) -> Result<Vec<RawRow>, Refused> {
+    match rows_before_open_quote(text, separator, limit)? {
+        (rows, None) => Ok(rows),
+        (_, Some(quote)) => Err(Refused::OpenQuote {
+            line: first_line + line_ends(&text.as_bytes()[..quote]),
+        }),
+    }
+}
+
+/// The rows, at most `limit`, and the place of a quote behind them that is opened and never closed.
+/// What a sheet cannot hold is only counted from there on and not kept: a file of nothing but line ends must not fill the memory.
+fn rows_before_open_quote(
+    text: &str,
+    separator: char,
+    limit: Option<usize>,
+) -> Result<(Vec<RawRow>, Option<usize>), Refused> {
     debug_assert!(SEPARATORS.contains(&separator));
     let (bytes, separator) = (text.as_bytes(), separator as u8);
     let (mut rows, mut fields) = (Vec::new(), Vec::new());
@@ -139,9 +165,10 @@ pub fn read_rows(
     while at < bytes.len() {
         let start = at;
         if bytes[at] == b'"' {
-            at = behind_quotes(bytes, at).ok_or_else(|| Refused::OpenQuote {
-                line: first_line + line_ends(&bytes[..start]),
-            })?;
+            let Some(behind) = behind_quotes(bytes, at) else {
+                return Ok((rows, Some(start)));
+            };
+            at = behind;
         }
         while at < bytes.len()
             && !(bytes[at] == separator || bytes[at] == b'\n' || bytes[at] == b'\r')
@@ -194,7 +221,7 @@ pub fn read_rows(
     if field_count > MOST_CELLS {
         return Err(Refused::TooManyCells(field_count));
     }
-    Ok(rows)
+    Ok((rows, None))
 }
 
 /// `at` is the place of a quote. The place behind its closing quote; `""` is a quote inside.

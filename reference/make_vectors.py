@@ -138,6 +138,9 @@ FIELDS = [
     ('quoted decimal commas between tabs, and rows with fewer fields', '"no"\t"price"\t"note"\r\n"1"\t"2,50"\t"x"\r\n"2"\r\n"3"\t"0,99"\r\n"4"\t"12,00"\t"y"\t"z"\r\n'),
     ('the right separator, and one field in twelve has something behind its quotes', 'a,b\r\n' + '1,"x"\r\n' * 11 + '2,"x"y\r\n'),
     ('sep= at the top', 'sep=;\r\na;b\r\n1;2,5\r\n'), ('SEP= in big letters', 'SEP=|\na|b\n'), ('sep= alone', 'sep=,'), ('sep= with an unknown sign', 'sep=x\r\na,b\r\n'),
+    ('a quote that is never closed, between semicolons', 'a;b;c\n1;2;3\n4;5;6\n7;"x;y\n8;9;10\n'), ('a quote that is never closed, between tabs', 'a\tb\tc\n1\t2\t3\n4\t5\t6\n7\t"x\ty\n8\t9\t10\n'),
+    ('a quote that is never closed, between bars', 'a|b|c\n1|2|3\n4|5|6\n7|"x|y\n8|9|10\n'), ('a quote that is never closed, and only decimal commas', 'Item;Price\nA;1,50\nB;2,50\nC;"x;3,50\n'),
+    ('no whole row before the quote that is never closed', 'note;"one\ntwo\n'), ('a quote that is never closed with semicolons, but with commas', 'a,b\n1;"x,2\n3,4\n'),
     ('sep=, then an open quote', 'sep=;\r\na;"b\r\n'), ('a line separator of Unicode is a letter', 'a,b\r\nx\u2028y,2\r\n'), ('spaces and tabs stay', ' a ,\tb\r\n 1 , 2 \r\n'),
     ('an emoji', 'a,b\r\n\U0001F600,2\r\n'), ('titles only', 'a,b,c'), ('the empty text between quotes at the end', 'a,b\r\n1,""')]
 
