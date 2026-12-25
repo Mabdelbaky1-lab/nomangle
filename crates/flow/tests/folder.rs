@@ -1067,6 +1067,47 @@ fn remove_touches_nothing_while_something_is_open_or_not_written() {
     }
 }
 
+/// A writing broke off in the worst way, and no file has the name of the CSV any more. Then its last copy can be the one in our folder.
+#[test]
+fn the_copies_of_a_lost_csv_stay_until_it_is_back() {
+    let deletes: [fn(Program) -> Result<(), NotRemoved>; 2] = [
+        |world| Home(&world).forget(&take(&world, CSV)?),
+        |world| Home(&world).remove(false).map(drop),
+    ];
+    for delete in deletes {
+        for way in [Break::Lost, Break::Vanished] {
+            let pc = pc_with_versions();
+            pc.set(|settings| settings.open_with = true);
+            pc.run(|world| {
+                let (mut folder, _) = start(&world, CSV).unwrap();
+                pc.at("swap products.csv", way);
+                pc.at("place products.csv", Break::Error(Trouble::InUse));
+                write(&world, &mut folder, TWO).unwrap_err();
+                folder.seen(&world, SAVED, true);
+            });
+            assert_eq!(pc.read(CSV), None);
+
+            let ours = pc.list(HOME);
+            pc.at("place products.csv", Break::Error(Trouble::InUse));
+            let lost = Stopped {
+                stop: Stop::CsvLost,
+                why: Some(Trouble::InUse),
+            };
+            let wanted = NotRemoved::Broken {
+                file: "products.csv".into(),
+                folder: folder_of(CSV),
+                why: lost,
+            };
+            assert_eq!(pc.run(delete).unwrap(), Err(wanted), "{way:?}");
+            assert_eq!((pc.list(HOME), pc.has_entry()), (ours, true), "{way:?}");
+
+            assert_eq!(pc.run(delete).unwrap(), Ok(()), "{way:?}");
+            assert_eq!(pc.read(CSV).unwrap(), THREE, "{way:?}");
+            assert_eq!(files_of(&pc, CSV), [""; 0]);
+        }
+    }
+}
+
 #[test]
 fn remove_touches_nothing_when_windows_keeps_the_entry() {
     let pc = pc_to_leave();
