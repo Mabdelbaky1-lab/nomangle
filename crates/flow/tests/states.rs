@@ -881,31 +881,47 @@ fn remove_asks_about_the_versions_only_when_there_are_some() {
     }
 }
 
-/// Two files with a version each. One of them has a workbook that nobody has saved, and that one goes.
+#[test]
+fn what_nobody_can_say_at_the_moment_is_asked() {
+    let pc = pc_with_a_csv();
+    pc.run(|world| start(&world, CSV).unwrap());
+    let its_files = format!("names {}", folder_of(CSV).file_name().unwrap().display());
+    pc.at(&*its_files, Break::Error(Trouble::Other(1117)));
+    let kept = pc.run(|world| Home(&world).size_of_versions()).unwrap();
+    assert!(kept.is_some());
+}
+
+/// Two files with a version each. A workbook that nobody has saved goes, and one with her work in it stays.
 #[test]
 fn the_box_says_how_much_stays() {
-    let pc = pc_with_two_files();
     let long = |price: u32| format!("no,price\r\n1,{price}\r\n{}", "2,1.00\r\n".repeat(2_000));
-    pc.write(NORTH, long(5));
-    pc.run(|world| {
-        let (mut folder, _) = start(&world, NORTH).unwrap();
-        write(&world, &mut folder, long(6).as_bytes()).unwrap();
-    });
-    let mut window = Window::start(&pc);
-    window.press(id::WHAT_CHANGES);
-    window.press(id::REMOVE);
-    let kept = pc.run(|world| Home(&world).size_of_versions()).unwrap();
-    let kept = kept.unwrap();
-    let said = unframed(&window.page.tick.as_ref().unwrap().text);
-    assert!(said.contains(&unframed(&size(kept))), "{said}");
-    window.press(id::MAIN);
-    let files = pc.list(HOME).into_iter();
-    let sizes = files.map(|name| pc.read(Path::new(HOME).join(name)).unwrap().len());
-    let stayed = sizes.sum::<usize>() as u64;
-    assert!(
-        kept.abs_diff(stayed) < 1_000,
-        "{kept} bytes, and {stayed} stayed"
-    );
+    for saved in [None, Some("her work ".repeat(5_000))] {
+        let pc = pc_with_two_files();
+        pc.write(NORTH, long(5));
+        pc.run(|world| {
+            let (mut folder, workbook) = start(&world, NORTH).unwrap();
+            write(&world, &mut folder, long(6).as_bytes()).unwrap();
+            if let Some(saved) = &saved {
+                pc.write(workbook, saved);
+                folder.seen(&world, saved.as_bytes(), true);
+            }
+        });
+        let mut window = Window::start(&pc);
+        window.press(id::WHAT_CHANGES);
+        window.press(id::REMOVE);
+        let kept = pc.run(|world| Home(&world).size_of_versions()).unwrap();
+        let kept = kept.unwrap();
+        let said = unframed(&window.page.tick.as_ref().unwrap().text);
+        assert!(said.contains(&unframed(&size(kept))), "{said}");
+        window.press(id::MAIN);
+        let files = pc.list(HOME).into_iter();
+        let sizes = files.map(|name| pc.read(Path::new(HOME).join(name)).unwrap().len());
+        let stayed = sizes.sum::<usize>() as u64;
+        assert!(
+            kept.abs_diff(stayed) < 1_000,
+            "{kept} bytes, and {stayed} stayed"
+        );
+    }
 }
 
 #[test]
