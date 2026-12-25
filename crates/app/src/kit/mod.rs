@@ -20,6 +20,8 @@ mod excerpt;
 #[cfg(windows)]
 pub mod face;
 #[cfg(windows)]
+mod hint;
+#[cfg(windows)]
 mod list;
 #[cfg(windows)]
 pub mod look;

@@ -12,6 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
 use super::draw;
+use super::hint;
 use super::layout::{Area, Part, Scale};
 use super::list;
 use super::look::Look;
@@ -35,8 +36,10 @@ pub struct Control {
 impl Drop for Control {
     fn drop(&mut self) {
         self.tip = None; // the tip looks at the control until its end
-        if self.wanted.kind == Kind::List {
-            list::forget();
+        match self.wanted.kind {
+            Kind::List => list::forget(),
+            Kind::Search => hint::forget(),
+            _ => {}
         }
         // SAFETY: made in `create`. When the window is gone already, so is this one, and Windows says no
         let _ = unsafe { DestroyWindow(self.handle) };
@@ -215,8 +218,8 @@ impl Control {
             .list
             .as_ref()
             .and_then(|list| list.search.as_deref());
-        let (hint, also_with_the_cursor) = (hint.unwrap_or_default(), 1);
-        send_text(self.handle, EM_SETCUEBANNER, also_with_the_cursor, hint);
+        let hint = hint.unwrap_or_default();
+        hint::show(self.handle, around.look, hint);
         super::speech::name(self.handle, hint);
     }
 
