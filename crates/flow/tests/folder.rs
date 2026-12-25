@@ -13,7 +13,7 @@ use std::path::Path;
 use fake::{Break, DOCUMENTS, EXCEL, HOME, Hold, Pc, Program};
 use nomangle_core::{Alphabet, Choice, Kind, Layout, Remembered, Reply, State, Stop, Who};
 use nomangle_flow::folder::{Finished, Folder, Old, Stopped};
-use nomangle_flow::home::{Home, NoWorkbook, NotRemoved};
+use nomangle_flow::home::{Home, NoWorkbook, NotRemoved, Removed};
 use nomangle_flow::numbers::Did;
 use nomangle_flow::own::NotKept;
 use nomangle_flow::pages::Version;
@@ -947,14 +947,17 @@ fn remove_keeps_the_versions_and_the_saved_work_when_it_should() {
     let keep = pc.copy();
     assert_eq!(
         keep.run(|world| Home(&world).remove(true)).unwrap(),
-        Ok(true)
+        Ok(Removed::Kept)
     );
     assert!(!keep.has_entry());
     assert_eq!(on_top(&keep), ["my notes.txt"]);
     for data in [SAVED, ONE, TWO] {
         assert!(is_somewhere(&keep, data));
     }
-    assert_eq!(files_of(&keep, NORTH), ["file.json", "state.json"]);
+    assert!(
+        !keep.has_folder(folder_of(NORTH)),
+        "nothing was ever written there"
+    );
     let next = keep.start();
     let mut folder = take(&next, CSV).unwrap();
     folder.load(&next).unwrap();
@@ -967,19 +970,36 @@ fn remove_keeps_the_versions_and_the_saved_work_when_it_should() {
     let all = pc.copy();
     assert_eq!(
         all.run(|world| Home(&world).remove(false)).unwrap(),
-        Ok(true)
+        Ok(Removed::Kept),
+        "a file that is not ours"
     );
     assert!(!all.has_entry());
     assert_eq!(all.list(HOME), ["my notes.txt"]);
     all.delete(Path::new(HOME).join("my notes.txt"));
     assert_eq!(
         all.run(|world| Home(&world).remove(false)).unwrap(),
-        Ok(false)
+        Ok(Removed::Nothing)
     );
     assert!(!all.has_folder(HOME), "an empty folder goes too");
     for pc in [keep, all] {
         assert_eq!(pc.read(CSV).unwrap(), THREE);
         assert_eq!(pc.read(NORTH).unwrap(), ONE);
+    }
+}
+
+/// Nothing was ever written, but the workbook can hold what the CSV cannot: a second sheet, a comment. And a person can have put something into the folder.
+#[test]
+fn remove_keeps_what_somebody_else_has_made_without_any_version() {
+    let saved = pc_with_saved_work();
+    saved.run(|world| take(&world, CSV).unwrap().seen(&world, SAVED, true));
+    let noted = pc_with_a_csv();
+    noted.run(|world| start(&world, CSV).unwrap());
+    noted.write(folder_of(CSV).join("my notes.txt"), "not ours");
+    for (pc, what) in [(saved, SAVED), (noted, b"not ours")] {
+        let removed = pc.run(|world| Home(&world).remove(true));
+        assert_eq!(removed.unwrap(), Ok(Removed::Kept));
+        assert_eq!(on_top(&pc), [""; 0]);
+        assert!(is_somewhere(&pc, what));
     }
 }
 

@@ -277,6 +277,21 @@ impl Folder {
         backups.map(version).collect()
     }
 
+    /// No version, no workbook that somebody has saved, nothing that a person has put there. By the names of the files, for `state.json` can be damaged.
+    pub(crate) fn holds_only_notes<W: World>(&self, world: &W) -> Result<bool, NotKept> {
+        let is_note = |name: &String| {
+            let name = name.trim_end_matches(".tmp");
+            [CARD, STATE, ORIGINAL, NOTE, ANSWERS].contains(&name) || name.starts_with("rows-")
+        };
+        Ok(Own(world).names(&self.path)?.iter().all(is_note))
+    }
+
+    /// Here lies the version with this number.
+    pub fn version_at(&self, number: usize) -> Option<PathBuf> {
+        let backup = self.state.backups.get(number)?;
+        Some(self.path.join(&backup.file))
+    }
+
     pub(crate) fn keep_rows<W: World>(&self, world: &W, rows: &Rows) -> Result<(), NotKept> {
         Own(world).keep_json(&self.path.join(rows_name(&rows.sha256)), rows)
     }
