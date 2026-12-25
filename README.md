@@ -25,8 +25,9 @@ NoMangle opens the file in your own Excel with every value as it is. You work an
 > [!NOTE]
 > The file is not signed yet, so Windows may say "Windows protected your PC" at the first start. Click **More info**, then **Run anyway**. Do this only with the file from this page; you can [check it](#check-the-download) before that. Some PCs with Windows 11 have a stricter guard, Smart App Control, and it knows no exception. Please do not switch it off for NoMangle.
 
-<!-- REPEAT 1: the film takes the place of this drawing -->
-<p align="center"><img src="docs/pictures/main-en.png" width="820" alt="A price list is open in Excel. In front of it a window of NoMangle says: 2 cells changed, nothing is written yet. The list shows the row, the name, the column, the old and the new value."></p>
+<!-- REPEAT 1: the film takes the place of this picture -->
+<p align="center"><img src="docs/pictures/main-en.png" width="820" alt="A price list is open in LibreOffice. In front of it a window of NoMangle says: 2 cells changed, nothing is written yet. The list shows the row, the name, the column, the old and the new value."></p>
+<p align="center"><sub>The finished program on a real Windows, in front of the sample list in LibreOffice.</sub></p>
 
 ## One price changed
 

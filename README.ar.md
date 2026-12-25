@@ -31,8 +31,9 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 > الملف غير موقّع رقميًا حتى الآن، ولذلك قد يعرض ويندوز تحذيرًا عند أول تشغيل. افتح المعلومات الإضافية في نافذة التحذير، ثم اختر التشغيل. افعل هذا مع الملف المنزّل من هذه الصفحة فقط، ويمكنك قبل ذلك [التحقق منه](#التحقق-من-الملف). وفي بعض أجهزة ويندوز 11 حماية أشد اسمها Smart App Control لا تقبل أي استثناء، فنرجو ألا توقفها من أجل NoMangle.
 
-<!-- REPEAT 1: the film takes the place of this drawing -->
-<p align="center"><img src="docs/pictures/main-ar.png" width="820" alt="قائمة أسعار مفتوحة في إكسل، وأمامها نافذة NoMangle: تغيّرت خليتان، ولم يُحفظ شيء في ملف CSV بعد. وفي القائمة الصف والاسم والعمود والقيمة القديمة والجديدة."></p>
+<!-- REPEAT 1: the film takes the place of this picture -->
+<p align="center"><img src="docs/pictures/main-ar.png" width="820" alt="قائمة أسعار مفتوحة في LibreOffice، وأمامها نافذة NoMangle: تغيّرت خليتان، ولم يُحفظ شيء في ملف CSV بعد. وفي القائمة الصف والاسم والعمود والقيمة القديمة والجديدة."></p>
+<p align="center"><sub>صورة من البرنامج نفسه على ويندوز حقيقي، ومن خلفه القائمة التجريبية مفتوحة في LibreOffice.</sub></p>
 
 ## تغيير سعر واحد
 

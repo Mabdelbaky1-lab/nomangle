@@ -150,7 +150,7 @@ def sources(end, rules):
         Source(' '.join(text for code in (product[0], product[3]) for text in (code, damage.alone(code)[1])) + ' ' + size),
         Source('Windows 10, Windows 11'),
         Source('Windows 11'),
-        Source('', '2 cells changed', maybe=True),                                  # the drawing, until the film is there
+        Source('', '2 cells changed', maybe=True),                                  # the picture, until the film is there
         Source('%d %s %s' % (len(table.text), product[PRICE - 1], TYPED)),
         Source('%d %d' % differences(old, excel), '%d' % differences(old, ours)[0]),
         *(Source(str(row)) for row in price_table(end) if values(str(row))),
