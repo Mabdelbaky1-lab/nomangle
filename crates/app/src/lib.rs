@@ -5,4 +5,6 @@ pub mod kit;
 #[cfg(windows)]
 pub mod files;
 #[cfg(windows)]
+pub mod registry;
+#[cfg(windows)]
 pub mod shell;

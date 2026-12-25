@@ -15,6 +15,9 @@ pub struct Area {
 }
 
 impl Area {
+    pub fn new(x: i32, y: i32, w: i32, h: i32) -> Area {
+        Area { x, y, w, h }
+    }
     pub fn end(self) -> i32 {
         self.x + self.w
     }
@@ -47,6 +50,9 @@ pub enum Font {
     Large,    // a line of the person's file among the alphabets: every letter must be seen well
     Code,
 }
+
+/// Wider than any screen: the text stays in one line.
+pub const UNBOUNDED: i32 = 1 << 20;
 
 /// Measures as the window draws.
 pub trait Ruler {
@@ -90,14 +96,17 @@ pub struct Layout {
     pub hairlines: Vec<i32>,
 }
 
-const HEADER: i32 = 24;
-const ROW: i32 = 21;
+/// The line with the titles of the columns, and every line below it.
+pub const HEADER: i32 = 24;
+pub const ROW: i32 = 21;
 const LEAST_ROWS: i32 = 5;
 const MOST_ROWS: usize = 12;
+/// One line of the person's file in the box with the mistake, and the ground around them.
+pub const EXCERPT_LINE: i32 = 17;
 /// More choices than this stand in a box that scrolls.
 const MOST_CHOICES: usize = 8;
 /// The box or the round mark in front of a text, and the gap behind it.
-const MARK: i32 = 20;
+pub const MARK: i32 = 20;
 
 /// `given`: the size of the inside, when the person has changed it. Only a window with a list can use more room.
 pub fn lay_out(page: &Page, ruler: &dyn Ruler, scale: Scale, given: Option<(i32, i32)>) -> Layout {
@@ -238,7 +247,7 @@ impl<'a> Builder<'a> {
         self.page.form == Form::Window
     }
     fn wide(&self, font: Font, text: &str) -> i32 {
-        self.ruler.measure(font, text, i32::MAX / 4).0
+        self.ruler.measure(font, text, UNBOUNDED).0
     }
 
     // ---- the white part ----
@@ -268,12 +277,7 @@ impl<'a> Builder<'a> {
     fn sign(&mut self, lower: i32) {
         let (size, gap) = (self.px(32), self.px(if self.is_window() { 12 } else { 10 }));
         let (x, y) = (self.x, self.y + self.px(lower));
-        self.layout.sign = Some(Area {
-            x,
-            y,
-            w: size,
-            h: size,
-        });
+        self.layout.sign = Some(Area::new(x, y, size, size));
         self.x += size + gap;
         self.w -= size + gap;
     }
@@ -288,18 +292,8 @@ impl<'a> Builder<'a> {
             .measure(Font::Headline, &self.page.headline, w)
             .1
             .max(h);
-        self.layout.sign = Some(Area {
-            x: self.x,
-            y,
-            w: size,
-            h: size,
-        });
-        let headline = Area {
-            x,
-            y: y + ((size - h) / 2).max(0),
-            w,
-            h,
-        };
+        self.layout.sign = Some(Area::new(self.x, y, size, size));
+        let headline = Area::new(x, y + ((size - h) / 2).max(0), w, h);
         self.put(Part::Headline, headline);
         self.y = headline.bottom().max(y + size);
     }
@@ -309,15 +303,7 @@ impl<'a> Builder<'a> {
             .ruler
             .measure(Font::Headline, &self.page.headline, self.w)
             .1;
-        self.put(
-            Part::Headline,
-            Area {
-                x: self.x,
-                y: self.y,
-                w: self.w,
-                h,
-            },
-        );
+        self.put(Part::Headline, Area::new(self.x, self.y, self.w, h));
         self.y += h;
     }
 
@@ -336,15 +322,7 @@ impl<'a> Builder<'a> {
         let (end, h) = (self.width - self.px(16), self.px(24));
         if list.search.is_some() {
             let w = self.px(190);
-            self.put(
-                Part::Search,
-                Area {
-                    x: end - w,
-                    y: self.y - h,
-                    w,
-                    h,
-                },
-            );
+            self.put(Part::Search, Area::new(end - w, self.y - h, w, h));
         } else if let Some((name, _)) = &self.page.language {
             let x = end - self.language_width(name);
             self.language(name, x, self.px(9));
@@ -356,25 +334,12 @@ impl<'a> Builder<'a> {
     }
 
     fn language(&mut self, name: &str, x: i32, y: i32) {
-        let (w, h) = self.ruler.measure(Font::Body, name, i32::MAX / 4);
+        let (w, h) = self.ruler.measure(Font::Body, name, UNBOUNDED);
         let row = self.px(24);
-        self.put(
-            Part::LanguageName,
-            Area {
-                x,
-                y: y + (row - h) / 2,
-                w,
-                h,
-            },
-        );
+        self.put(Part::LanguageName, Area::new(x, y + (row - h) / 2, w, h));
         self.put(
             Part::Language,
-            Area {
-                x: x + w + self.px(8),
-                y,
-                w: self.px(112),
-                h: row,
-            },
+            Area::new(x + w + self.px(8), y, self.px(112), row),
         );
     }
 
@@ -418,40 +383,16 @@ impl<'a> Builder<'a> {
             let (w, h) = self.ruler.measure(font, &words, self.w);
             let one_line = h == self.ruler.measure(font, "x", self.w).1;
             let w = if one_line { w } else { self.w };
-            self.put(
-                words_part,
-                Area {
-                    x: self.x,
-                    y: self.y,
-                    w,
-                    h,
-                },
-            );
+            self.put(words_part, Area::new(self.x, self.y, w, h));
             self.y += h;
             behind = self.last_line(font, &words, h) + self.space(font);
         }
         let Some(link) = link else { return };
         let (w, h) = self.ruler.measure(font, link, self.w);
         if behind > 0 && behind + w <= self.w {
-            self.put(
-                link_part,
-                Area {
-                    x: self.x + behind,
-                    y: self.y - h,
-                    w,
-                    h,
-                },
-            );
+            self.put(link_part, Area::new(self.x + behind, self.y - h, w, h));
         } else {
-            self.put(
-                link_part,
-                Area {
-                    x: self.x,
-                    y: self.y,
-                    w,
-                    h,
-                },
-            );
+            self.put(link_part, Area::new(self.x, self.y, w, h));
             self.y += h;
         }
     }
@@ -481,17 +422,8 @@ impl<'a> Builder<'a> {
             return;
         }
         self.y += self.px(9);
-        let line = self.ruler.measure(Font::Code, "x", self.w).1;
-        let h = lines * line + self.px(2 * 6) + 2;
-        self.put(
-            Part::Excerpt,
-            Area {
-                x: self.x,
-                y: self.y,
-                w: self.w,
-                h,
-            },
-        );
+        let h = lines * self.px(EXCERPT_LINE) + self.px(2 * 6) + 2;
+        self.put(Part::Excerpt, Area::new(self.x, self.y, self.w, h));
         self.y += h;
     }
 
@@ -503,15 +435,7 @@ impl<'a> Builder<'a> {
         self.y += self.px(12);
         if choices.len() > MOST_CHOICES {
             let h = MOST_CHOICES as i32 * self.px(ROW) + 2;
-            self.put(
-                Part::Choices,
-                Area {
-                    x: self.x,
-                    y: self.y,
-                    w: self.w,
-                    h,
-                },
-            );
+            self.put(Part::Choices, Area::new(self.x, self.y, self.w, h));
             self.y += h;
             return;
         }
@@ -525,25 +449,12 @@ impl<'a> Builder<'a> {
             let w = self.w - note_width - gap;
             let font = font_of_choice(&choice.note);
             let h = self.ruler.measure(font, &choice.text, w - self.px(MARK)).1;
-            self.put(
-                Part::Choice(at),
-                Area {
-                    x: self.x,
-                    y: self.y,
-                    w,
-                    h,
-                },
-            );
+            self.put(Part::Choice(at), Area::new(self.x, self.y, w, h));
             if note_width > 0 {
                 let (x, y) = (self.x + self.w - note_width, self.y + (h - note_height) / 2);
                 self.put(
                     Part::ChoiceNote(at),
-                    Area {
-                        x,
-                        y,
-                        w: note_width,
-                        h: note_height,
-                    },
+                    Area::new(x, y, note_width, note_height),
                 );
             }
             self.y += h;
@@ -567,15 +478,7 @@ impl<'a> Builder<'a> {
         for (at, answer) in self.page.answers.iter().enumerate() {
             let w = self.w + 2 * out;
             let h = answer_height(&answer.text, &answer.note, w, self.ruler, self.scale);
-            self.put(
-                Part::Answer(at),
-                Area {
-                    x: self.x - out,
-                    y: self.y,
-                    w,
-                    h,
-                },
-            );
+            self.put(Part::Answer(at), Area::new(self.x - out, self.y, w, h));
             self.y += h;
         }
     }
@@ -587,15 +490,7 @@ impl<'a> Builder<'a> {
         }
         self.y += self.px(if self.is_window() { 13 } else { 12 });
         let (w, h) = self.tick_size(self.w);
-        self.put(
-            Part::Tick,
-            Area {
-                x: self.x,
-                y: self.y,
-                w,
-                h,
-            },
-        );
+        self.put(Part::Tick, Area::new(self.x, self.y, w, h));
         self.y += h;
     }
 
@@ -625,15 +520,7 @@ impl<'a> Builder<'a> {
         let hair = self.px(1);
         self.layout.hairlines.push(self.y);
         self.y += hair;
-        self.put(
-            Part::List,
-            Area {
-                x: 0,
-                y: self.y,
-                w: self.width,
-                h,
-            },
-        );
+        self.put(Part::List, Area::new(0, self.y, self.width, h));
         self.y += h;
         self.layout.hairlines.push(self.y);
         self.y += hair + self.px(7);
@@ -661,15 +548,7 @@ impl<'a> Builder<'a> {
             };
         if self.page.tick.is_some() && !self.page.foot.is_empty() {
             let (w, h) = self.tick_size(self.w);
-            self.put(
-                Part::Tick,
-                Area {
-                    x: self.x,
-                    y: self.y,
-                    w,
-                    h,
-                },
-            );
+            self.put(Part::Tick, Area::new(self.x, self.y, w, h));
             self.y += h;
         }
         for (at, line) in small.iter().take(others).enumerate() {
@@ -681,12 +560,7 @@ impl<'a> Builder<'a> {
             let (x, y) = (self.width - self.px(16) - link_width, self.y - link_height);
             self.put(
                 Part::SmallLink(others),
-                Area {
-                    x,
-                    y,
-                    w: link_width,
-                    h: link_height,
-                },
+                Area::new(x, y, link_width, link_height),
             );
         }
     }
@@ -706,7 +580,7 @@ impl<'a> Builder<'a> {
         let at_the_end = self.end_of_the_strip(language.map(|(name, _)| name.as_str()));
         let room = self.width - 2 * side - at_the_end;
         let (wanted, may_break) = match tick {
-            true => (self.tick_size(i32::MAX / 4).0, room > self.px(160)),
+            true => (self.tick_size(UNBOUNDED).0, room > self.px(160)),
             false => (self.foot_width(), false),
         };
         if wanted > room && !may_break {
@@ -745,7 +619,7 @@ impl<'a> Builder<'a> {
         }
         for (at, button) in self.page.buttons.iter().enumerate() {
             let (w, h) = (self.button_width(&button.text), self.px(24));
-            self.put(Part::Button(at), Area { x, y: self.y, w, h });
+            self.put(Part::Button(at), Area::new(x, self.y, w, h));
             x += w + gap;
         }
         self.y += self.px(24);
@@ -780,15 +654,7 @@ impl<'a> Builder<'a> {
         if tick {
             let (w, h) = self.tick_size(room);
             high = high.max(h);
-            self.put(
-                Part::Tick,
-                Area {
-                    x,
-                    y: self.y + (high - h) / 2,
-                    w,
-                    h,
-                },
-            );
+            self.put(Part::Tick, Area::new(x, self.y + (high - h) / 2, w, h));
         }
         for (at, button) in self.page.foot.iter().enumerate() {
             let w = self.foot_item_width(at);
@@ -798,15 +664,7 @@ impl<'a> Builder<'a> {
                 line
             };
             high = high.max(h);
-            self.put(
-                Part::Foot(at),
-                Area {
-                    x,
-                    y: self.y + (high - h) / 2,
-                    w,
-                    h,
-                },
-            );
+            self.put(Part::Foot(at), Area::new(x, self.y + (high - h) / 2, w, h));
             x += w + self.px(22);
         }
         self.y += high;
@@ -828,12 +686,7 @@ pub fn inside_answer(
     scale: Scale,
 ) -> InsideAnswer {
     let (x, y) = (scale.px(1 + 11), scale.px(1 + 7));
-    let arrow = Area {
-        x,
-        y: y + scale.px(3),
-        w: scale.px(16),
-        h: scale.px(16),
-    };
+    let arrow = Area::new(x, y + scale.px(3), scale.px(16), scale.px(16));
     let start = arrow.end() + scale.px(9);
     let room = w - start - scale.px(11 + 1);
     let high = |font, text: &str| {
@@ -843,18 +696,13 @@ pub fn inside_answer(
             ruler.measure(font, text, room).1
         }
     };
-    let text = Area {
-        x: start,
-        y,
-        w: room,
-        h: high(Font::Headline, text),
-    };
-    let note = Area {
-        x: start,
-        y: text.bottom() + scale.px(1),
-        w: room,
-        h: high(Font::Body, note),
-    };
+    let text = Area::new(start, y, room, high(Font::Headline, text));
+    let note = Area::new(
+        start,
+        text.bottom() + scale.px(1),
+        room,
+        high(Font::Body, note),
+    );
     InsideAnswer { arrow, text, note }
 }
 
@@ -871,12 +719,7 @@ fn answer_height(text: &str, note: &str, w: i32, ruler: &dyn Ruler, scale: Scale
 /// What a person could not read in this window: a text that is larger than its place, two parts on top of each other, a part outside.
 pub fn problems(page: &Page, layout: &Layout, ruler: &dyn Ruler, scale: Scale) -> Vec<String> {
     let mut found = Vec::new();
-    let inside = Area {
-        x: 0,
-        y: 0,
-        w: layout.size.0,
-        h: layout.size.1,
-    };
+    let inside = Area::new(0, 0, layout.size.0, layout.size.1);
     for (at, (part, area)) in layout.parts.iter().enumerate() {
         if area.x < 0 || area.y < 0 || area.end() > inside.w || area.bottom() > inside.h {
             found.push(format!("{part:?} stands outside: {area:?} in {inside:?}"));

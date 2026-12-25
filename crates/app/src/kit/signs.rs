@@ -2,6 +2,8 @@
 //!
 //! Windows has no sign of its own for "done" and "back", and one kind of drawing for all of them looks better than two.
 
+use nomangle_flow::page::Sign;
+
 type Point = (f32, f32);
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -15,6 +17,18 @@ pub enum Shape {
 }
 
 impl Shape {
+    /// `None`: no sign, or the one of the program. That one is a picture in the .exe.
+    pub fn of(sign: Sign) -> Option<Shape> {
+        match sign {
+            Sign::None | Sign::Ours => None,
+            Sign::Done => Some(Shape::Done),
+            Sign::Ask => Some(Shape::Ask),
+            Sign::Info => Some(Shape::Info),
+            Sign::Back => Some(Shape::Back),
+            Sign::Warning => Some(Shape::Warning),
+        }
+    }
+
     /// In a window that runs from right to left these two point to the other side. A question mark does not.
     pub fn is_turned_in_arabic(self) -> bool {
         matches!(self, Shape::Back | Shape::Arrow)
@@ -134,40 +148,47 @@ fn strokes(shape: Shape, paint: Paint) -> Vec<Stroke<'static>> {
     }
 }
 
-/// The picture in a square of `size` pixels, from the upper line down: 0xAARRGGBB, and the colours are multiplied with their cover as Windows wants it.
+/// The picture in a square of `size` pixels, from the upper line down: 0xAARRGGBB, not multiplied, as an icon of Windows wants it.
 pub fn picture(shape: Shape, size: usize, paint: Paint) -> Vec<u32> {
     let strokes = strokes(shape, paint);
     let points_per_pixel = 32.0 / size.max(1) as f32;
     let pixel = |at: usize| {
         let middle = |n: usize| (n as f32 + 0.5) * points_per_pixel;
         let point = (middle(at % size), middle(at / size));
-        strokes.iter().fold([0.0; 4], |below, stroke| {
+        strokes.iter().fold(Mix::default(), |below, stroke| {
             let cover = (0.5 - distance(point, stroke) / points_per_pixel).clamp(0.0, 1.0);
-            let colour = [
-                255.0,
-                red(stroke.colour),
-                green(stroke.colour),
-                blue(stroke.colour),
-            ];
-            std::array::from_fn(|n| colour[n] * cover + below[n] * (1.0 - cover))
+            below.under(stroke.colour, cover)
         })
     };
-    let packed = |parts: [f32; 4]| {
-        parts
-            .iter()
-            .fold(0, |all, part| (all << 8) | part.round() as u32)
-    };
-    (0..size * size).map(|at| packed(pixel(at))).collect()
+    (0..size * size).map(|at| pixel(at).packed()).collect()
 }
 
-fn red(colour: u32) -> f32 {
-    (colour >> 16 & 0xff) as f32
+/// Red, green and blue, each multiplied with the cover while it is mixed.
+#[derive(Default)]
+struct Mix {
+    colour: [f32; 3],
+    cover: f32,
 }
-fn green(colour: u32) -> f32 {
-    (colour >> 8 & 0xff) as f32
-}
-fn blue(colour: u32) -> f32 {
-    (colour & 0xff) as f32
+
+impl Mix {
+    fn under(self, colour: u32, cover: f32) -> Mix {
+        let part = |n: usize| (colour >> (16 - 8 * n) & 0xff) as f32;
+        Mix {
+            colour: std::array::from_fn(|n| part(n) * cover + self.colour[n] * (1.0 - cover)),
+            cover: cover + self.cover * (1.0 - cover),
+        }
+    }
+    fn packed(self) -> u32 {
+        let cover = (self.cover * 255.0).round() as u32;
+        if cover == 0 {
+            return 0;
+        }
+        let parts = self
+            .colour
+            .iter()
+            .map(|part| (part / self.cover).round() as u32);
+        parts.fold(cover, |all, part| all << 8 | part.min(0xff))
+    }
 }
 
 /// How far a point is from the painted area. Below zero: inside.
@@ -263,14 +284,15 @@ mod tests {
     }
 
     #[test]
-    fn a_colour_is_never_stronger_than_its_cover() {
+    fn the_smooth_edge_keeps_the_colour_of_the_ground() {
         for shape in ALL {
-            for pixel in picture(shape, 20, Paint::usual(shape)) {
+            let paint = Paint::usual(shape);
+            for pixel in picture(shape, 20, paint) {
                 let cover = pixel >> 24;
-                assert!(
-                    [16, 8, 0].iter().all(|part| pixel >> part & 0xff <= cover),
-                    "{shape:?}: {pixel:08x}"
-                );
+                let near =
+                    |part: u32| (pixel >> part & 0xff).abs_diff(paint.ground >> part & 0xff) <= 1;
+                let same = [16, 8, 0].into_iter().all(near);
+                assert!(cover == 0 || cover == 255 || same, "{shape:?}: {pixel:08x}");
             }
         }
     }
