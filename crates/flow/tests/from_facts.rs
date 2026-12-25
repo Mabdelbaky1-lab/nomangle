@@ -209,6 +209,21 @@ fn every_window_is_the_one_that_was_drawn() {
     assert_eq!(missing, listing);
 }
 
+#[test]
+fn the_list_of_the_files_ends_at_some_point() {
+    let w = Words(Lang::En);
+    let file = |number| Recent {
+        name: format!("{number}.csv"),
+        path: format!("C:\\{number}.csv"),
+        last: None,
+        always: false,
+    };
+    let files: Vec<Recent> = (1..=60).map(file).collect();
+    let rows = pages::home(w, &files, 0, now()).list.unwrap().rows;
+    assert_eq!(rows.len(), 50);
+    assert_eq!(rows[0].cells[0].text, "1.csv", "the newest one");
+}
+
 /// The states that no drawing shows: each window with other facts, and the six pages of `NOT_DRAWN`.
 fn others(w: Words) -> Vec<(&'static str, Page)> {
     let then = at("2026-12-21T09:10:00");
@@ -223,6 +238,7 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         marked: true,
         read_only: true,
         changed: true,
+        kept: true,
     };
     let write = Button::new(id::MAIN, w.n("changed.write", 0)).when(false);
     let harm = |harm, before: &str| {

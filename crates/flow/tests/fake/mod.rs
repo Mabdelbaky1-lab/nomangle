@@ -13,7 +13,7 @@
 //!
 //! That this PC behaves like a real one is proven in `tests/fake_world.rs`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
@@ -156,6 +156,7 @@ struct State {
     /// A second way to the same folder: a drive letter for a network folder.
     ways: Vec<(String, String)>,
     unplugged: Vec<String>,
+    waits: Cell<usize>,
     /// Folders in which our program may change nothing, and why.
     guarded: Vec<(String, Trouble)>,
     /// So many bytes still fit on the disk.
@@ -213,10 +214,11 @@ impl State {
 
     fn reach(&self, path: &Path) -> io::Result<String> {
         let key = self.key(path);
-        match self.unplugged.iter().any(|drive| is_below(&key, drive)) {
-            true => no(Trouble::Network),
-            false => Ok(key),
+        if self.unplugged.iter().any(|drive| is_below(&key, drive)) {
+            self.waits.update(|waits| waits + 1);
+            return no(Trouble::Network);
         }
+        Ok(key)
     }
 
     fn file(&self, path: &Path) -> io::Result<&File> {
@@ -354,6 +356,7 @@ impl Pc {
             folders: BTreeMap::new(),
             ways: vec![],
             unplugged: vec![],
+            waits: Cell::new(0),
             guarded: vec![],
             room: None,
             now: "2026-12-25T14:30:00".parse().unwrap(),
@@ -375,6 +378,7 @@ impl Pc {
             claims: BTreeMap::new(),
             plans: vec![],
             steps: vec![],
+            waits: Cell::new(0),
             ..state
         };
         Pc(Rc::new(RefCell::new(state)))
@@ -516,6 +520,11 @@ impl Pc {
     /// The names of all steps so far.
     pub fn steps(&self) -> Vec<String> {
         self.0.borrow().steps.clone()
+    }
+
+    /// How often one of our programs has looked for something on a drive that is unplugged. Each time a person waits for many seconds.
+    pub fn waits(&self) -> usize {
+        self.0.borrow().waits.get()
     }
 
     // ---- what happens at which step
@@ -818,8 +827,9 @@ impl World for Program {
 
     fn same_file(&self, one: &Path, other: &Path) -> bool {
         self.state(|state| {
-            let both = state.file(one).is_ok() && state.file(other).is_ok();
-            letters(one) == letters(other) || (both && state.key(one) == state.key(other))
+            let both = [one, other].map(|path| state.file(path).is_ok());
+            letters(one) == letters(other)
+                || (both == [true, true] && state.key(one) == state.key(other))
         })
     }
 
@@ -863,18 +873,15 @@ impl World for Program {
         })
     }
 
+    /// By the letters alone: two paths to one file are two claims, as on a real PC.
     fn claim(&self, csv: &Path) -> bool {
-        let mut state = self.pc.0.borrow_mut();
-        let key = state.key(csv);
-        *state.claims.entry(key).or_insert(self.number) == self.number
+        let claims = &mut self.pc.0.borrow_mut().claims;
+        *claims.entry(letters(csv)).or_insert(self.number) == self.number
     }
 
     fn release(&self, csv: &Path) {
-        let mut state = self.pc.0.borrow_mut();
-        let key = state.key(csv);
-        state
-            .claims
-            .retain(|csv, program| *csv != key || *program != self.number);
+        let claims = &mut self.pc.0.borrow_mut().claims;
+        claims.retain(|claimed, program| *claimed != letters(csv) || *program != self.number);
     }
 
     fn make_folder(&self, folder: &Path) -> io::Result<()> {

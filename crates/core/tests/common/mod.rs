@@ -3,6 +3,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use nomangle_core::{Value as CellValue, *};
 use serde_json::{Value, json};
@@ -79,6 +80,14 @@ pub fn workbook(parts: &Value) -> Vec<u8> {
         zip.write_all(&data).unwrap();
     }
     zip.finish().unwrap().into_inner()
+}
+
+/// A CSV in a case: `csv` as text, or `csv64`.
+pub fn bytes_of(case: &Value, name: &str) -> Vec<u8> {
+    match case[name].as_str() {
+        Some(text) => text.as_bytes().to_vec(),
+        None => base64(case[format!("{name}64")].as_str().unwrap()),
+    }
 }
 
 /// The same numbers on every system (SplitMix64). For the random trips.
@@ -225,6 +234,11 @@ pub fn cell(short: &Value) -> Cell {
             _ => Look::Other,
         },
         places: short[3].as_u64().map(|places| places as u8),
-        formula: text(4).map(Into::into),
+        formula: text(4).map(|text| {
+            Arc::new(Formula {
+                text: text.into(),
+                row: 0,
+            })
+        }),
     }
 }

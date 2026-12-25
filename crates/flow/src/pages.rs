@@ -115,6 +115,9 @@ pub struct Recent {
     pub always: bool,
 }
 
+/// So many files stand in the window `home`. Who looks for an older one opens it as every other CSV, and it is known.
+const MOST_RECENT: usize = 50;
+
 /// Every later start. `files`: the newest first, at least one.
 pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
     let column = |key, share| Column::new(w.t(key, &[]), share, ColumnKind::Plain);
@@ -132,7 +135,11 @@ pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
                 column("home.recent.what", 28),
                 column("home.recent.asks", 17),
             ],
-            rows: files.iter().map(|file| recent(w, file, now)).collect(),
+            rows: files
+                .iter()
+                .take(MOST_RECENT)
+                .map(|file| recent(w, file, now))
+                .collect(),
             selected: chosen.map(|_| selected),
             search: None,
         }),
@@ -232,12 +239,17 @@ pub struct Waiting {
     pub read_only: bool,
     /// Somebody else has changed the CSV.
     pub changed: bool,
+    /// The workbook from before cannot be compared with anything any more, because one of our own files is damaged. It lies in `workbooks\`.
+    pub kept: bool,
 }
 
 pub fn waiting(w: Words, file: &str, facts: &Waiting) -> Page {
     let mut lines = vec![w.s("wait.body", &[])];
     if facts.marked {
         lines.push(w.s("wait.marked", &[]));
+    }
+    if facts.kept {
+        lines.push(w.s("again.new.note", &[]));
     }
     if facts.changed {
         let changed = w.s("conflict.head", &[("file", &isolated(file))]);
@@ -573,16 +585,21 @@ pub enum Rescue {
 }
 
 pub fn rescue(w: Words, file: &str, what: Rescue) -> Page {
-    let (name, key) = match what {
-        Rescue::Lost => ("lost", "no.csv-lost"),
-        Rescue::CheckAfter => ("check-after", "no.check-after"),
+    let (name, [head, body, act]) = match what {
+        Rescue::Lost => (
+            "lost",
+            ["no.csv-lost.head", "no.csv-lost", "no.csv-lost.do"],
+        ),
+        Rescue::CheckAfter => (
+            "check-after",
+            ["no.check-after.head", "no.check-after", "no.check-after.do"],
+        ),
     };
-    let shown = isolated(file);
     Page {
-        headline: w.t(&format!("{key}.head"), &[("file", &shown)]),
-        lines: vec![w.s(key, &[])],
+        headline: w.t(head, &[("file", &isolated(file))]),
+        lines: vec![w.s(body, &[])],
         buttons: vec![
-            button(w, id::MAIN, &format!("{key}.do")),
+            button(w, id::MAIN, act),
             button(w, id::SHOW_IN_FOLDER, "b.show"),
         ],
         main: Some(id::MAIN),

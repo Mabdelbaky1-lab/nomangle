@@ -259,7 +259,9 @@ fn a_network_folder_has_two_ways_and_can_be_gone() {
     let world = pc.start();
     assert_eq!(world.read(short).unwrap(), OLD);
     assert!(world.same_file(long, short) && world.claim(short));
-    assert!(!pc.start().claim(long), "it is the same file");
+    let other = pc.start();
+    assert!(!other.claim(Path::new("u:/ORDERS.csv")), "the same letters");
+    assert!(other.claim(long), "a claim knows only letters");
     pc.unplug("//server/lists");
     assert_eq!(trouble(&world, world.read(short)), Some(Trouble::Network));
     assert!(!world.there(long) && !world.same_file(long, short));

@@ -8,7 +8,8 @@ use std::str::FromStr;
 use nomangle_core::{Alphabet, Disk, Region};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Lang {
     En,
     Ar,
@@ -194,15 +195,17 @@ pub trait World: Disk {
     /// The program that Windows opens for .xlsx, by the name that a person knows. `None`: there is none.
     fn program(&self) -> Option<String>;
     fn held(&self, workbook: &Path) -> Held;
-    /// Only one program of ours works on a CSV at a time. True: it is ours now, until `release` or the end of the program. False: another one has it.
+    /// Only one program of ours works on a CSV at a time. True: it is ours now, until `release` or the end of the program, also when it was ours already.
+    /// False: another one has it. By the letters of the path, large or small, so also for a file that is not there yet.
     fn claim(&self, csv: &Path) -> bool;
+    /// Nothing happens when it is not ours.
     fn release(&self, csv: &Path);
 
     /// With all folders above it. Nothing happens when it is there.
     fn make_folder(&self, folder: &Path) -> io::Result<()>;
     /// Files and folders in this folder, in any order. No folder: an error.
     fn names(&self, folder: &Path) -> io::Result<Vec<String>>;
-    /// With everything in it. Only ever called for a folder below `home`.
+    /// With everything in it. Only ever called for a folder below `home`, or for `home` itself when it is empty.
     fn remove_folder(&self, folder: &Path) -> io::Result<()>;
     /// All bytes below it. 0 when it is not there.
     fn size_of(&self, folder: &Path) -> u64;

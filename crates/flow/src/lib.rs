@@ -5,13 +5,17 @@
 pub mod excerpt;
 pub mod folder;
 pub mod harm;
+pub mod home;
+pub mod names;
 pub mod numbers;
+pub mod own;
 pub mod page;
 pub mod pages;
 pub mod reasons;
 pub mod samples;
 pub mod session;
 pub mod shape;
+pub mod shared;
 pub mod terminal;
 pub mod texts;
 pub mod world;
