@@ -29,6 +29,11 @@ thread_local! {
 
 /// From now on the field shows this text while it is empty.
 pub fn show(field: HWND, look: &Rc<Look>, text: &str) {
+    let is_the_same =
+        |hint: &Rc<Hint>| hint.field == field && Rc::ptr_eq(&hint.look, look) && hint.text == text;
+    if HINT.with(|slot| slot.borrow().as_ref().is_some_and(is_the_same)) {
+        return; // this comes with every letter, and the field would flicker
+    }
     let hint = Rc::new(Hint {
         field,
         look: look.clone(),
