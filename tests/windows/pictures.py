@@ -25,6 +25,7 @@ import struct
 import subprocess
 import sys
 import time
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import win                                                                          # noqa: E402
@@ -134,6 +135,30 @@ def careless():
     return subprocess.run([sys.executable, '-c', code], capture_output=True, timeout=60, check=True).stdout
 
 
+def dots(file):
+    """a picture of `win.png`, line by line"""
+    data = file.read_bytes()
+    begin, wide = data.index(b'IDAT') + 4, 1 + 3 * struct.unpack('>I', data[16:20])[0]
+    raw = zlib.decompress(data[begin:])
+    return [raw[at + 1:at + wide] for at in range(0, len(raw), wide)]
+
+
+def is_the_same(one, other, look):
+    """Beside a round choice Windows leaves half of the width of its own digit 0. So on a PC with other digits these words may stand one dot aside, as they are"""
+    if look != 'plain' or one.read_bytes() == other.read_bytes():
+        return one.read_bytes() == other.read_bytes()
+    one, other = dots(one), dots(other)
+    if [len(line) for line in one] != [len(line) for line in other]:
+        return False
+    for a, b in zip(one, other):
+        if a != b:
+            places = [at for at in range(0, len(a), 3) if a[at:at + 3] != b[at:at + 3]]
+            first, last = places[0], places[-1]
+            if a[first:last] != b[first + 3:last + 3] and b[first:last] != a[first + 3:last + 3]:
+                return False
+    return True
+
+
 def digits(exe, folder, names):
     """-> the windows that look different on a PC with Arabic digits. None: this machine cannot say it"""
     usual, again, different = careless(), folder / 'arabic-digits', []
@@ -145,7 +170,7 @@ def digits(exe, folder, names):
             file = file_of(name, language, look, 100) + '.png'
             for _ in range(3):                                                      # the title bar may once be active and once not
                 one(exe, again, name, language, look, 100)
-                if (again / file).read_bytes() == (folder / file).read_bytes():
+                if is_the_same(folder / file, again / file, look):
                     break
             else:
                 different.append(file)

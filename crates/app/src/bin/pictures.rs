@@ -106,7 +106,7 @@ mod on_windows {
 
     /// Windows allows all of them.
     fn with_hard_names(mut home: Page) -> Page {
-        let names = ["R&D.csv", "&&5%.csv", "{n} (2).csv", "قهوة & شاي.csv"];
+        let names = ["R&D.csv", "&&5% a.csv", "{n} (2).csv", "قهوة & شاي.csv"];
         home.headline = names[0].into();
         home.title = names[0].into();
         for (row, name) in home
