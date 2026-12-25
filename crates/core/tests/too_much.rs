@@ -104,3 +104,27 @@ fn a_question_keeps_more_than_one_text() {
     assert_eq!(new(500), Ok(Some(csv.clone().into())));
     assert!(is_too_large(&new(300)));
 }
+
+/// A workbook keeps a long text once, in however many cells it stands. In the new CSV it stands in every row.
+#[test]
+fn one_long_text_in_many_cells() {
+    let csv: String = (1..=30).map(|n| format!("{n},x\n")).collect();
+    let table = common::table(csv.as_bytes()).unwrap();
+    let limits = Limits {
+        csv_bytes: 10_000,
+        ..Limits::default()
+    };
+    let new = |count| {
+        let row = |row| match row {
+            row if row <= count => json!([row, {"2": ["s", "a".repeat(1_000)]}]),
+            row => json!(row),
+        };
+        let rows: Vec<Value> = (1..=30).map(row).collect();
+        let book = excel::after_work(&table, &rows, &[Some(0), Some(1)]);
+        let review = Review::new(&book, csv.clone().into(), None, Allowed::default(), &limits);
+        review.err()
+    };
+    assert_eq!(new(10), None);
+    let why = "the texts in the cells".to_owned();
+    assert_eq!(new(11), Some(Refused::TooLarge(why)));
+}

@@ -239,6 +239,13 @@ The reader has one principle: **a form that Excel does not write is refused, nev
 
 A row or a cell without its place stands behind the one before it (allowed, but Excel always writes the place). Missing parts for texts or forms are fine as long as no cell needs them. Accidents on the disk do not come this far: every part has its checksum in the zip.
 
+**The program stops earlier in a few places**, so that a small file cannot ask for more memory than there is. No workbook that Excel makes from a CSV comes near them:
+
+- `too-large`: the texts of all cells are longer than 256 MB and four times the CSV together (a packed file of 16 KB can say one text of a million letters in a thousand cells); a start tag is longer than 4 MB; there are more than 131,072 forms; the new CSV and its questions would hold more than 60,000,000 texts; or the rows of the CSV and of the sheet together, times
+  the longest row, are more than 300,000,000 cells;
+- `broken`: the name of an element, of an attribute or of a namespace has more than 1,000 letters;
+- `too-many-cells`, when a CSV is opened: its rows, times the longest one, are more than 120,000,000. One row with 16,384 fields makes a wide sheet of a million short ones.
+
 **Where every child counts.** An unknown element here would be a value that is lost without a word, or it would move all texts or forms behind it:
 
 | Element | Its children |

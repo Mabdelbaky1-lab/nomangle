@@ -335,6 +335,12 @@ impl Review {
         limits: &Limits,
     ) -> Result<Review, Refused> {
         let table = Table::open(csv, note.map_or(ANEW, Open::Again), limits)?;
+        // one long text can stand in a million cells of a small workbook, and then a million times in the new CSV
+        let texts = limits.csv_bytes + 4 * table.data.len() as u64;
+        let limits = &Limits {
+            texts: limits.texts.min(texts),
+            ..*limits
+        };
         let book = Workbook::open(workbook, limits)?;
         let places = find_places(&book, &table, allowed)?;
         let sheet = book.sheet(places.sheet)?;
