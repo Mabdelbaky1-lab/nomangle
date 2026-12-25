@@ -32,6 +32,19 @@ impl<W: World> Own<'_, W> {
         self.or_why(self.0.new_file(path, data), path)
     }
 
+    /// For a CSV that the person will use: nobody would notice other bytes than these in it.
+    pub fn read_again(&self, path: &Path, data: &[u8]) -> Result<(), NotKept> {
+        /// The number of Windows for a disk that does not give back what it was given.
+        const DATA_ERROR: i32 = 23;
+        match self.or_why(self.0.read(path), path)? == data {
+            true => Ok(()),
+            false => Err(NotKept {
+                trouble: Trouble::Other(DATA_ERROR),
+                path: path.into(),
+            }),
+        }
+    }
+
     pub fn keep_json<T: Serialize>(&self, path: &Path, value: &T) -> Result<(), NotKept> {
         let data = serde_json::to_vec_pretty(value).map_err(io::Error::from);
         self.keep(path, &self.or_why(data, path)?)

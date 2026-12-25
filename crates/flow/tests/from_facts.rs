@@ -21,7 +21,7 @@ use nomangle_flow::listing::Listing;
 use nomangle_flow::numbers::{Did, Numbers};
 use nomangle_flow::own::NotKept;
 use nomangle_flow::page::{Button, NAMES, NOT_DRAWN, Page, id};
-use nomangle_flow::pages::{self, Recent, Rescue, Second, Version, Waiting};
+use nomangle_flow::pages::{self, AfterWriting, Recent, Rescue, Second, Version, Waiting};
 use nomangle_flow::texts::Words;
 use nomangle_flow::world::{Lang, Moment, Stands, Trouble};
 use nomangle_flow::{reasons, samples};
@@ -51,6 +51,17 @@ fn cells(cells: usize) -> Did {
     })
 }
 
+/// She has pressed "Write", and the workbook is still open.
+fn wrote(did: Did) -> AfterWriting {
+    AfterWriting {
+        did,
+        open: 0,
+        by_itself: false,
+        in_excel: true,
+        is_new: false,
+    }
+}
+
 /// The drawn window with this name, made by the program.
 fn made(name: &str, w: Words) -> Page {
     let staff = pick(w, "staff.csv", "الموظفون.csv");
@@ -66,7 +77,7 @@ fn made(name: &str, w: Words) -> Page {
             pages::waiting(w, FILE, &facts)
         }
         "same" => pages::same(w, FILE, None),
-        "written" => pages::written(w, FILE, &cells(3), 0, None, true),
+        "written" => pages::written(w, FILE, &wrote(cells(3)), false),
         "alphabet" => {
             let read = |line: &str, number| Reading {
                 line: line.into(),
@@ -554,11 +565,32 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "a question is open",
-            pages::written(w, FILE, &Did::Order, 2, Some(true), true),
+            pages::written(
+                w,
+                FILE,
+                &AfterWriting {
+                    open: 2,
+                    by_itself: true,
+                    ..wrote(Did::Order)
+                },
+                true,
+            ),
         ),
         (
             "brought back",
-            pages::written(w, FILE, &Did::Back, 0, None, false),
+            pages::written(w, FILE, &wrote(Did::Back), false),
+        ),
+        (
+            "a second file",
+            pages::written(
+                w,
+                FILE,
+                &AfterWriting {
+                    is_new: true,
+                    ..wrote(cells(1))
+                },
+                false,
+            ),
         ),
         (
             "all alphabets",

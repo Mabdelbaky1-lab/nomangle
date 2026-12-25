@@ -158,8 +158,8 @@ impl Work {
         self.below = Below::List(save);
         if may_write && is_plain {
             self.write(world, w);
-            if let Below::Written { by_itself, .. } = &mut self.below {
-                *by_itself = true;
+            if let Below::Written(after) = &mut self.below {
+                after.by_itself = true;
             }
             return;
         }

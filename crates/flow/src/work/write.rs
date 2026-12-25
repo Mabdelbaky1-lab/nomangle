@@ -9,7 +9,7 @@ use crate::folder::{Finished, Folder, Stopped};
 use crate::home::Home;
 use crate::names::name_of;
 use crate::numbers::Did;
-use crate::pages::{Rescue, Second, Version};
+use crate::pages::{AfterWriting, Rescue, Second, Version};
 use crate::reasons;
 use crate::save::Save;
 use crate::session::Act;
@@ -56,7 +56,7 @@ impl Work {
             did,
         };
         let Err(why) = self.folder.write(world, &finished) else {
-            return self.has_written(world, did, open);
+            return self.has_written(world, did, open, false);
         };
         if let Below::List(save)
         | Below::Stuck(Stuck {
@@ -68,20 +68,21 @@ impl Work {
         Step::Show(vec![])
     }
 
-    /// The CSV on the disk is ours now, with these bytes.
-    fn has_written<W: World>(&mut self, world: &W, did: Did, open: usize) -> Step {
+    /// The CSV on the disk is ours now, with these bytes. `is_new`: it is a second file, and nothing stood there before.
+    fn has_written<W: World>(&mut self, world: &W, did: Did, open: usize, is_new: bool) -> Step {
         Home(world).log(Logged::Written);
         self.folder.note_written(world, open == 0);
         self.csv = world.stamp(&self.folder.card.csv).ok();
         self.facts.changed = false;
         self.facts.read_only = self.csv.is_some_and(|stamp| stamp.read_only);
         let in_excel = self.is_in_excel(world);
-        self.below = Below::Written {
+        self.below = Below::Written(AfterWriting {
             did,
             open,
             by_itself: false,
             in_excel,
-        };
+            is_new,
+        });
         Step::Show(if in_excel {
             vec![Act::BackToExcel]
         } else {
@@ -159,7 +160,7 @@ impl Work {
         match Home(world).second(&mut self.folder, w, &finished) {
             Ok(second) => {
                 self.folder = second;
-                self.has_written(world, did, open)
+                self.has_written(world, did, open, true)
             }
             Err(why) => self.stay(reasons::own_folder(w, &why)),
         }

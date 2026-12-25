@@ -22,9 +22,8 @@ use crate::folder::Folder;
 use crate::harm;
 use crate::home::Home;
 use crate::names::{name_of, sha256};
-use crate::numbers::Did;
 use crate::page::{List, Text, id};
-use crate::pages::{Rescue, Version, Waiting};
+use crate::pages::{AfterWriting, Rescue, Version, Waiting};
 use crate::reasons;
 use crate::save::{Place, Save};
 use crate::session::{Act, Event};
@@ -98,15 +97,12 @@ enum Below {
         order: Option<Text>,
         save: Option<Box<Save>>,
     },
-    Written {
-        did: Did,
-        /// So many questions have no answer yet.
-        open: usize,
-        by_itself: bool,
+    Written(AfterWriting),
+    /// The version from this time is back.
+    Undone {
+        at: Moment,
         in_excel: bool,
     },
-    /// The version from this time is back.
-    Undone { at: Moment, in_excel: bool },
     /// Nothing was written.
     Stuck(Stuck),
     /// Somebody else has written the CSV.
@@ -308,7 +304,7 @@ impl Work {
     /// Windows has not started Excel. The window for that says that the CSV was not touched, so it never lies over one that speaks of a writing.
     fn not_started(&mut self, w: Words, number: i32) -> Step {
         let why = match &mut self.below {
-            Below::Written { in_excel, .. } | Below::Undone { in_excel, .. } => {
+            Below::Written(AfterWriting { in_excel, .. }) | Below::Undone { in_excel, .. } => {
                 *in_excel = false;
                 reasons::not_started(w, number)
             }

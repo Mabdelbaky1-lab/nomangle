@@ -364,10 +364,12 @@ impl Folder {
 
     /// The CSV as it should be, while its place cannot be written. It goes with the next writing that works. -> where it lies
     pub fn keep_finished<W: World>(&self, world: &W, data: &[u8]) -> Result<PathBuf, NotKept> {
+        let own = Own(world);
         let folder = self.path.join(FINISHED);
-        Own(world).make_folder(&folder)?;
+        own.make_folder(&folder)?;
         let path = folder.join(name_of(&self.card.csv));
-        Own(world).keep(&path, data)?;
+        own.keep(&path, data)?;
+        own.read_again(&path, data)?;
         Ok(path)
     }
 

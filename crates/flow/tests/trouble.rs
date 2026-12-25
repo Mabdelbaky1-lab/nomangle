@@ -103,6 +103,9 @@ fn a_second_file_takes_the_place_of_the_first() {
         "products (my changes).csv: 1 change written"
     );
     assert_eq!(office.window.acts, [Act::BackToExcel]);
+    // nothing stood there before, so nobody is promised a version from before
+    assert!(office.says("This file is new, and from now on your changes go into it."));
+    assert!(!office.window.has(id::UNDO));
     office.window.press(id::SHOW_IN_FOLDER);
     assert_eq!(office.window.acts, [Act::ShowInFolder(SECOND.into())]);
 

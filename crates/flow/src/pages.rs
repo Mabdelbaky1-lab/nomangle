@@ -307,31 +307,43 @@ pub fn same(w: Words, file: &str, order: Option<Text>) -> Page {
     }
 }
 
-/// The new CSV stands on the disk and was read again. `open`: so many questions have no answer yet.
-/// `always_box`: the box, when nobody has pressed a button for this writing. `in_excel`: the workbook is still open.
-pub fn written(
-    w: Words,
-    file: &str,
-    did: &Did,
-    open: usize,
-    always_box: Option<bool>,
-    in_excel: bool,
-) -> Page {
-    let part = match did {
+/// How it stands after a writing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AfterWriting {
+    pub did: Did,
+    /// So many questions have no answer yet.
+    pub open: usize,
+    /// Nobody has pressed a button for this writing.
+    pub by_itself: bool,
+    /// The workbook is still open.
+    pub in_excel: bool,
+    /// Nothing stood there before: it is a second file.
+    pub is_new: bool,
+}
+
+/// The new CSV stands on the disk and was read again. `is_always`: the box "Always write this file without asking" is ticked.
+pub fn written(w: Words, file: &str, after: &AfterWriting, is_always: bool) -> Page {
+    let part = match &after.did {
         Did::Changes(numbers) => w.n("written.part", numbers.all()),
         Did::Order => w.t("written.part.order", &[]),
         Did::Back => w.t("home.recent.back", &[]),
     };
-    let mut lines = vec![w.s("written.body", &[])];
-    lines.extend((open > 0).then(|| w.s("written.asks", &[("n", &number(open))])));
-    lines.extend(in_excel.then(|| w.s("written.goon", &[])));
+    let body = match after.is_new {
+        true => "written.new",
+        false => "written.body",
+    };
+    let asks = || w.s("written.asks", &[("n", &number(after.open))]);
+    let mut lines = vec![w.s(body, &[])];
+    lines.extend((after.open > 0).then(asks));
+    lines.extend(after.in_excel.then(|| w.s("written.goon", &[])));
+    let undo = button(w, id::UNDO, "b.undo").when(!after.is_new);
     Page {
         name: "written",
         sign: Sign::Done,
         headline: w.head(file, &[part]),
         lines,
-        tick: always_box.map(|on| always(w, on)),
-        ..after_writing(w, file, "b.undo")
+        tick: after.by_itself.then(|| always(w, is_always)),
+        ..after_writing(w, file, undo)
     }
 }
 
@@ -343,7 +355,7 @@ pub fn undone(w: Words, file: &str, at: Moment, now: Moment, in_excel: bool) -> 
         sign: Sign::Done,
         headline: w.t("undo.done", &[("file", &isolated(file)), ("time", &time)]),
         lines: vec![w.s("undo.done.body", &[])],
-        ..after_writing(w, file, "b.undo.more")
+        ..after_writing(w, file, button(w, id::UNDO, "b.undo.more"))
     };
     if in_excel {
         return page;
@@ -356,12 +368,12 @@ pub fn undone(w: Words, file: &str, at: Moment, now: Moment, in_excel: bool) -> 
     }
 }
 
-fn after_writing(w: Words, file: &str, undo: &str) -> Page {
+fn after_writing(w: Words, file: &str, undo: Button) -> Page {
     Page {
         width: 560,
         title: w.titled(file),
         foot: vec![button(w, id::SHOW_IN_FOLDER, "b.show")],
-        buttons: vec![button(w, id::UNDO, undo), button(w, id::MINIMISE, "b.hide")],
+        buttons: vec![undo, button(w, id::MINIMISE, "b.hide")],
         main: Some(id::MINIMISE),
         close: id::HARMLESS,
         ..Page::default()

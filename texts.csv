@@ -325,6 +325,7 @@ written.part.many,,حُفظ {n} تغييرًا,headline after writing
 written.part.other,{n} changes written,حُفظ {n} تغيير,headline after writing
 written.part.order,new order written,حُفظ الترتيب الجديد,"headline after writing, when nothing but the order was new"
 written.body,The file was read again: only these changes are in it. The version from before is kept.,أُعيدت قراءة الملف للتأكد: ليس فيه إلا هذه التغييرات. والنسخة السابقة محفوظة.,after writing
+written.new,"This file is new, and from now on your changes go into it. It was read again: only these changes are in it. The first CSV stays as it is.",هذا الملف جديد، ومن الآن تُحفظ تغييراتك فيه. أُعيدت قراءته للتأكد: ليس فيه إلا هذه التغييرات. ويبقى ملف CSV الأول كما هو.,"after writing a second file, instead of written.body"
 written.goon,"You can go on in Excel. Save again, and the next changes appear here. When you close the file there, this window closes too.",يمكنك المتابعة في إكسل. احفظ فيه مرة أخرى، وستظهر التغييرات التالية هنا. وعندما تغلق الملف هناك تُغلق هذه النافذة أيضًا.,"after writing, while the file is still open in Excel"
 written.asks,Questions still open: {n}. There the file stays as it was.,أسئلة لم تُحسم بعد: {n}. وبقي الملف في مواضعها كما كان.,"after writing, when questions are open"
 conflict.head,{file} was changed in the meantime,تغيّر الملف {file} في هذه الأثناء,"somebody else changed the file, headline"

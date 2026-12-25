@@ -488,6 +488,18 @@ fn a_writing_that_does_not_work_says_why_and_works_later() {
     }
 }
 
+/// The window says where the finished CSV lies, so that she can take it from there. It never points at a file with other bytes.
+#[test]
+fn the_finished_csv_in_our_folder_is_read_again() {
+    let pc = pc_with_versions();
+    pc.run(|world| {
+        let (folder, _) = start(&world, CSV).unwrap();
+        let kept = folder.keep_finished(&world, TWO).unwrap();
+        pc.after("over products.csv", move |pc| pc.write(&kept, FOREIGN));
+        assert!(folder.keep_finished(&world, TWO).is_err());
+    });
+}
+
 #[test]
 fn a_changed_or_a_lost_csv_is_no_matter_of_windows() {
     let pc = pc_with_versions();
@@ -815,6 +827,41 @@ fn a_second_file_is_there_or_it_is_not() {
             }
         }
     }
+}
+
+/// The window says that the file was read again. When other bytes come back than were written, this place is no good, and our own folder is the next one.
+#[test]
+fn a_second_file_is_read_again_before_it_counts() {
+    const TEMP: &str = "products.csv.nomangle.tmp";
+    const MADE: &str = "new products.csv.nomangle.tmp";
+    let spoil = |pc: &Pc, folder: &str| pc.write(Path::new(folder).join(TEMP), FOREIGN);
+
+    let pc = pc_with_a_conflict();
+    pc.after(MADE, move |pc| spoil(pc, DOCUMENTS));
+    pc.run(|world| {
+        let made = second(&world, &mut take(&world, CSV).unwrap()).unwrap();
+        let ours = Path::new(HOME).join("products (my changes).csv");
+        assert_eq!((made.card.csv, pc.read(&ours).unwrap()), (ours, TWO.into()));
+    });
+    assert_eq!(pc.list(DOCUMENTS), ["products.csv"]);
+
+    // there too: then there is no second file, and the workbook still belongs to the first one
+    let pc = pc_with_a_conflict();
+    pc.after(MADE, move |pc| {
+        spoil(pc, DOCUMENTS);
+        pc.after(MADE, move |pc| spoil(pc, HOME));
+    });
+    let before = on_top(&pc);
+    pc.run(|world| {
+        let mut first = take(&world, CSV).unwrap();
+        let why = second(&world, &mut first).unwrap_err();
+        assert_eq!(why.path, Path::new(HOME).join(TEMP));
+        assert!(first.card.workbook.is_some());
+    });
+    assert_eq!(
+        (pc.list(DOCUMENTS), on_top(&pc)),
+        (vec!["products.csv".into()], before)
+    );
 }
 
 #[test]

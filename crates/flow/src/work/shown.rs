@@ -56,15 +56,7 @@ impl Work {
                 page
             }
             Below::Same { order, .. } => pages::same(w, &file, order.clone()),
-            Below::Written {
-                did,
-                open,
-                by_itself,
-                in_excel,
-            } => {
-                let always = by_itself.then_some(self.folder.card.always);
-                pages::written(w, &file, did, *open, always, *in_excel)
-            }
+            Below::Written(after) => pages::written(w, &file, after, self.folder.card.always),
             Below::Undone { at, in_excel } => pages::undone(w, &file, *at, now, *in_excel),
             Below::Stuck(stuck) => {
                 let second = stuck.second.as_ref().map(SecondFile::said);

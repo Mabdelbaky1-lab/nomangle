@@ -343,6 +343,7 @@ impl<W: World> Home<'_, W> {
             // the name that the first CSV has for its own writing: when the power goes now, its next start tidies up
             let temp = folder.join(name_of(&with_end(csv, ".nomangle.tmp")));
             let placed = own.fresh(&temp, data).and_then(|()| {
+                own.read_again(&temp, data)?;
                 self.0.pass_mark(csv, &temp);
                 own.move_to_free(&temp, |number| {
                     let path = folder.join(names::second(w, csv, number));
