@@ -97,7 +97,8 @@ impl<'a> Names<'a> {
             .find(|text| !text.is_empty())
     }
 
-    pub(super) fn columns(&self) -> [Option<usize>; 2] {
+    /// The columns of the opened CSV that `name` and `called` come from.
+    pub fn columns(&self) -> [Option<usize>; 2] {
         [self.key, self.called].map(|column| Some(column?.old))
     }
 }

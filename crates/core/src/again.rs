@@ -252,8 +252,16 @@ impl Review {
         }
     }
 
+    /// Where this column stands in the sheet now, or `None` when it was deleted.
+    pub fn place(&self, column: Col) -> Option<usize> {
+        match column {
+            Col::Old(column) => self.places.now.get(column).copied().flatten(),
+            Col::New(place) => Some(place),
+        }
+    }
+
     /// Every column that the CSV does not have, from left to right.
-    pub(crate) fn new_columns(&self) -> impl Iterator<Item = (Col, ColName)> {
+    pub fn new_columns(&self) -> impl Iterator<Item = (Col, ColName)> {
         let titles = self.extra.iter().map(|column| column.title.as_str());
         let places = self.extra.iter().map(|column| Col::New(column.place));
         places.zip(ColName::new_ones(titles))
