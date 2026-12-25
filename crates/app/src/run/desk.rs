@@ -222,8 +222,10 @@ impl Desk {
         if self.is_at_work.replace(true) {
             return;
         }
+        // First the window and then an order: one that is taken without a window would be lost
         while self.code.get().is_none()
-            && let (Some(face), Some(order)) = (self.face(), self.orders.next())
+            && let Some(face) = self.face().filter(|face| face.is_ready())
+            && let Some(order) = self.orders.next()
         {
             self.does(&*face, order);
         }

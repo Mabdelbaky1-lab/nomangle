@@ -28,6 +28,10 @@ pub trait Face {
     /// Shows this page and makes the window visible, but not when the person has closed it: only `appear` brings such a window back.
     /// An error means that Windows has no room for a control: then the plain window must do it.
     fn show(&self, page: Rc<Page>) -> Result<()>;
+    /// Whether the page stands there, so that the next order can follow. The plain window needs a moment for each one.
+    fn is_ready(&self) -> bool {
+        true
+    }
     /// From now on in this language. The next page begins on its side.
     fn speak(&self, lang: Lang);
     /// The place where the person had it last time, when there is still a screen.

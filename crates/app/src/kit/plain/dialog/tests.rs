@@ -1,0 +1,169 @@
+//! The box of a real Windows. What goes from the session to it and back is tested in `run/desk/tests.rs`.
+
+use std::cell::OnceCell;
+use std::collections::VecDeque;
+use std::rc::Weak;
+
+use nomangle_flow::samples;
+
+use super::*;
+use crate::testing::Patience;
+
+type Step = Box<dyn Fn(&Plain)>;
+
+/// What stood there before a step.
+struct Seen {
+    handle: HWND,
+    since: Instant,
+    sheet: Option<Sheet>,
+}
+
+/// How a box has ended, what the person did in it, and what stood there meanwhile.
+struct Story {
+    end: Result<()>,
+    said: Vec<Event>,
+    seen: Vec<Seen>,
+}
+
+/// One step after the other, each as soon as the page before it stands there. After the last one the box is closed.
+fn plays(steps: Vec<Step>) -> Story {
+    let _patience = Patience::of(60);
+    let itself: Rc<OnceCell<Weak<Plain>>> = Rc::default();
+    let said: Rc<RefCell<Vec<Event>>> = Rc::default();
+    let seen: Rc<RefCell<Vec<Seen>>> = Rc::default();
+    let steps = RefCell::new(VecDeque::from(steps));
+    let (known, hears, sees) = (itself.clone(), said.clone(), seen.clone());
+    let out = move |news| match news {
+        Said::Event(event) => hears.borrow_mut().push(event),
+        Said::Called => {
+            let plain = known.get().and_then(Weak::upgrade);
+            let Some(plain) = plain.filter(|plain| plain.is_ready()) else {
+                return;
+            };
+            sees.borrow_mut().push(Seen {
+                handle: plain.handle.get(),
+                since: plain.shown_at.get(),
+                sheet: (plain.shown.borrow().as_ref()).map(|shown| shown.sheet.clone()),
+            });
+            let next = steps.borrow_mut().pop_front();
+            match next {
+                Some(step) => step(&plain),
+                None => plain.close(),
+            }
+        }
+        _ => {}
+    };
+    let plain = Plain::new(Lang::En, out);
+    itself.set(Rc::downgrade(&plain)).unwrap();
+    let end = plain.run();
+    Story {
+        end,
+        said: said.take(),
+        seen: seen.take(),
+    }
+}
+
+fn shows(page: &Page) -> Step {
+    let page = Rc::new(page.clone());
+    Box::new(move |plain| plain.show(page.clone()).unwrap())
+}
+
+fn presses(does: Does) -> Step {
+    Box::new(move |plain| {
+        let find = |shown: &Shown| shown.numbers(|push| push.does == does)[0];
+        let number = plain.shown.borrow().as_deref().map(find).unwrap();
+        send(
+            plain.handle(),
+            TDM_CLICK_BUTTON.0 as u32,
+            number.cast_unsigned() as usize,
+            0,
+        );
+    })
+}
+
+fn sample(name: &str) -> Page {
+    samples::page(name, Lang::En).unwrap()
+}
+
+#[test]
+fn a_long_list_goes_on_in_the_same_box() {
+    let mut page = sample("changed-3");
+    let list = page.list.as_mut().unwrap();
+    list.rows = list.rows.iter().cloned().cycle().take(30).collect();
+    let story = plays(vec![
+        shows(&page),
+        presses(Does::GoTo(12)),
+        presses(Does::GoTo(24)),
+        presses(Does::Press(id::HARMLESS)),
+    ]);
+    story.end.unwrap();
+    assert_eq!(story.said, [Event::Press(page.turn, id::HARMLESS)]);
+    let boxes = &story.seen[1..];
+    for (seen, from) in boxes.iter().zip([0, 12, 24]) {
+        assert_eq!(seen.sheet, Some(Sheet::of(&page, Lang::En, from)));
+        assert_eq!(seen.handle, boxes[0].handle);
+    }
+}
+
+#[test]
+fn a_choice_of_the_person_leaves_the_box_as_it_is() {
+    let page = sample("undo");
+    let chosen = |turn, chosen| Page {
+        turn,
+        chosen,
+        ..page.clone()
+    };
+    let story = plays(vec![
+        shows(&chosen(1, 0)),
+        Box::new(|plain| {
+            let third = CHOICE as usize + 2;
+            send(plain.handle(), TDM_CLICK_RADIO_BUTTON.0 as u32, third, 0);
+        }),
+        shows(&chosen(2, 2)),
+        shows(&chosen(3, 0)), // the session says no
+        presses(Does::Press(id::HARMLESS)),
+    ]);
+    story.end.unwrap();
+    let said = [Event::Choose(1, 2), Event::Press(3, id::HARMLESS)];
+    assert_eq!(story.said, said);
+    let since: Vec<Instant> = story.seen[1..].iter().map(|seen| seen.since).collect();
+    assert_eq!((since[1], since[2]), (since[0], since[0]));
+    assert!(since[3] > since[0]);
+}
+
+#[test]
+fn a_tick_of_the_person_leaves_the_box_as_it_is() {
+    let mut page = sample("changed-3");
+    let was_on = page.tick.as_ref().unwrap().on;
+    let first = shows(&page);
+    page.turn += 1;
+    page.tick.as_mut().unwrap().on = !was_on;
+    let story = plays(vec![
+        first,
+        Box::new(move |plain| {
+            let on = usize::from(!was_on);
+            send(plain.handle(), TDM_CLICK_VERIFICATION.0 as u32, on, 0);
+        }),
+        shows(&page),
+        presses(Does::Press(id::HARMLESS)),
+    ]);
+    story.end.unwrap();
+    let said = [
+        Event::Tick(page.turn - 1, !was_on),
+        Event::Press(page.turn, id::HARMLESS),
+    ];
+    assert_eq!(story.said, said);
+    assert_eq!(story.seen[1].since, story.seen[3].since);
+}
+
+/// Else the program would open one box after the other, without an end.
+#[test]
+fn a_box_that_windows_has_closed_does_not_come_again() {
+    let story = plays(vec![
+        shows(&sample("ask")),
+        // SAFETY: a number for the loop of this thread
+        Box::new(|_| unsafe { PostQuitMessage(0) }),
+    ]);
+    assert!(story.end.is_err());
+    assert_eq!(story.said, []);
+}
