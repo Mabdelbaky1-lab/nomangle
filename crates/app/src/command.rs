@@ -8,7 +8,7 @@ use nomangle_flow::terminal::Command;
 use nomangle_flow::world::Lang;
 
 /// Each file has a window of its own. Somebody who drops a whole folder by mistake does not want a hundred.
-const MOST_WINDOWS: usize = 10;
+pub const MOST_WINDOWS: usize = 10;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Call {

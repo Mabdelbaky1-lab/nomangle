@@ -5,6 +5,7 @@ pub mod command;
 pub mod kit;
 pub mod region;
 pub mod rights;
+pub mod run;
 pub mod trouble;
 pub mod watch;
 
