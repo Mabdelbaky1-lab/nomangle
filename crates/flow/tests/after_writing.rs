@@ -397,6 +397,28 @@ fn sorting_is_no_change_until_she_wants_it() {
     assert_eq!(office.name(), "written");
 }
 
+/// She has sorted and saved, and looks for an answer. From then on she knows how it is, and the window stays where it is.
+#[test]
+fn the_window_comes_once_to_say_that_the_file_keeps_its_order() {
+    let quiet: [Act; 0] = [];
+    let backwards = [1, 4, 3, 2].map(|row| json!(row));
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&sorted());
+    assert_eq!(office.name(), "same");
+    assert_eq!(office.window.acts, [Act::Appear]);
+    office.makes(&backwards);
+    assert_eq!(office.name(), "same");
+    assert_eq!(office.window.acts, quiet);
+
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let dearer_bread = json!([4, {"3": price("6")}]);
+    office.makes(&[json!(1), json!(3), json!(2), dearer_bread.clone()]);
+    office.writes();
+    office.makes(&[json!(1), json!(2), dearer_bread, json!(3)]);
+    assert_eq!(office.name(), "same");
+    assert_eq!(office.window.acts, quiet, "the list has said it before");
+}
+
 #[test]
 fn with_the_old_order_only_the_price_is_new() {
     let mut office = Office::open(&pc_with(SHOP), CSV);

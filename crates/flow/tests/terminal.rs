@@ -619,7 +619,8 @@ fn remove_says_what_is_gone_and_what_stays() {
 #[test]
 fn remove_touches_nothing_when_it_says_no() {
     let open = "products.csv is still open in Excel. Save and close it first.";
-    let pending = "products.csv has changes that are not written yet.";
+    let pending = "products.csv has changes that are not written yet.\n\
+        Open it in NoMangle once more, and write them or choose “Start again from the CSV”.";
     let cases: [(Act, &str); 3] = [
         (|pc| pc.open(WORKBOOK, EXCEL, Hold::Firm), open),
         (|_| {}, pending),

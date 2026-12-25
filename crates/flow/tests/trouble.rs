@@ -73,6 +73,21 @@ fn a_csv_that_somebody_else_has_written_is_not_written_over() {
     assert!(office.says("Another person or program wrote into the CSV yesterday at 14:36."));
 }
 
+/// The sooner she knows it, the less she does in a table that is old already. After that the window stays where it is.
+#[test]
+fn the_window_comes_once_when_somebody_else_has_written_the_csv() {
+    let quiet: [Act; 0] = [];
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.pc.write(CSV, FOREIGN);
+    office.window.on(Event::Look);
+    assert!(office.says(CHANGED_OUTSIDE));
+    assert_eq!(office.window.acts, [Act::Appear]);
+    office.pc.write(CSV, SHOP.replace("5.00", "5.01"));
+    office.window.on(Event::Look);
+    assert!(office.says(CHANGED_OUTSIDE));
+    assert_eq!(office.window.acts, quiet);
+}
+
 /// The other file has the same length and the same time, so Windows says nothing new about it. We have read it, and the window does not forget that.
 #[test]
 fn a_foreign_csv_that_looks_like_ours_is_said_too() {

@@ -473,7 +473,8 @@ remove.body,The entry under “Open with” and the settings are deleted. Your C
 remove.keep,Keep the earlier versions of my files ({size}),الإبقاء على النسخ السابقة من ملفاتي ({size}),"remove, box, ticked"
 remove.do,&Remove,إ&زالة,"remove, button"
 remove.open,{file} is still open in Excel. Save and close it first.,الملف {file} ما زال مفتوحًا في إكسل. احفظه وأغلقه أولًا.,"remove, undo and deleting the copies, while a window of ours has the file"
-remove.pending,{file} has changes that are not written yet.,في {file} تغييرات لم تُحفظ بعد.,remove
+remove.pending,{file} has changes that are not written yet.,في {file} تغييرات لم تُحفظ بعد.,"remove, and the question before the copies are deleted"
+remove.pending.way,"Open it in {app} once more, and write them or choose “Start again from the CSV”.",افتحه في {app} مرة أخرى، ثم احفظها أو اختر «البدء من ملف CSV من جديد».,"remove, below remove.pending: the way out, also after an Undo; the words in quotation marks are again.new"
 remove.done,{app} is removed. The last step is yours: delete the file {exe}.,أُزيل {app}. بقيت خطوة أخيرة عليك: احذف الملف {exe}.,"remove, afterwards"
 forget.head,Delete all copies of {file}?,حذف كل نُسخ الملف {file}؟,"question after this link, drawn like the one for ""Remove"", without a box"
 forget.body,The earlier versions and the Excel file for it are deleted ({size}). The CSV itself stays as it is. After that you cannot go back to an earlier version.,ستُحذف النسخ السابقة وملف إكسل الخاص به ({size})، ويبقى ملف CSV نفسه كما هو. ولن تتمكن بعد ذلك من استعادة نسخة سابقة.,"question, text"

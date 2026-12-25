@@ -196,7 +196,7 @@ pub fn not_started(w: Words, number: i32) -> Vec<String> {
 pub fn not_removed(w: Words, why: &NotRemoved) -> Vec<String> {
     match why {
         NotRemoved::Open(file) => vec![w.t("remove.open", &[("file", &isolated(file))])],
-        NotRemoved::Pending(file) => vec![w.t("remove.pending", &[("file", &isolated(file))])],
+        NotRemoved::Pending(file) => vec![not_written_yet(w, file), w.t("remove.pending.way", &[])],
         NotRemoved::Broken { file, folder, why } => {
             let mut lines = stopped(w, file, *why, None, folder);
             lines.push(versions_are_in(w, folder));
@@ -205,6 +205,11 @@ pub fn not_removed(w: Words, why: &NotRemoved) -> Vec<String> {
         NotRemoved::Entry(trouble) => no_entry(w, *trouble),
         NotRemoved::NotKept(why) => own_folder(w, why),
     }
+}
+
+/// The Excel file holds changes that are not in the CSV.
+pub fn not_written_yet(w: Words, file: &str) -> String {
+    w.t("remove.pending", &[("file", &isolated(file))])
 }
 
 /// The entry under "Open with" could not be made or taken away.

@@ -930,6 +930,10 @@ fn the_box_says_how_much_stays() {
     }
 }
 
+/// Also for somebody who has brought the first version back: her changes stand in the Excel file still, and she does not know that they are in the way.
+const WAY_OUT: &str =
+    "Open it in NoMangle once more, and write them or choose “Start again from the CSV”.";
+
 #[test]
 fn remove_stops_while_something_is_open_or_not_written() {
     let pc = pc_with_two_files();
@@ -941,7 +945,7 @@ fn remove_stops_while_something_is_open_or_not_written() {
     window.press(id::MAIN);
     assert_eq!(window.page.name, "remove");
     let pending = "products.csv has changes that are not written yet.";
-    assert_eq!(window.lines()[1..], [pending]);
+    assert_eq!(window.lines()[1..], [pending, WAY_OUT]);
     pc.open(WORKBOOK, EXCEL, Hold::Firm);
     window.press(id::MAIN);
     let still_open = "products.csv is still open in Excel. Save and close it first.";

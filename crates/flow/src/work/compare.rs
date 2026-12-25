@@ -64,9 +64,21 @@ impl Work {
         self.appear()
     }
 
-    /// Our window comes above Excel, without taking the keyboard. For "nothing changed" it does not.
-    fn appear(&self) -> Step {
-        let is_quiet = matches!(self.below, Below::Waiting | Below::Same { .. });
+    /// Our window comes above Excel, without taking the keyboard. For "nothing changed" it does not, but for one time: somebody who has sorted and
+    /// saved looks for an answer, and only our window can say that the file keeps its order.
+    fn appear(&mut self) -> Step {
+        let save = match &self.below {
+            Below::List(save) => Some(save),
+            Below::Same { save, .. } => save.as_ref(),
+            _ => None,
+        };
+        let speaks_of_order = save.is_some_and(|save| save.order_line().is_some());
+        let is_quiet = match self.below {
+            Below::Waiting => true,
+            Below::Same { .. } => !speaks_of_order || self.knows_the_order,
+            _ => false,
+        };
+        self.knows_the_order |= speaks_of_order;
         Step::Show(if is_quiet { vec![] } else { vec![Act::Appear] })
     }
 

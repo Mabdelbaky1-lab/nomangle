@@ -186,8 +186,8 @@ impl Asks {
             Old::InExcel => {
                 return Err(reasons::not_removed(w, &NotRemoved::Open(name_of(csv))));
             }
-            Old::Perhaps(_) => reasons::not_removed(w, &NotRemoved::Pending(name_of(csv))),
-            Old::NothingNew => vec![],
+            Old::Perhaps(_) => Some(reasons::not_written_yet(w, &name_of(csv))),
+            Old::NothingNew => None,
         };
         // then our copies can be the last ones
         let gone = world.stamp(csv).err();

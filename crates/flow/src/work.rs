@@ -59,6 +59,8 @@ pub struct Work {
     /// Why the last press did not work.
     why: Why,
     list: InTheList,
+    /// The window has come up once to say that the file keeps its order.
+    knows_the_order: bool,
     /// The next save is shown, also with "Always write": the person has just taken something back, or comes back to old work.
     shows_next: bool,
     /// A save came while the window spoke of the CSV itself. It is compared behind that.
@@ -188,6 +190,7 @@ impl Work {
             above: None,
             why: vec![],
             list: InTheList::default(),
+            knows_the_order: false,
             shows_next: false,
             is_behind: false,
         }
@@ -297,8 +300,11 @@ impl Work {
     }
 
     fn is_starting(&self) -> bool {
-        let is_waiting = matches!(self.below, Below::Waiting) && self.above.is_none();
-        is_waiting && self.excel == Excel::Starting
+        self.is_waiting() && self.excel == Excel::Starting
+    }
+
+    fn is_waiting(&self) -> bool {
+        matches!(self.below, Below::Waiting) && self.above.is_none()
     }
 
     /// Windows has not started Excel. The window for that says that the CSV was not touched, so it never lies over one that speaks of a writing.
@@ -473,6 +479,10 @@ impl Work {
             self.above = None;
         }
         self.look_at_the_csv(world);
+        if self.facts.changed && !before.changed && self.is_waiting() {
+            // our window lies behind Excel now, and she would go on for an hour in a table that is old already
+            return Step::Show(vec![Act::Appear]);
+        }
         match has_come || before != self.facts {
             true => Step::Show(vec![]),
             false => Step::Quiet,
