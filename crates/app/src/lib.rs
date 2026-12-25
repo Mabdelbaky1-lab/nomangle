@@ -6,6 +6,7 @@ pub mod kit;
 pub mod region;
 pub mod rights;
 pub mod trouble;
+pub mod watch;
 
 #[cfg(windows)]
 pub mod claim;
