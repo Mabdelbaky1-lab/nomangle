@@ -249,6 +249,22 @@ class Reference(unittest.TestCase):
         desk.undo()                                                 # not to the copy of b'2': that is the CSV as it is now
         self.assertEqual(files['orders.csv'], commit.BEFORE)
 
+    def test_putting_it_back_can_be_stopped_too(self):
+        """Another program has the CSV open, and the person presses again. She means the file from before, not the one that stood there meanwhile"""
+        files, desk = commit.start(11, 'other')
+        with self.assertRaises(commit.Stopped) as e:
+            desk.write(commit.AFTER)
+        self.assertEqual((e.exception.code, files['orders.csv']), ('check-after', b'other'))
+        for _ in range(3):
+            disk = desk.disk = commit.TestDisk(files)
+            disk.swap = lambda *names: disk.read('not there')
+            with self.assertRaises(commit.Stopped) as e:
+                desk.put_back()
+            self.assertEqual((e.exception.code, files['orders.csv']), ('csv-in-use', b'other'))
+        desk.disk = commit.TestDisk(files)
+        desk.put_back()
+        self.assertEqual((files['orders.csv'], len(desk.state['backups'])), (commit.BEFORE, 2))
+
     def test_every_odd_workbook_has_its_verdict(self):
         for entry in odd_books.BOOKS:
             self.assertEqual(odd_books.run(entry)[2], entry[2], entry[0])

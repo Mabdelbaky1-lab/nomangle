@@ -254,11 +254,11 @@ impl<W: World> Terminal<'_, W> {
         let undone = Home(self.world).undo(&mut folder, number);
         undone.map_err(|why| self.not_undone(&folder, why, &kept))?;
         // what stood in the CSV until now
-        let before = folder.newest(self.world).map(|(_, path)| path);
+        let before = folder.newest_copy().unwrap_or_default();
         let values = [
             ("file", &*isolated(&name_of(path))),
             ("time", &self.w.time_inside(version.at(), self.world.now())),
-            ("path", &reasons::path(&before.unwrap_or_default())),
+            ("path", &reasons::path(&before)),
         ];
         Ok(vec![self.w.t("cli.undo.done", &values)])
     }

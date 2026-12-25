@@ -145,7 +145,7 @@ impl Copies {
                 Ok(After::Stay)
             }
             (Asks::Rescue(_), id::SHOW_IN_FOLDER) => {
-                let kept = self.folder.newest(world);
+                let kept = self.folder.from_before(world);
                 Ok(kept.map_or(After::Stay, |(_, path)| After::Show(path)))
             }
             (Asks::Delete { .. }, id::ANSWER) => self.delete(world, w),
@@ -259,8 +259,8 @@ pub(crate) fn put_back<W: World>(
     folder: &mut Folder,
     what: Rescue,
 ) -> Result<Moment, (Rescue, Why)> {
-    let newest = folder.newest(world);
-    let (at, kept) = newest.map_or((world.now(), PathBuf::new()), |(version, path)| {
+    let version = folder.from_before(world);
+    let (at, kept) = version.map_or((world.now(), PathBuf::new()), |(version, path)| {
         (version.at(), path)
     });
     let Err(why) = Home(world).put_back(folder) else {

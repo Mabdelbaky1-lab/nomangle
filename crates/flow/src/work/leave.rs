@@ -36,6 +36,8 @@ impl Work {
         }
         self.above = None;
         match self.leave(world, w) {
+            // she has opened it again at once, so there is nothing to ask
+            Step::Show(acts) if self.excel == Excel::Open => Step::Show(acts),
             Step::Show(mut acts) => {
                 acts.push(Act::Appear);
                 Step::Show(acts)

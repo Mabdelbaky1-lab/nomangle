@@ -943,7 +943,7 @@ becomes one first.
 - Trying again after a failure makes no second copy: when the newest backup holds the same bytes as the CSV, it is this one, with a new `about`.
 - Every backup is stored with its SHA-256. A backup that somebody has changed since is not brought back: `backup-changed`.
 - **Undo** is a writing like every other, with all nine steps. So the undone file becomes a backup too, and undo a second time brings it back. The list of versions, the newest first, leaves out those that are the same as the CSV now. Without a number the first one of them comes back.
-- After `check-after` nobody knows what stands there. The person can ask to put the old file back (`put_back`: the newest backup). What stands there now becomes a backup first.
+- After `check-after` nobody knows what stands there. The person can ask to put the old file back (`put_back`: the backup that is `last`). What stands there now becomes a backup first. When this is stopped too, for example because another program has the CSV open, `last` stays what it was: who asks again means the same file.
 - *Remove all copies* deletes the folder of this CSV. Only on request.
 
 ### 13.3 On Windows

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
 
-use nomangle_flow::page::{Cell, List, RowKind};
+use nomangle_flow::page::{Cell, List, Row, RowKind};
 use nomangle_flow::texts::Words;
 use nomangle_flow::world::Lang;
 use serde_json::{Map, Value, json};
@@ -177,13 +177,29 @@ impl Sheet {
         self.lines.iter().any(is_new)
     }
 
+    /// A new row with the price of one that is gone looks like that one with another number and name. When the column has a day too, nobody knows how a
+    /// price is written there. Then this is asked, and the rest of the row waits with it.
+    fn looks_typed_over(&self, before: &[Texts]) -> bool {
+        let has_a_day = before.iter().any(|row| row[PRICE] == DAY_AS_TEXT);
+        let is_gone = |row: &&Texts| {
+            let mut lines = self.lines.iter();
+            lines.all(|line| line.texts[NUMBER] != row[NUMBER])
+        };
+        let mut gone = before.iter().filter(is_gone);
+        let is_new = |price: &String| {
+            let mut new = self.lines.iter().filter(|line| line.opened.is_none());
+            new.any(|line| line.texts[PRICE] == *price)
+        };
+        has_a_day && gone.any(|row| is_new(&row[PRICE]))
+    }
+
     /// Does this CSV hold what stands in the sheet, and nothing else? `before`: what the file was. A row with a question in it may still be as it was there.
     pub fn is_in(&self, csv: &[u8], before: &[u8]) -> bool {
         let Some(mut rows) = rows_of(csv) else {
             return false;
         };
         let before = rows_of(before).unwrap_or_default();
-        if self.is_in_doubt() {
+        if self.is_in_doubt() || self.looks_typed_over(&before) {
             let old = |row: &Texts| before.contains(row) || self.opened.contains(row);
             let hers = |row| {
                 self.lines
@@ -231,7 +247,16 @@ impl Sheet {
         if must != is {
             return Err(format!("the list says {must:?}, and the CSV has {is:?}"));
         }
-        let sheet: Vec<Texts> = self.lines.iter().map(|line| line.texts.clone()).collect();
+        let mut sheet: Vec<Texts> = self.lines.iter().map(|line| line.texts.clone()).collect();
+        for line in parts(list)
+            .0
+            .iter()
+            .filter(|line| is_about_the_number(line))
+        {
+            // while this waits for an answer, the row has the old number in the CSV
+            let at = self.at(&line.cells[0])?;
+            sheet[at][NUMBER] = all(&line.cells[3]);
+        }
         let order = self.order(&new, &old);
         let is_right = self.is_in_doubt() // then it can be an old one that goes and a new one that comes
             || order == self.order(&old, &new)
@@ -252,24 +277,23 @@ impl Sheet {
             .collect()
     }
 
-    /// What waits for an answer stands below the first heading and is not written.
     fn with_the_list(&self, mut rows: Vec<Texts>, list: &List) -> Result<Vec<Texts>, String> {
-        let has_questions = list.rows.iter().any(|row| row.kind == RowKind::Unclear);
-        let waiting = list.rows.iter().skip(1);
-        let waiting = waiting.take_while(|row| has_questions && row.kind != RowKind::Group);
-        let clear = match has_questions {
-            true => waiting.count() + 1,
-            false => 0,
-        };
-        let lines = list.rows[clear..].iter();
-        let lines = lines.filter(|line| line.kind != RowKind::Group);
-        // when a row gets another number, everything else that is said about it goes by the new one
-        let (numbers, others): (Vec<_>, Vec<_>) =
-            lines.partition(|line| !line.cells[2].ours && line.cells[2].text == TITLES[NUMBER]);
-        for line in numbers.into_iter().chain(others) {
+        let lines = parts(list).1.iter();
+        let mut lines: Vec<&Row> = lines.filter(|line| line.kind != RowKind::Group).collect();
+        // when a row gets another number, everything else that is said about it goes by the new one. A row that goes can have had that number
+        lines.sort_by_key(|line| (!goes(line), !is_about_the_number(line)));
+        for line in lines {
             self.with_a_line(&mut rows, &line.cells)?;
         }
         Ok(rows)
+    }
+
+    /// The list calls a row by the number that Excel shows for it.
+    fn at(&self, row: &Cell) -> Result<usize, String> {
+        let at = row.text.parse().ok();
+        let at = at.and_then(|row: usize| row.checked_sub(2));
+        let at = at.filter(|at| *at < self.lines.len());
+        at.ok_or("no such row".into())
     }
 
     fn with_a_line(&self, rows: &mut Vec<Texts>, cells: &[Cell]) -> Result<(), String> {
@@ -281,9 +305,7 @@ impl Sheet {
             place.ok_or(format!("{number} is not in the CSV"))
         };
         if !what.ours {
-            let at: Option<usize> = at.text.parse().ok();
-            let line = at.and_then(|at| self.lines.get(at.checked_sub(2)?));
-            let line = line.ok_or("no such row")?;
+            let line = &self.lines[self.at(at)?];
             let column = TITLES.iter().position(|title| *title == what.text);
             let column = column.ok_or("no such column")?;
             let number = match column {
@@ -307,6 +329,29 @@ impl Sheet {
         }
         Ok(())
     }
+}
+
+/// What waits for an answer stands below the first heading and is not written. Then comes the rest.
+fn parts(list: &List) -> (&[Row], &[Row]) {
+    let has_questions = list.rows.iter().any(|row| row.kind == RowKind::Unclear);
+    let waiting = list.rows.iter().skip(1);
+    let waiting = waiting.take_while(|row| row.kind != RowKind::Group);
+    let waiting = if has_questions {
+        waiting.count() + 1
+    } else {
+        0
+    };
+    list.rows.split_at(waiting)
+}
+
+/// "Row removed"
+fn goes(line: &Row) -> bool {
+    line.cells[2].ours && !line.cells[3].ours
+}
+
+fn is_about_the_number(line: &Row) -> bool {
+    let what = line.cells.get(2); // a heading has only one
+    what.is_some_and(|what| !what.ours && what.text == TITLES[NUMBER])
 }
 
 /// A whole row in one line of the list: its name, and the other values behind each other. An empty one is left out there, and only a price can be empty.

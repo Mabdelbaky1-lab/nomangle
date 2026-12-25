@@ -35,6 +35,14 @@ fn dearer() -> String {
     SHOP.replace("3.00", "3.50")
 }
 
+/// She has saved one more price and does not want to write it yet. What does the window say while it waits?
+fn while_it_waits(office: &mut Office) -> Vec<String> {
+    office.types(&[(3, 3, price("4.25"))]);
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.name(), "waiting");
+    office.window.lines()
+}
+
 // ---- somebody else has written the CSV
 
 #[test]
@@ -63,6 +71,18 @@ fn a_csv_that_somebody_else_has_written_is_not_written_over() {
     assert_eq!(office.name(), "conflict");
     assert_eq!(office.window.acts, [Act::Appear]);
     assert!(office.says("Another person or program wrote into the CSV yesterday at 14:36."));
+}
+
+/// The other file has the same length and the same time, so Windows says nothing new about it. We have read it, and the window does not forget that.
+#[test]
+fn a_foreign_csv_that_looks_like_ours_is_said_too() {
+    let mut office = shop_with_a_new_price();
+    office.pc.write(CSV, SHOP.replace("5.00", "5.01"));
+    office.window.on(Event::Look);
+    office.writes();
+    assert_eq!(office.name(), "conflict");
+    office.window.press(id::HARMLESS);
+    assert!(office.says("products.csv was changed in the meantime"));
 }
 
 /// "From then on everything belongs to the second file": the workbook, the headline, the list and every writing.
@@ -98,6 +118,29 @@ fn a_second_file_takes_the_place_of_the_first() {
     assert_eq!(office.window.end, Some(0));
     let first = Office::open(&office.pc, CSV);
     assert_eq!(first.opened, FOREIGN);
+}
+
+/// The first file is write-protected, or somebody else has written it. Of the second one neither is true.
+#[test]
+fn a_second_file_begins_without_the_trouble_of_the_first() {
+    let troubles: [fn(&Pc); 2] = [
+        |pc| pc.write(CSV, FOREIGN),
+        |pc| pc.mark(CSV, |file| file.read_only = true),
+    ];
+    for trouble in troubles {
+        let mut office = Office::open(&pc_with(SHOP), CSV);
+        let first = office.window.lines();
+        trouble(&office.pc);
+        office.window.on(Event::Look);
+        assert_eq!(office.window.lines().len(), first.len() + 1);
+        office.types(&[(2, 3, price("3.5"))]);
+        if office.name() != "conflict" {
+            office.writes();
+        }
+        office.window.press(id::ANSWER);
+        assert_eq!(office.text(SECOND), dearer());
+        assert_eq!(while_it_waits(&mut office), first);
+    }
 }
 
 #[test]
@@ -520,10 +563,11 @@ fn a_csv_that_is_lost_is_put_back_with_one_click() {
     office.writes();
     assert_eq!((office.name(), office.pc.read(CSV)), ("lost", None));
 
-    // she saves meanwhile. What is in danger comes first, and the save right behind it
+    // she saves meanwhile, and closes Excel. What is in danger comes first, and the save right behind it
     let turn = office.window.page.turn;
     let cells = [(2, 3, price("3.5")), (4, 3, price("6"))];
     office.types(&cells);
+    office.closes_excel();
     assert_eq!((office.name(), office.window.page.turn), ("lost", turn));
     office.window.press(id::MAIN);
     assert_eq!(office.text(CSV), SHOP);
@@ -565,12 +609,46 @@ fn a_csv_that_does_not_hold_what_was_written_is_said_loudly() {
         panic!("{:?}", office.window.acts);
     };
     assert_eq!(office.text(backup), SHOP);
+    office.window.on(Event::Look);
     office.window.press(id::MAIN);
     assert_eq!((office.name(), office.text(CSV)), ("undone", SHOP.into()));
-    // and the list comes again with the next save
+    // the file is ours again, and the list comes with the next save
+    let lines = while_it_waits(&mut office);
+    assert!(!lines.contains(&"products.csv was changed in the meantime".into()));
     office.types(&[(2, 3, price("3.5"))]);
     office.writes();
     assert_eq!(office.text(CSV), dearer());
+}
+
+/// Putting it back can go wrong too, and then the window says what is so now. Every further try means the file from before, and not the one that stood
+/// there meanwhile.
+#[test]
+fn the_second_try_to_put_a_csv_back_brings_the_same_file() {
+    let mut office = shop_with_a_new_price();
+    office
+        .pc
+        .after("swap products.csv", |pc| pc.write(CSV, FOREIGN));
+    office.writes();
+    assert_eq!(office.name(), "check-after");
+    office.pc.open(CSV, "Notepad", Hold::Firm);
+    office.window.press(id::MAIN);
+    assert_eq!(office.name(), "check-after");
+    assert!(office.says("Notepad has the CSV open."));
+    office.pc.close(CSV);
+
+    office.pc.at("swap products.csv", Break::Lost);
+    office
+        .pc
+        .at("place products.csv", Break::Error(Trouble::Network));
+    office.window.press(id::MAIN);
+    assert_eq!((office.name(), office.pc.read(CSV)), ("lost", None));
+    office.window.press(id::SHOW_IN_FOLDER);
+    let [Act::ShowInFolder(backup)] = &office.window.acts[..] else {
+        panic!("{:?}", office.window.acts);
+    };
+    assert_eq!(office.text(backup), SHOP);
+    office.window.press(id::MAIN);
+    assert_eq!((office.name(), office.text(CSV)), ("undone", SHOP.into()));
 }
 
 // ---- undo in the open window

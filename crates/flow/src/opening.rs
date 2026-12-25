@@ -144,8 +144,8 @@ impl Opening {
             (Asks::Again { folder, .. }, _) => anew(world, w, folder),
             (Asks::Rescue { folder, what }, id::MAIN) => put_back(world, w, folder, what),
             (Asks::Rescue { folder, what }, _) => {
-                let newest = folder.newest(world);
-                let acts = newest.map(|(_, path)| Act::ShowInFolder(path));
+                let kept = folder.from_before(world);
+                let acts = kept.map(|(_, path)| Act::ShowInFolder(path));
                 ask(folder, |folder| Asks::Rescue { folder, what }, vec![], acts)
             }
             (

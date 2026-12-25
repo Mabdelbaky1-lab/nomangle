@@ -361,6 +361,16 @@ fn a_window_that_she_reads_stays_until_she_closes_it() {
     assert_eq!(office.window.end, Some(0));
 }
 
+/// She closes the workbook and opens it again at once. There is nothing to ask, so our window does not come to the front.
+#[test]
+fn a_workbook_that_is_open_again_is_not_closed() {
+    let mut office = shop_with_a_new_price();
+    office.window.press(id::HARMLESS);
+    office.window.on(Event::Closed); // and Excel has it
+    assert_eq!((office.name(), office.window.end), ("waiting", None));
+    assert_eq!(office.window.acts, []);
+}
+
 /// Excel opens the same file once more while our window still asks. Then it is as before.
 #[test]
 fn excel_can_come_back() {

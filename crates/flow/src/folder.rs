@@ -278,10 +278,18 @@ impl Folder {
         Some(Version::of(about, number == 0, copied))
     }
 
-    /// What stood in the CSV before the last writing, also when that one broke off, and where it lies. `put_back` brings this one.
-    pub fn newest<W: World>(&self, world: &W) -> Option<(Version, PathBuf)> {
-        let number = self.state.backups.len().checked_sub(1)?;
+    /// After one of the two worst ends: the version that `put_back` brings, and where it lies.
+    pub fn from_before<W: World>(&self, world: &W) -> Option<(Version, PathBuf)> {
+        let State { last, backups, .. } = &self.state;
+        let number = backups
+            .iter()
+            .rposition(|it| Some(&it.sha256) == last.as_ref())?;
         Some((self.version(world, number)?, self.version_at(number)?))
+    }
+
+    /// The copy of what stood in the CSV before the last writing.
+    pub fn newest_copy(&self) -> Option<PathBuf> {
+        self.version_at(self.state.backups.len().checked_sub(1)?)
     }
 
     /// No version, no workbook that somebody has saved, nothing that a person has put there. By the names of the files, for `state.json` can be damaged.

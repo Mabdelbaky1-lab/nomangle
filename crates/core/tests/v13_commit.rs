@@ -260,9 +260,13 @@ fn state(files: &Files) -> State {
 
 /// Is this in one of the backups that the state knows? Each of them has to be there.
 fn is_kept(files: &Files, data: &[u8]) -> bool {
+    copies(files, data) > 0
+}
+
+fn copies(files: &Files, data: &[u8]) -> usize {
     let backups = state(files).backups.into_iter();
-    let mut backups = backups.map(|backup| &files[&Path::new(FOLDER).join(backup.file)]);
-    backups.any(|backup| backup == data)
+    let backups = backups.map(|backup| &files[&Path::new(FOLDER).join(backup.file)]);
+    backups.filter(|backup| *backup == data).count()
 }
 
 /// Nothing of ours lies beside the CSV, and nothing half anywhere.
@@ -689,6 +693,38 @@ fn the_old_file_comes_back_after_it_was_lost() {
         assert_eq!(disk.csv(), "old");
         assert!(is_tidy(&disk.files()));
     }
+}
+
+/// Putting it back is stopped too, for example because another program has the CSV open, and the
+/// person presses again. She means the file from before, and not the one that stood there meanwhile.
+#[test]
+fn the_old_file_comes_back_at_the_second_try() {
+    let wrong = TestDisk::broken(opened(), 11, Other);
+    let mut desk = same_window(&wrong, state(&wrong.files()));
+    assert_eq!(desk.write(AFTER, None), Err(Stop::CheckAfter));
+    assert_eq!(wrong.csv(), "something else");
+    let state = desk.state;
+
+    let try_at = |at, how| {
+        let disk = TestDisk::broken(wrong.files(), at, how);
+        let mut desk = same_window(&disk, state.clone());
+        let first = desk.put_back(None);
+        let good = TestDisk::good(disk.files());
+        let mut desk = same_window(&good, desk.state);
+        if first.is_err() {
+            desk.put_back(None).unwrap();
+        }
+        assert_eq!(good.csv(), "old", "{how:?} at {at}, first {first:?}");
+        loaded(&good); // what could not be removed goes at the next start
+        assert!(is_tidy(&good.files()), "{how:?} at {at}");
+        assert_eq!(copies(&good.files(), OTHER), 1, "{how:?} at {at}");
+        (first, disk.steps.take().len())
+    };
+    let (first, steps) = try_at(0, Error);
+    assert_eq!(first, Ok(true));
+    let ends = (1..=steps).flat_map(|at| [Error, Lost, Vanished, DoneAnyway].map(|how| (at, how)));
+    let stopped = ends.filter(|&(at, how)| try_at(at, how).0.is_err());
+    assert!(stopped.count() > steps, "it was hardly ever stopped");
 }
 
 /// What lies beside the CSV from an earlier break, and nobody knows it.

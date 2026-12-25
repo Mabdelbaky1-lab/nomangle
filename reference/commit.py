@@ -283,16 +283,26 @@ class Desk:
 
     def put_back(self, about=None):
         """Only when the person asks for it, after check-after: the CSV holds neither the old nor the new file, and nobody knows why.
-        What stands there is kept as one more backup, then the file from before comes back"""
-        try:
-            old = self._backup(-1)
-        except (OSError, IndexError):
+        What stands there is kept as one more backup, then the file from before comes back: the one that is `last`. When this is stopped too,
+        `last` stays what it was, because who asks again means the same file"""
+        last, old = self.state['last'], None
+        for number, kept in enumerate(self.state['backups']):
+            if kept['sha256'] == last:
+                try:
+                    old = self._backup(number)
+                except OSError:
+                    pass                                            # somebody has touched it. There can be a second one
+        if old is None:
             raise Stopped('backup-changed')
         try:
             self.state.update(last=sha(self.disk.read(self.csv)), next=None)
         except OSError:
             raise Stopped('csv-in-use' if self.disk.there(self.csv) else 'csv-gone')
-        return self.write(old, about)
+        try:
+            return self.write(old, about)
+        except Stopped:
+            self.state['last'] = last
+            raise
 
     def _away(self, path):
         try:

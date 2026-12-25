@@ -196,17 +196,23 @@ impl<D: Disk> Desk<D> {
     }
 
     /// Only when the person asks for it, after `CheckAfter` or `CsvLost`: the file from before gets
-    /// back into its place. What stands there now is kept as one more backup.
+    /// back into its place, the one that is `last`. What stands there now is kept as one more backup.
     pub fn put_back(&mut self, about: Option<String>) -> Result<bool, Stop> {
-        let newest = self.state.backups.last().ok_or(Stop::BackupChanged)?;
-        let old = self.read_backup(newest);
-        let old = old.map_err(|_| Stop::BackupChanged)?;
+        let last = self.state.last.clone();
+        let copies = self.state.backups.iter().rev();
+        let mut copies = copies.filter(|backup| Some(&backup.sha256) == last.as_ref());
+        let old = copies.find_map(|backup| self.read_backup(backup).ok());
+        let old = old.ok_or(Stop::BackupChanged)?;
         let now = self.bring_home().and_then(|()| self.disk.read(&self.csv));
         let now = now.map_err(|_| self.in_use_or(Stop::CsvLost))?;
         self.state.last = Some(fingerprint(&now));
         self.state.next = None;
         self.tidy();
-        self.write(&old, about)
+        let result = self.write(&old, about);
+        if result.is_err() {
+            self.state.last = last; // who asks again means the same file
+        }
+        result
     }
 
     fn empty(disk: D, folder: &Path, csv: &Path) -> Desk<D> {

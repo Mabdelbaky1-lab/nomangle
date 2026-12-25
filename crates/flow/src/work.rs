@@ -385,7 +385,7 @@ impl Work {
             },
             id::SHOW_IN_FOLDER => {
                 let path = match self.below {
-                    Below::Rescue(_) => self.folder.newest(world).map(|(_, path)| path),
+                    Below::Rescue(_) => self.folder.from_before(world).map(|(_, path)| path),
                     _ => Some(self.folder.card.csv.clone()),
                 };
                 Step::Show(path.map(Act::ShowInFolder).into_iter().collect())

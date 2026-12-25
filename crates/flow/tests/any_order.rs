@@ -128,6 +128,9 @@ struct Known {
     read: HashSet<Vec<u8>>,
     /// What has stood in the CSV itself. Her answer "Keep" means one of these, also when somebody else writes the CSV before she presses "Write".
     had: HashSet<Vec<u8>>,
+    /// What stood in the CSV when our program was the next to do something, and before the writing that has gone wrong.
+    stood: Option<Vec<u8>>,
+    from_before: Option<Vec<u8>>,
     is_closed: bool,
     /// She has taken something back, and since then she has not saved.
     is_back: bool,
@@ -302,7 +305,8 @@ impl Play {
         };
         self.window.read.extend(workbook);
         let csv = self.its_csv().and_then(|csv| self.pc.read(csv));
-        self.window.had.extend(csv);
+        self.window.had.extend(csv.clone());
+        self.window.stood = csv;
         self.asked = Some((page, event));
     }
 
@@ -360,6 +364,9 @@ impl Play {
                 let agreed = self.is_agreed(old, new);
                 agreed.unwrap_or_else(|why| panic!("{name} is another one: {why}"));
             }
+        }
+        if let Some(window) = window {
+            self.the_right_one_comes_back(window);
         }
         self.ever.extend(now.values().cloned());
         self.before = now;
@@ -428,6 +435,21 @@ impl Play {
             }
         }
         Err(why)
+    }
+
+    /// "Bring back the version from before" means what stood in the CSV before the writing that has gone wrong, however often she has to press it.
+    fn the_right_one_comes_back(&mut self, window: &Window) {
+        let is_rescue = |page: &Page| ["lost", "check-after"].contains(&page.name);
+        let was_rescue = (self.asked.as_ref()).is_some_and(|(page, _)| is_rescue(page));
+        let Some(csv) = self.its_csv() else { return };
+        match (was_rescue, is_rescue(&window.page)) {
+            (false, true) => self.window.from_before = self.window.stood.clone(),
+            (true, false) if window.end.is_none() => {
+                let is_back = self.pc.read(csv) == self.window.from_before;
+                assert!(is_back, "it is not the version from before");
+            }
+            _ => {}
+        }
     }
 
     /// The window has gone with "done". So everything that she has saved stands in the CSV, unless she has taken it back or somebody else was there.
