@@ -310,13 +310,18 @@ fn our_window_does_not_go_unasked_while_excel_has_the_file() {
     office.window.press(id::ANSWER);
     assert_eq!(office.window.end, Some(4), "this price is in no CSV");
 
-    // when everything is written, nothing is lost
-    let mut office = shop_with_a_new_price();
-    office.writes();
-    office.window.close();
-    assert_eq!(office.name(), "close-early");
-    office.window.press(id::ANSWER);
-    assert_eq!(office.window.end, Some(0));
+    // when everything is written, or nothing was new, nothing is lost
+    let mut written = shop_with_a_new_price();
+    written.writes();
+    let mut same = shop();
+    same.types(&[]);
+    for (mut office, name) in [(written, "written"), (same, "same")] {
+        assert_eq!(office.name(), name);
+        office.window.close();
+        assert_eq!(office.name(), "close-early");
+        office.window.press(id::ANSWER);
+        assert_eq!(office.window.end, Some(0));
+    }
 }
 
 /// On some servers Windows does not say who has a file open. Then the window stays, and never says that Excel is closed.

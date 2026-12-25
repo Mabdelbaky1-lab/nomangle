@@ -221,6 +221,20 @@ fn an_answer_does_not_count_for_another_value() {
     assert_eq!(office.name(), "unclear");
 }
 
+/// In between she has typed a price there. So the old answer is of no use any more: this time the same date can be right.
+#[test]
+fn an_answer_goes_with_its_question() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.types(&[(2, 3, a_date())]);
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "same");
+    office.types(&[(2, 3, price("3.5"))]);
+    assert_eq!(office.name(), "changed-3");
+    office.types(&[(2, 3, a_date())]);
+    assert_eq!(office.name(), "unclear");
+}
+
 // ---- whose CSV is it?
 
 /// A row is removed and written. Then she begins anew from the CSV, and brings back the very first version. Nobody knows any more which of its rows is which
