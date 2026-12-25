@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nomangle_app::run::worker::{Hands, Mind, Opened, Pace, Worker};
 use nomangle_app::run::{Mail, Order};
@@ -84,6 +84,7 @@ struct Deeds {
     waiting: Arc<Mutex<VecDeque<Deed>>>,
     /// As that thread has seen it last. The news of this folder only say when to look.
     owner_file: Arc<AtomicBool>,
+    excel_was_seen: Arc<AtomicBool>,
 }
 
 impl Deeds {
@@ -123,6 +124,9 @@ impl Eyes for Seen {
         let files = owner_files(&self.workbook);
         let is_there = files.iter().any(|file| self.pc.about(file).is_some());
         self.deeds.owner_file.store(is_there, Ordering::Relaxed);
+        if is_there && self.held() == Held::Yes {
+            self.deeds.excel_was_seen.store(true, Ordering::Relaxed);
+        }
         is_there
     }
     fn held(&self) -> Held {
@@ -290,8 +294,14 @@ impl Person {
         answer.recv_timeout(PATIENCE).unwrap()
     }
 
+    /// She can only close what is there, and Excel opens in a thread of its own. The small file alone says nothing: after a power cut the old one is still
+    /// there. So she waits until our program has seen that Excel has the workbook.
     fn waits_for_excel(&self) {
-        while !self.does(|pc| pc.about(WORKBOOK).unwrap().open_in.is_some()) {}
+        let end = Instant::now() + PATIENCE;
+        while !self.deeds.excel_was_seen.load(Ordering::Relaxed) {
+            assert!(Instant::now() < end, "Excel has not come");
+            self.does(|_| ());
+        }
     }
 
     /// She presses "Save" in Excel, and these rows stand there.
@@ -301,7 +311,16 @@ impl Person {
     }
 
     fn closes_excel(&self) {
+        self.waits_for_excel();
         self.does(closes_excel);
+    }
+
+    fn closes_excel_and_deletes_the_workbook(&self) {
+        self.waits_for_excel();
+        self.does(|pc| {
+            closes_excel(pc);
+            pc.delete(WORKBOOK);
+        });
     }
 
     fn reads(&self, file: &'static str) -> String {
@@ -457,25 +476,19 @@ fn a_csv_that_somebody_else_has_written_is_not_written_over() {
 
 #[test]
 fn without_its_workbook_the_program_ends_and_a_list_on_the_screen_stays() {
-    let deletes = |pc: &Pc| {
-        closes_excel(pc);
-        pc.delete(WORKBOOK);
-    };
     let pc = pc_with_a_shop();
-    start(&pc, move |sara| {
+    start(&pc, |sara| {
         sara.must_see(&["waiting"]);
-        sara.waits_for_excel();
-        thread::sleep(Duration::from_secs(3)); // what nobody has seen open cannot be closed, and the watcher looks every two seconds
-        sara.does(deletes);
+        sara.closes_excel_and_deletes_the_workbook();
         sara.must_see(&["the end 0"]);
     });
     assert_eq!(text(&pc, CSV), SHOP);
 
-    start(&pc, move |sara| {
+    start(&pc, |sara| {
         sara.must_see(&["waiting"]);
         sara.saves(&dearer());
         sara.must_see(&["changed-3"]);
-        sara.does(deletes);
+        sara.closes_excel_and_deletes_the_workbook();
         thread::sleep(Duration::from_secs(5)); // until it is certain that nobody has the workbook open
         sara.presses(id::MAIN);
         sara.must_see(&["written"]);
