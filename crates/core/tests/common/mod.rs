@@ -4,7 +4,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
-use nomangle_core::{OtherFile, Refused};
+use nomangle_core::{Look, OtherFile, Refused};
 use serde_json::{Value, json};
 
 pub fn place(name: &str) -> PathBuf {
@@ -128,4 +128,16 @@ pub fn same(case: &Value, got: &Value, but: &[&str]) {
         want.as_object_mut().unwrap().remove(*name);
     }
     assert_eq!(&want, got, "{}", case["name"]);
+}
+
+/// How the test files name what a cell shows.
+pub fn look_name(look: Look) -> &'static str {
+    match look {
+        Look::Plain => "",
+        Look::Date => "date",
+        Look::Percent => "percent",
+        Look::Pad => "pad",
+        Look::Other => "other",
+        Look::Mark => "mark",
+    }
 }
