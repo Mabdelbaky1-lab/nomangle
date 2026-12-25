@@ -1,4 +1,4 @@
-//! The folder of one CSV below `World::home`: what stands in it, and what is written when. `SPEC.md` 7.
+//! The folder of one CSV below `World::home`: what stands in it, and what is written when. How a CSV is written: chapter 13 of `docs/core.md`.
 //!
 //! A break at any moment leaves a folder in order, or one without a workbook, and then the CSV is opened anew. All folders together are the work of
 //! [`crate::home`]: it finds them, makes them and removes them.
@@ -537,7 +537,8 @@ pub struct Rows {
     pub rules: u32,
     pub sha256: String,
     /// sha256 of the CSV that was opened when this one was written: the numbers in `lines` are its rows. When another one is open now
-    /// (the person began anew, and Undo went back further than that), this file says nothing about it: `conflict`, `SPEC.md` 5, rule 7.
+    /// (the person began anew, and Undo went back further than that), this file says nothing about it, and the CSV counts as changed by somebody else:
+    /// chapter 10.8 of `docs/core.md`, point 5.
     pub opened: String,
     pub lines: Vec<(Option<usize>, usize)>, // first old row and how many follow, or null and how many new ones
     /// One name for each field of the longest row, in the order of the file (new ones from `ColName::new_ones`). Not only for the titles:

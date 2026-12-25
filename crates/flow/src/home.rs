@@ -1,4 +1,4 @@
-//! The folder `NoMangle`: one folder for each CSV, the workbooks in which people work, and our own few files. `SPEC.md` 2 and 7.
+//! The folder `NoMangle`: one folder for each CSV, the workbooks in which people work, and our own few files.
 //!
 //! Only one program of ours works on a CSV at a time. So whoever wants to change something for one begins with [`Home::take`], and the CSV is his until
 //! `World::release` or the end of the program.
