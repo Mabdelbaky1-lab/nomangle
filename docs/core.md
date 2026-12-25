@@ -807,7 +807,7 @@ The amount is the most frequent `new - old`, rounded to the decimals of the long
 
 **The same words.** Only when no pair has two numbers. Leave out what is equal at the beginning and at the end of both texts, then put letters and digits back on both sides until whole words stand there. The most frequent pair is said when more than half of the texts have it and its old words are not empty.
 
-A column with up to three changes needs no summary. Of new and removed rows 30 are shown, from 31 on the first three and the count. White space is made visible: `·` for a space at an end, `⏎` for a line break, `→` for a tab, and a sign that nobody sees stands there with its number, `<U+200F>`. A text with more than 60 characters is cut after 57, with `...` behind it.
+A column with up to three changes needs no summary. Of new and removed rows 30 are shown, from 31 on the first three and the count. White space is made visible: `·` for a space at an end, `⏎` for a line break, `→` for a tab, and a sign that nobody sees stands there with its number, `<U+200F>`. So do the other line breaks of Unicode, U+0085, U+2028 and U+2029, because Excel shows nothing for them. A text with more than 60 characters is cut after 57, with `...` behind it. Would the old and the new text look the same then, both are cut in front instead, 20 characters before the first difference.
 
 **Five changes**, as the program prints it (`11-changes.json`):
 
