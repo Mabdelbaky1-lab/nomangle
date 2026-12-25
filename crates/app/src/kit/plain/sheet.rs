@@ -15,6 +15,7 @@ const WARNING: char = '\u{26a0}';
 pub struct Sheet {
     pub text: String,
     pub small: String,
+    /// As the text of a [`Push`], because Windows makes buttons of them too.
     pub choices: Vec<String>,
     /// `None`: none of the ones that can be seen here.
     pub chosen: Option<usize>,
@@ -51,10 +52,11 @@ impl Sheet {
         let rows = part.into_iter().map(line_of);
         let (table, choices, chosen): (Vec<String>, Vec<String>, _) = if is_a_choice {
             let chosen = selected.and_then(|row| row.checked_sub(from));
-            (titles.collect(), rows.collect(), chosen)
+            let choices = rows.map(|line| as_it_is(&line));
+            (titles.collect(), choices.collect(), chosen)
         } else {
             let choices = page.choices.iter();
-            let choices = choices.map(|one| below(&one.text, &one.note, "  "));
+            let choices = choices.map(|one| as_it_is(&below(&one.text, &one.note, "  ")));
             (
                 titles.chain(rows).collect(),
                 choices.collect(),
@@ -253,7 +255,7 @@ mod tests {
             let buttons: Vec<String> = (sheet.buttons.iter())
                 .map(|button| button.text.replace("&&", "&"))
                 .collect();
-            let choices = sheet.choices.join("\n");
+            let choices = sheet.choices.join("\n").replace("&&", "&");
             let tick = sheet.tick.map(|(text, _)| text).unwrap_or_default();
             [sheet.text, sheet.small, choices, tick, buttons.join("\n")].join("\n")
         });
@@ -490,6 +492,14 @@ mod tests {
         }];
         let sheet = Sheet::of(&page, Lang::En, 0);
         assert_eq!(sheet.buttons[0].text, "Keep A&&B\nR&&D");
+        let mut home = samples::page("home", Lang::En).unwrap();
+        home.list.as_mut().unwrap().rows[0].cells[0] = Cell::value("R&D.csv");
+        let mut alphabet = samples::page("alphabet", Lang::En).unwrap();
+        alphabet.choices[0].text = "R&D;007".into();
+        for page in [home, alphabet] {
+            let choice = &Sheet::of(&page, Lang::En, 0).choices[0];
+            assert!(choice.contains("R&&D"), "{choice}"); // a round choice is a button too
+        }
     }
 
     #[test]

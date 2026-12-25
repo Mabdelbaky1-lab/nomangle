@@ -37,15 +37,15 @@ mod on_windows {
     use nomangle_app::kit::plain::Plain;
     use nomangle_app::kit::theme::Theme;
     use nomangle_app::kit::window::{self, Fixed, Window};
-    use nomangle_flow::page::{NAMES, Page};
+    use nomangle_flow::page::{Cell, NAMES, Page};
     use nomangle_flow::samples;
     use nomangle_flow::session::Event;
     use nomangle_flow::world::Lang;
 
     type Answer = Result<(), Box<dyn Error>>;
 
-    /// The question with values that Windows would like to understand.
-    const HARD: &str = "hard";
+    /// The question, and the list of files, with values that Windows would like to understand.
+    const HARD: [&str; 2] = ["hard", "hard-list"];
     const PERCENTS: [i32; 4] = [100, 125, 150, 200];
 
     pub fn run() -> Answer {
@@ -98,17 +98,37 @@ mod on_windows {
 
     fn page_of(name: &str, lang: Lang) -> Option<Page> {
         match name {
-            HARD => Some(samples::hard(lang)),
+            "hard" => Some(samples::hard(lang)),
+            "hard-list" => samples::page("home", lang).map(with_hard_names),
             _ => samples::page(name, lang),
         }
     }
 
+    /// Windows allows all of them.
+    fn with_hard_names(mut home: Page) -> Page {
+        let names = ["R&D.csv", "&&5%.csv", "{n} (2).csv", "قهوة & شاي.csv"];
+        home.headline = names[0].into();
+        home.title = names[0].into();
+        for (row, name) in home
+            .list
+            .iter_mut()
+            .flat_map(|list| &mut list.rows)
+            .zip(names)
+        {
+            if let Some(cell) = row.cells.first_mut() {
+                *cell = Cell::value(name);
+            }
+        }
+        home
+    }
+
     fn list() -> Answer {
-        NAMES
-            .into_iter()
-            .chain([HARD])
-            .for_each(|name| println!("{name}"));
+        all_names().for_each(|name| println!("{name}"));
         Ok(())
+    }
+
+    fn all_names() -> impl Iterator<Item = &'static str> {
+        NAMES.into_iter().chain(HARD)
     }
 
     /// With the fonts of this Windows, and without showing anything.
@@ -116,11 +136,7 @@ mod on_windows {
         let (mut looked, mut found) = (0, 0);
         for scale in PERCENTS.map(scale_of) {
             let look = Look::new(Theme::Light, scale)?;
-            for (name, lang) in NAMES
-                .into_iter()
-                .chain([HARD])
-                .flat_map(|name| Lang::ALL.map(|lang| (name, lang)))
-            {
+            for (name, lang) in all_names().flat_map(|name| Lang::ALL.map(|lang| (name, lang))) {
                 let page = page_of(name, lang).ok_or("a name without a window")?;
                 let layout = lay_out(&page, &look.ruler, scale, None);
                 looked += 1;
