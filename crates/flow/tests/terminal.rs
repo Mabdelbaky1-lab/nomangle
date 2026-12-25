@@ -16,6 +16,11 @@ use work::*;
 
 const SAMPLE: &[u8] = include_bytes!("../../../sample/sample-products.csv");
 const ENTRY: &str = "“Open with”";
+/// The first pages of the project. Both show what `check` says about the sample.
+const PAGES: [&str; 2] = [
+    include_str!("../../../README.md"),
+    include_str!("../../../README.ar.md"),
+];
 
 /// What happens on the PC in one case of a test.
 type Act = fn(&Pc);
@@ -117,7 +122,6 @@ fn another_command_ends_with_1() {
 
 // ---- check
 
-/// The page of the project shows these lines.
 #[test]
 fn check_says_what_excel_alone_would_change() {
     let pc = Pc::new();
@@ -137,6 +141,10 @@ The line ends change: LF -> CRLF
 Nothing was written. Open the file with “nomangle sample-products.csv”, and none of this happens.";
     assert_eq!(said, lines);
     assert_eq!(code, 0);
+    let shown = format!("```\n> nomangle check sample-products.csv\n{said}\n```");
+    for page in PAGES {
+        assert!(page.contains(&shown), "a first page shows another output");
+    }
     let steps = ["stamp sample-products.csv", "read sample-products.csv"];
     assert_eq!(pc.steps(), steps, "it only reads");
     assert!(!pc.has_folder(HOME));
