@@ -293,10 +293,6 @@ impl Control {
     /// `behind`: the control before this one, for the order of reading and of the Tab key.
     pub fn stand(&self, area: Area, behind: Option<HWND>, scale: Scale) {
         let area = match self.wanted.kind {
-            Kind::Label | Kind::Link => Area {
-                w: area.w + 2, // a line that is exactly as wide as its place may break
-                ..area
-            },
             Kind::Language => self.high_enough(area, scale),
             _ => area,
         };

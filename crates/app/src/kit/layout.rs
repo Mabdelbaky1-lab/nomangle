@@ -110,6 +110,8 @@ const MOST_ROWS: usize = 12;
 pub const EXCERPT_LINE: i32 = 17;
 /// More choices than this stand in a box that scrolls.
 const MOST_CHOICES: usize = 8;
+/// A line that is exactly as wide as its place may break all the same.
+const RESERVE: i32 = 2;
 /// The box or the round mark in front of a text, and the gap behind it.
 pub const MARK: i32 = 20;
 /// The small sign in front of a sentence that warns, also in a line of the list, and the gap behind it.
@@ -356,6 +358,18 @@ impl<'a> Builder<'a> {
     fn wide(&self, font: Font, text: &str) -> i32 {
         self.ruler.measure(font, text, UNBOUNDED).0
     }
+    /// The place for words that stay in one line.
+    fn line(&self, font: Font, text: &str) -> (i32, i32) {
+        let (w, h) = self.ruler.measure(font, text, UNBOUNDED);
+        (w + RESERVE, h)
+    }
+    /// The place for words in this column. More than one line gets the whole column and no point more: in another width Windows would break the words elsewhere,
+    /// and the height that was measured would be wrong.
+    fn place(&self, font: Font, text: &str) -> (i32, i32) {
+        let (w, h) = self.ruler.measure(font, text, self.w);
+        let is_one_line = h == self.ruler.measure(font, "x", self.w).1;
+        (if is_one_line { w + RESERVE } else { self.w }, h)
+    }
 
     // ---- the white part ----
 
@@ -441,13 +455,11 @@ impl<'a> Builder<'a> {
     }
 
     fn language(&mut self, name: &str, x: i32, y: i32) {
-        let (w, h) = self.ruler.measure(Font::Body, name, UNBOUNDED);
+        let (w, h) = self.line(Font::Body, name);
         let row = self.px(24);
         self.put(Part::LanguageName, Area::new(x, y + (row - h) / 2, w, h));
-        self.put(
-            Part::Language,
-            Area::new(x + w + self.px(8), y, self.px(112), row),
-        );
+        let box_at = x + self.language_width(name) - self.px(112);
+        self.put(Part::Language, Area::new(box_at, y, self.px(112), row));
     }
 
     fn sentences(&mut self) {
@@ -503,15 +515,13 @@ impl<'a> Builder<'a> {
         let font = font_of(text.tone);
         let mut behind = 0;
         if !words.is_empty() {
-            let (w, h) = self.ruler.measure(font, &words, self.w);
-            let one_line = h == self.ruler.measure(font, "x", self.w).1;
-            let w = if one_line { w } else { self.w };
+            let (w, h) = self.place(font, &words);
             self.put(words_part, Area::new(self.x, self.y, w, h));
             self.y += h;
             behind = self.last_line(font, &words, h) + self.space(font);
         }
         let Some(link) = link else { return };
-        let (w, h) = self.ruler.measure(font, link, self.w);
+        let (w, h) = self.place(font, link);
         if behind > 0 && behind + w <= self.w {
             self.put(link_part, Area::new(self.x + behind, self.y - h, w, h));
         } else {
@@ -577,7 +587,7 @@ impl<'a> Builder<'a> {
                 let (x, y) = (self.x + self.w - note_width, self.y + (h - note_height) / 2);
                 self.put(
                     Part::ChoiceNote(at),
-                    Area::new(x, y, note_width, note_height),
+                    Area::new(x, y, note_width + RESERVE, note_height),
                 );
             }
             self.y += h;
@@ -683,7 +693,7 @@ impl<'a> Builder<'a> {
             let (x, y) = (self.width - self.px(16) - link_width, self.y - link_height);
             self.put(
                 Part::SmallLink(others),
-                Area::new(x, y, link_width, link_height),
+                Area::new(x, y, link_width + RESERVE, link_height),
             );
         }
     }
@@ -781,13 +791,13 @@ impl<'a> Builder<'a> {
         }
         for (at, button) in self.page.foot.iter().enumerate() {
             let w = self.foot_item_width(at);
-            let h = if button.id == id::SHOW_IN_FOLDER {
-                self.px(24)
-            } else {
-                line
+            let (more, h) = match button.id {
+                id::SHOW_IN_FOLDER => (0, self.px(24)),
+                _ => (RESERVE, line),
             };
             high = high.max(h);
-            self.put(Part::Foot(at), Area::new(x, self.y + (high - h) / 2, w, h));
+            let area = Area::new(x, self.y + (high - h) / 2, w + more, h);
+            self.put(Part::Foot(at), area);
             x += w + self.px(22);
         }
         self.y += high;
@@ -839,7 +849,8 @@ fn answer_height(text: &str, note: &str, w: i32, ruler: &dyn Ruler, scale: Scale
     end.bottom() + scale.px(8 + 1)
 }
 
-/// What a person could not read in this window: a text that is larger than its place, two parts on top of each other, a part outside.
+/// What a person could not read in this window: a text that is larger than its place, two parts on top of each other, a part outside. An empty line is a mistake
+/// too: the words stand in less lines than their place was made for.
 pub fn problems(page: &Page, layout: &Layout, ruler: &dyn Ruler, scale: Scale) -> Vec<String> {
     let mut found = Vec::new();
     let inside = Area::new(0, 0, layout.size.0, layout.size.1);
@@ -854,6 +865,10 @@ pub fn problems(page: &Page, layout: &Layout, ruler: &dyn Ruler, scale: Scale) -
                 _ => 0,
             };
             let (w, h) = ruler.measure(font, &text, area.w - mark);
+            let line = ruler.measure(font, "x", area.w).1;
+            if area.h >= h + line {
+                found.push(format!("{part:?} has an empty line: {text}"));
+            }
             if w > area.w - mark || h > area.h {
                 found.push(format!(
                     "{part:?} needs {w} x {h} and has {} x {}: {text}",
@@ -990,6 +1005,10 @@ mod tests {
         assert!(broken(Part::Headline, |_| ()).is_empty());
         assert_eq!(broken(Part::Headline, |area| area.w = 100).len(), 1);
         assert_eq!(broken(Part::Line(0), |area| area.h -= 1).len(), 1);
+        assert_eq!(
+            broken(Part::Line(0), |area| (area.y, area.h) = (20, 30)).len(),
+            2
+        ); // an empty line, and on top of the headline
         assert_eq!(broken(Part::Button(0), |area| area.x += 20).len(), 1); // on top of the next one
         assert_eq!(broken(Part::Button(1), |area| area.x += 20).len(), 1); // outside of the window
     }
@@ -1157,7 +1176,7 @@ mod tests {
             place(&layout, Part::Line(0)),
             place(&layout, Part::LineLink(0)),
         );
-        assert_eq!((words.y, link.x), (link.y, words.end() + 6));
+        assert_eq!((words.y, link.x), (link.y, words.end() - RESERVE + 6));
         // 626 points: 20 words of 4 letters fill the line to the last point but 7
         page.lines = vec![linked(20)];
         let layout = lay_out(&page, &Rough(scale), scale, None);
@@ -1175,6 +1194,26 @@ mod tests {
         );
         assert_eq!((words.h, link.bottom()), (30, words.bottom()));
         assert!(link.x > words.x && link.x < words.x + 200, "{link:?}");
+    }
+
+    /// A sentence of two lines had got two points more than it was measured for. Then Windows put it into one, and an empty line was left.
+    #[test]
+    fn a_sentence_has_as_many_lines_as_its_place() {
+        let (mut page, scale) = (
+            samples::page("cannot-quote", Lang::En).expect("a page"),
+            Scale(96),
+        );
+        for (width, words) in (470..482).flat_map(|width| (1..100).map(move |words| (width, words)))
+        {
+            page.width = width;
+            page.lines = vec![Text {
+                text: "a ".repeat(words) + "a",
+                ..Text::default()
+            }];
+            let layout = lay_out(&page, &Rough(scale), scale, None);
+            let found = problems(&page, &layout, &Rough(scale), scale);
+            assert!(found.is_empty(), "{width}, {words} words: {found:?}");
+        }
     }
 
     #[test]
