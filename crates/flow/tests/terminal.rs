@@ -1,8 +1,6 @@
 //! The commands in a terminal: what they say, the number at their end, and which bytes on the PC are other ones afterwards.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod fake;
-#[allow(dead_code)]
 mod work;
 
 use std::path::{Path, PathBuf};

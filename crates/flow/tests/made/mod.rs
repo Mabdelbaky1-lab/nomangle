@@ -4,6 +4,7 @@
 //! the new CSV too). That the engine really says such things is proven with the real one, in `drawn.rs`.
 //!
 //! **Rows are the numbers that Excel shows**, from 1. Columns are `Col`, from 0.
+#![allow(dead_code)] // every test file uses other parts of it
 
 use std::sync::Arc;
 

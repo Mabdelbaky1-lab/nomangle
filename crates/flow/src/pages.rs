@@ -5,9 +5,10 @@
 
 use std::iter::repeat;
 
-use nomangle_core::{Damage, FileHarm, Harm, HarmAt};
+use nomangle_core::{Damage, FileHarm, Harm, HarmAt, Stop};
 
 use crate::excerpt::Reading;
+use crate::folder::Stopped;
 use crate::harm;
 use crate::numbers::{About, Did};
 use crate::page::{
@@ -305,26 +306,30 @@ pub fn same(w: Words, file: &str, order: Option<Text>) -> Page {
 }
 
 /// The new CSV stands on the disk and was read again. `open`: so many questions have no answer yet.
-/// `without_asking`: the box is ticked, and so nobody has pressed a button for this writing.
-pub fn written(w: Words, file: &str, did: &Did, open: usize, without_asking: bool) -> Page {
+/// `always_box`: the box, when nobody has pressed a button for this writing. `in_excel`: the workbook is still open.
+pub fn written(
+    w: Words,
+    file: &str,
+    did: &Did,
+    open: usize,
+    always_box: Option<bool>,
+    in_excel: bool,
+) -> Page {
     let part = match did {
         Did::Changes(numbers) => w.n("written.part", numbers.all()),
         Did::Order => w.t("written.part.order", &[]),
         Did::Back => w.t("home.recent.back", &[]),
     };
-    let asks = (open > 0).then(|| w.s("written.asks", &[("n", &number(open))]));
-    let lines = [w.s("written.body", &[])];
+    let mut lines = vec![w.s("written.body", &[])];
+    lines.extend((open > 0).then(|| w.s("written.asks", &[("n", &number(open))])));
+    lines.extend(in_excel.then(|| w.s("written.goon", &[])));
     Page {
         name: "written",
         sign: Sign::Done,
         headline: w.head(file, &[part]),
-        lines: lines
-            .into_iter()
-            .chain(asks)
-            .chain([w.s("written.goon", &[])])
-            .collect(),
-        tick: without_asking.then(|| always(w, true)),
-        ..after_writing(w, file)
+        lines,
+        tick: always_box.map(|on| always(w, on)),
+        ..after_writing(w, file, "b.undo")
     }
 }
 
@@ -336,28 +341,25 @@ pub fn undone(w: Words, file: &str, at: Moment, now: Moment, in_excel: bool) -> 
         sign: Sign::Done,
         headline: w.t("undo.done", &[("file", &isolated(file)), ("time", &time)]),
         lines: vec![w.s("undo.done.body", &[])],
-        ..after_writing(w, file)
+        ..after_writing(w, file, "b.undo.more")
     };
     if in_excel {
         return page;
     }
     Page {
         lines: vec![w.s("undo.done.kept", &[])],
-        buttons: vec![button(w, id::UNDO, "b.undo"), harmless(w, "b.close")],
+        buttons: vec![button(w, id::UNDO, "b.undo.more"), harmless(w, "b.close")],
         main: Some(id::HARMLESS),
         ..page
     }
 }
 
-fn after_writing(w: Words, file: &str) -> Page {
+fn after_writing(w: Words, file: &str, undo: &str) -> Page {
     Page {
         width: 560,
         title: w.titled(file),
         foot: vec![button(w, id::SHOW_IN_FOLDER, "b.show")],
-        buttons: vec![
-            button(w, id::UNDO, "b.undo"),
-            button(w, id::MINIMISE, "b.hide"),
-        ],
+        buttons: vec![button(w, id::UNDO, undo), button(w, id::MINIMISE, "b.hide")],
         main: Some(id::MINIMISE),
         close: id::HARMLESS,
         ..Page::default()
@@ -592,6 +594,16 @@ pub enum Rescue {
     Lost,
     /// The CSV does not hold what was written.
     CheckAfter,
+}
+
+impl Rescue {
+    pub fn after(why: Stopped) -> Option<Rescue> {
+        match why.stop {
+            Stop::CsvLost => Some(Rescue::Lost),
+            Stop::CheckAfter => Some(Rescue::CheckAfter),
+            _ => None,
+        }
+    }
 }
 
 pub fn rescue(w: Words, file: &str, what: Rescue) -> Page {

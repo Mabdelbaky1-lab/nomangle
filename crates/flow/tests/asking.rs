@@ -1,8 +1,6 @@
 //! The questions: with one of every shape that the test files of the engine have, and the cases of the specification.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod checks;
-#[allow(dead_code)]
 mod made;
 
 use std::collections::HashSet;

@@ -12,6 +12,7 @@
 //! ```
 //!
 //! That this PC behaves like a real one is proven in `tests/fake_world.rs`.
+#![allow(dead_code)] // every test file uses other parts of it
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;

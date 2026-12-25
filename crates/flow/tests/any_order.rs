@@ -3,15 +3,11 @@
 //!
 //! `ROUNDS=20000 SEED=1 cargo test --release --test any_order` plays more of them. One seed is the same play on every PC.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod checks;
 #[path = "../../core/tests/common/mod.rs"]
 mod common;
-#[allow(dead_code)]
 mod fake;
-#[allow(dead_code)]
 mod window;
-#[allow(dead_code)]
 mod work;
 
 use std::collections::BTreeSet;

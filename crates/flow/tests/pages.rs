@@ -1,6 +1,5 @@
 //! Every window as data, in both languages: complete, without a hole, and possible to use with the keyboard alone.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod checks;
 
 use nomangle_flow::page::{NAMES, Page};

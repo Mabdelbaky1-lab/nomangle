@@ -2,8 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use nomangle_core::Stop;
-
 use crate::folder::{Folder, Old, Stopped};
 use crate::home::{Home, NotRemoved};
 use crate::names::name_of;
@@ -60,7 +58,7 @@ impl Copies {
     pub fn to_undo<W: World>(world: &W, w: Words, csv: &Path) -> Result<Copies, Why> {
         Copies::ask(world, w, csv, |folder| match folder.load(world) {
             Ok(_) => Asks::which(world, w, folder),
-            Err(why) => match rescue_after(why) {
+            Err(why) => match Rescue::after(why) {
                 Some(rescue) => Ok(Asks::Rescue(rescue)),
                 None => Err(not_undone(world, w, folder, why, &folder.path)),
             },
@@ -108,10 +106,7 @@ impl Copies {
 
     /// While the CSV is written.
     pub fn busy(&self, w: Words, now: &Page, id: u16) -> Option<Page> {
-        let writes = matches!(
-            (&self.asks, id),
-            (Asks::Which { .. } | Asks::Rescue(_), id::MAIN) | (Asks::Back(_), id::UNDO)
-        );
+        let writes = matches!(self.asks, Asks::Which { .. } | Asks::Rescue(_)) && id == id::MAIN;
         writes.then(|| pages::writing(w, &self.name(), now))
     }
 
@@ -125,15 +120,30 @@ impl Copies {
         match (&self.asks, id) {
             (_, id::HARMLESS) => Ok(After::Close),
             (Asks::Which { versions, chosen }, id::MAIN) => {
-                let version = versions.get(*chosen).cloned();
-                self.bring_back(world, w, version)
+                let version = versions.get(*chosen);
+                self.asks = match bring_back(world, w, &mut self.folder, version) {
+                    Ok(at) => Asks::Back(at),
+                    Err(NotBack::Rescue(what)) => Asks::Rescue(what),
+                    Err(NotBack::Why(why)) => return Err(why),
+                };
+                Ok(After::Stay)
             }
+            // nothing is written without the question: which version?
             (Asks::Back(_), id::UNDO) => {
-                let newest = self.folder.versions(world).into_iter().next();
-                self.bring_back(world, w, newest)
+                self.asks = Asks::which(world, w, &self.folder)?;
+                Ok(After::Stay)
             }
             (Asks::Back(_), id::SHOW_IN_FOLDER) => Ok(After::Show(self.folder.card.csv.clone())),
-            (Asks::Rescue(_), id::MAIN) => self.put_back(world, w),
+            (Asks::Rescue(what), id::MAIN) => {
+                match put_back(world, w, &mut self.folder, *what) {
+                    Ok(at) => self.asks = Asks::Back(at),
+                    Err((what, why)) => {
+                        self.asks = Asks::Rescue(what);
+                        return Err(why);
+                    }
+                }
+                Ok(After::Stay)
+            }
             (Asks::Rescue(_), id::SHOW_IN_FOLDER) => {
                 let kept = self.folder.newest(world);
                 Ok(kept.map_or(After::Stay, |(_, path)| After::Show(path)))
@@ -145,45 +155,6 @@ impl Copies {
 
     fn name(&self) -> String {
         name_of(&self.folder.card.csv)
-    }
-
-    fn bring_back<W: World>(
-        &mut self,
-        world: &W,
-        w: Words,
-        version: Option<(usize, Version)>,
-    ) -> Result<After, Why> {
-        let Some((number, version)) = version else {
-            return Err(nothing_to_undo(w, &self.folder));
-        };
-        let kept = self.folder.version_at(number).unwrap_or_default();
-        let undone = Home(world).undo(&mut self.folder, number);
-        let Err(why) = undone else {
-            self.asks = Asks::Back(version.at());
-            return Ok(After::Stay);
-        };
-        if let Some(rescue) = rescue_after(why) {
-            self.asks = Asks::Rescue(rescue);
-            return Ok(After::Stay);
-        }
-        Err(not_undone(world, w, &self.folder, why, &kept))
-    }
-
-    /// The window says already what has happened. So only the reason why that is still so comes below it.
-    fn put_back<W: World>(&mut self, world: &W, w: Words) -> Result<After, Why> {
-        let newest = self.folder.newest(world);
-        let (at, kept) = newest.map_or((world.now(), PathBuf::new()), |(version, path)| {
-            (version.at(), path)
-        });
-        let Err(why) = Home(world).put_back(&mut self.folder) else {
-            self.asks = Asks::Back(at);
-            return Ok(After::Stay);
-        };
-        if let Some(rescue) = rescue_after(why) {
-            self.asks = Asks::Rescue(rescue);
-        }
-        let holder = self.folder.holder(world, why);
-        Err(reasons::not_put_back(w, why, holder.as_deref(), &kept))
     }
 
     fn delete<W: World>(&mut self, world: &W, w: Words) -> Result<After, Why> {
@@ -201,14 +172,11 @@ impl Copies {
 
 impl Asks {
     fn which<W: World>(world: &W, w: Words, folder: &Folder) -> Result<Asks, Why> {
-        let versions = folder.versions(world);
-        match versions.is_empty() {
-            true => Err(nothing_to_undo(w, folder)),
-            false => Ok(Asks::Which {
-                versions,
-                chosen: 0,
-            }),
-        }
+        let versions = versions(world, w, folder)?;
+        Ok(Asks::Which {
+            versions,
+            chosen: 0,
+        })
     }
 
     fn delete<W: World>(world: &W, w: Words, folder: &Folder) -> Result<Asks, Why> {
@@ -241,12 +209,66 @@ impl Asks {
     }
 }
 
-fn rescue_after(why: Stopped) -> Option<Rescue> {
-    match why.stop {
-        Stop::CsvLost => Some(Rescue::Lost),
-        Stop::CheckAfter => Some(Rescue::CheckAfter),
-        _ => None,
+// ---- the same steps for a CSV that is open
+
+/// Why a version is not back.
+pub(crate) enum NotBack {
+    /// The CSV itself is in danger now, and the window speaks of nothing else.
+    Rescue(Rescue),
+    Why(Why),
+}
+
+/// The newest first, with their numbers. There is at least one.
+pub(crate) fn versions<W: World>(
+    world: &W,
+    w: Words,
+    folder: &Folder,
+) -> Result<Vec<(usize, Version)>, Why> {
+    let versions = folder.versions(world);
+    match versions.is_empty() {
+        true => Err(nothing_to_undo(w, folder)),
+        false => Ok(versions),
     }
+}
+
+/// -> the time by which the person knows the version that stands there now
+pub(crate) fn bring_back<W: World>(
+    world: &W,
+    w: Words,
+    folder: &mut Folder,
+    version: Option<&(usize, Version)>,
+) -> Result<Moment, NotBack> {
+    let Some((number, version)) = version else {
+        return Err(NotBack::Why(nothing_to_undo(w, folder)));
+    };
+    let kept = folder.version_at(*number).unwrap_or_default();
+    let Err(why) = Home(world).undo(folder, *number) else {
+        return Ok(version.at());
+    };
+    Err(match Rescue::after(why) {
+        Some(what) => NotBack::Rescue(what),
+        None => NotBack::Why(not_undone(world, w, folder, why, &kept)),
+    })
+}
+
+/// After one of the two worst ends: the version from before comes back. `what`: what the window says now. It goes on saying it when this does not work,
+/// and only the reason why it is still so comes below it.
+pub(crate) fn put_back<W: World>(
+    world: &W,
+    w: Words,
+    folder: &mut Folder,
+    what: Rescue,
+) -> Result<Moment, (Rescue, Why)> {
+    let newest = folder.newest(world);
+    let (at, kept) = newest.map_or((world.now(), PathBuf::new()), |(version, path)| {
+        (version.at(), path)
+    });
+    let Err(why) = Home(world).put_back(folder) else {
+        return Ok(at);
+    };
+    let holder = folder.holder(world, why);
+    let said = reasons::not_put_back(w, why, holder.as_deref(), &kept);
+    Err((Rescue::after(why).unwrap_or(what), said))
 }
 
 fn nothing_to_undo(w: Words, folder: &Folder) -> Why {

@@ -3,9 +3,7 @@
 //! `samples.rs` was written by hand beside the drawings, so it is the goal. This test says that the functions reach it. That the program really calls them
 //! with these facts is the work of `drawn.rs`.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod checks;
-#[allow(dead_code)]
 mod made;
 
 use std::path::Path;
@@ -68,7 +66,7 @@ fn made(name: &str, w: Words) -> Page {
             pages::waiting(w, FILE, &facts)
         }
         "same" => pages::same(w, FILE, None),
-        "written" => pages::written(w, FILE, &cells(3), 0, false),
+        "written" => pages::written(w, FILE, &cells(3), 0, None, true),
         "alphabet" => {
             let read = |line: &str, number| Reading {
                 line: line.into(),
@@ -556,11 +554,11 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "a question is open",
-            pages::written(w, FILE, &Did::Order, 2, true),
+            pages::written(w, FILE, &Did::Order, 2, Some(true), true),
         ),
         (
             "brought back",
-            pages::written(w, FILE, &Did::Back, 0, false),
+            pages::written(w, FILE, &Did::Back, 0, None, false),
         ),
         (
             "all alphabets",

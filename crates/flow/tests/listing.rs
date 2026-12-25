@@ -1,8 +1,6 @@
 //! The list of changes with made-up facts: what stands in which group, what is said about it, and what the button may do.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod checks;
-#[allow(dead_code)]
 mod made;
 
 use made::{Made, item, keep_or};
@@ -64,7 +62,7 @@ fn made_with(made: &Made, w: Words, set: Set<'_>) -> Seen {
             .map(|line| listing.question(set.search, line))
             .collect(),
         copy: listing.copied(),
-        numbers: listing.numbers,
+        numbers: listing.news.numbers,
         is_plain: listing.is_plain,
     }
 }

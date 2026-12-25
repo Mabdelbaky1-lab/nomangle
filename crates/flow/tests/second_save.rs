@@ -56,7 +56,7 @@ fn new_columns_go_in(outcome: &Outcome) -> Vec<Answer> {
 
 fn say(seen: Seen<'_>) -> Said {
     let list = Listing::new(Words(Lang::En), seen.facts, seen.asks, false);
-    let numbers = list.numbers;
+    let numbers = list.news.numbers;
     let page = list.page(false, "");
     let mut buttons = page.buttons.iter();
     let new = seen.outcome.csv.as_deref();

@@ -1,4 +1,5 @@
 //! What every page must be, whoever has made it: complete, without a hole, and possible to use with the keyboard alone.
+#![allow(dead_code)] // every test file uses other parts of it
 
 use std::collections::HashSet;
 

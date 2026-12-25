@@ -4,13 +4,13 @@
 #[path = "../../../core/tests/common/mod.rs"]
 pub mod common;
 #[path = "../../../core/tests/excel/mod.rs"]
-mod excel;
+pub mod excel;
 
 use std::collections::BTreeSet;
 
 use nomangle_core::*;
 use nomangle_flow::asking::{Ask, asks};
-use nomangle_flow::compared::Compared;
+use nomangle_flow::compared::{Compared, Differences};
 use nomangle_flow::facts::{Facts, OnDisk};
 use nomangle_flow::folder::Rows;
 use nomangle_flow::order::RowOrder;
@@ -175,7 +175,8 @@ impl Read<'_> {
     }
 
     pub fn look<T>(&self, outcome: &Outcome, look: impl FnOnce(Seen<'_>) -> T) -> T {
-        let compared = Compared::new(self.review, outcome, self.disk);
+        let differences = Differences::new(self.review, outcome, self.disk);
+        let compared = Compared::new(self.review, outcome, self.disk, &differences);
         let new = outcome.csv.as_ref();
         look(Seen {
             outcome,

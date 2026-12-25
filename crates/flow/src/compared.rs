@@ -1,6 +1,6 @@
 //! One save of the workbook, compared with the CSV on the disk by the real engine. From here the list and the questions get their [`Facts`].
 //!
-//! The way of a save: `Review::new` and `Review::result` read the workbook, [`Compared`] puts it beside the disk, `asking::asks` finds the questions, and
+//! The way of a save: `Review::new` and `Review::result` read the workbook, [`Differences`] puts it beside the disk, `asking::asks` finds the questions, and
 //! `listing::Listing` makes the window. When it is written, [`Compared::rows`] is kept beside the new CSV, for the next save.
 
 use nomangle_core::{
@@ -13,29 +13,48 @@ use crate::folder::Rows;
 use crate::names::sha256;
 use crate::order::RowOrder;
 
-pub struct Compared<'a> {
-    review: &'a Review,
-    outcome: &'a Outcome,
-    disk: &'a OnDisk<'a>,
-    names: Names<'a>,
+/// What the new CSV would change in the one on the disk. To find it, every row of both is read, so it is kept as long as its outcome.
+pub struct Differences {
     since: Since,
     changed: Vec<(Named, Change)>,
     sums: Vec<ColumnSummary>,
 }
 
-impl<'a> Compared<'a> {
+impl Differences {
     /// `outcome`: of this review. `disk`: the CSV that was opened, or what we have written since then.
-    pub fn new(review: &'a Review, outcome: &'a Outcome, disk: &'a OnDisk<'a>) -> Compared<'a> {
+    pub fn new(review: &Review, outcome: &Outcome, disk: &OnDisk<'_>) -> Differences {
         let standing = disk.standing();
         let changed = listed(review, outcome, &standing);
+        Differences {
+            since: since(&standing, &review.standing(outcome), outcome.open > 0),
+            sums: sums(&changed),
+            changed,
+        }
+    }
+}
+
+pub struct Compared<'a> {
+    review: &'a Review,
+    outcome: &'a Outcome,
+    disk: &'a OnDisk<'a>,
+    names: Names<'a>,
+    differences: &'a Differences,
+}
+
+impl<'a> Compared<'a> {
+    /// All four belong together.
+    pub fn new(
+        review: &'a Review,
+        outcome: &'a Outcome,
+        disk: &'a OnDisk<'a>,
+        differences: &'a Differences,
+    ) -> Compared<'a> {
         Compared {
             review,
             outcome,
             disk,
             names: Names::new(review, outcome),
-            since: since(&standing, &review.standing(outcome), outcome.open > 0),
-            sums: sums(&changed),
-            changed,
+            differences,
         }
     }
 
@@ -50,9 +69,9 @@ impl<'a> Compared<'a> {
             name: called.or(key),
             disk: self.disk,
             outcome: self.outcome,
-            since: &self.since,
-            changed: &self.changed,
-            sums: &self.sums,
+            since: &self.differences.since,
+            changed: &self.differences.changed,
+            sums: &self.differences.sums,
             order,
         }
     }

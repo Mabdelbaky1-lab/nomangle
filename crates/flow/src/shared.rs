@@ -42,6 +42,8 @@ pub struct Settings {
     pub language: Option<Lang>,
     /// Where our window stood last time.
     pub place: Option<Place>,
+    /// This person has seen a list of changes before, so it needs no explanation any more.
+    pub knows_the_list: bool,
 }
 
 /// One line of the log: the state, and then only `word=number` or `word=code`. There is no room in it for a name or a value, so a person can send the log

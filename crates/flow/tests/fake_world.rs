@@ -2,7 +2,6 @@
 //!
 //! Two witnesses: file 13 of the engine, which was made with the reference program, and what a real Windows answered when it was asked.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod fake;
 
 use std::path::Path;

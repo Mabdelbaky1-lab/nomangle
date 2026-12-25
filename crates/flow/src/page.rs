@@ -33,6 +33,7 @@ pub mod id {
     pub const LICENCES: u16 = 26;
     pub const FORGET: u16 = 27; // "Delete the copies of this file"
     pub const ANSWER: u16 = 30; // 30 to 39: the answers of a question, from the top
+    pub const LAST_ANSWER: u16 = 39;
     pub const LINK: u16 = 40; // 40 to 49: the links in the sentences. Each one means the same in every window
     pub const DECIDE: u16 = LINK; // the first question that is still open
     pub const ORDER: u16 = LINK + 1; // the rows in the new order, or in the old one again
@@ -249,6 +250,24 @@ pub struct List {
     pub rows: Vec<Row>,
     pub selected: Option<usize>,
     pub search: Option<String>, // the grey text of the search box, None: no box
+}
+
+impl List {
+    pub fn copied(&self) -> String {
+        copied(&self.columns, self.rows.iter().cloned())
+    }
+}
+
+/// A list for the clipboard: tabs between the cells, CR LF behind each line. A sheet of Excel takes it like that.
+pub fn copied(columns: &[Column], rows: impl Iterator<Item = Row>) -> String {
+    let titles: Vec<&str> = columns.iter().map(|column| &*column.title).collect();
+    let mut table = titles.join("\t") + "\r\n";
+    for row in rows {
+        let cells: Vec<&str> = row.cells.iter().map(Cell::all).collect();
+        table += &cells.join("\t");
+        table += "\r\n";
+    }
+    table
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]

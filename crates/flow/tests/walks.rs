@@ -1,9 +1,7 @@
 //! Three people at work. What they have saved in Excel (`data/walks.jsonl.gz`) goes through the real engine into the list, the questions and the new CSV.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod fake;
 mod real;
-#[allow(dead_code)]
 mod work;
 
 use std::rc::Rc;
@@ -79,7 +77,7 @@ struct Said {
 
 fn say(seen: Seen<'_>) -> Said {
     let list = Listing::new(Words(Lang::En), seen.facts, seen.asks, false);
-    let numbers = list.numbers;
+    let numbers = list.news.numbers;
     let page = list.page(false, "");
     let sums = page.lines.iter().filter(|line| line.tone == Tone::Strong);
     Said {

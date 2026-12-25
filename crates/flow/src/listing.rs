@@ -11,7 +11,9 @@ use crate::facts::Facts;
 use crate::lines::{Entry, Group, entries};
 use crate::numbers::Numbers;
 use crate::order::{Moved, RowOrder};
-use crate::page::{Button, Cell, Column, ColumnKind, List, Page, Row, RowKind, Text, Tone, id};
+use crate::page::{
+    self, Button, Cell, Column, ColumnKind, List, Page, Row, RowKind, Text, Tone, id,
+};
 use crate::pages::{always, harmless};
 use crate::texts::{Words, isolated, number, shown};
 
@@ -27,10 +29,65 @@ pub struct Listing {
     headings: Vec<(Group, String)>,
     entries: Vec<Entry>,
     shown: Shown,
-    /// What the main button writes.
-    pub numbers: Numbers,
+    pub news: News,
     /// Nothing in it needs a person. Only then may it be written without a click, when the box is ticked and the CSV on the disk is ours.
     pub is_plain: bool,
+}
+
+/// What is new in one save. The headline, the main button and the question of a window that closes say the same.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct News {
+    pub numbers: Numbers,
+    /// What stands in another order than in the file.
+    pub moved: Option<Moved>,
+    /// So many questions are open.
+    pub asks: usize,
+    /// Every difference has its line, and nothing that is written already would go back by itself. Without that nothing is ever written.
+    pub is_right: bool,
+}
+
+impl News {
+    fn of(facts: &Facts<'_>, numbers: Numbers, asks: usize) -> News {
+        News {
+            numbers,
+            moved: facts.moved(),
+            asks,
+            is_right: facts.outcome.csv.is_some()
+                && facts.are_complete()
+                && !facts.since.takes_back,
+        }
+    }
+
+    /// Nothing is new but an order.
+    pub fn only_moved(&self) -> Option<Moved> {
+        let is_empty = self.numbers.all() == 0 && self.asks == 0;
+        self.moved.filter(|_| is_empty)
+    }
+
+    pub fn can_be_written(&self) -> bool {
+        self.is_right && (self.numbers.all() > 0 || self.only_moved().is_some())
+    }
+
+    /// The parts of the headline.
+    pub fn parts(&self, w: Words) -> Vec<String> {
+        let mut parts = self.numbers.parts(w);
+        match self.only_moved() {
+            Some(Moved::Rows) => parts.push(w.t("part.order", &[])),
+            Some(Moved::Columns) => parts.push(w.t("part.order-columns", &[])),
+            None if self.asks == 0 => {}
+            None => parts.push(w.n("part.asks", self.asks)),
+        }
+        parts
+    }
+
+    /// The main button. It says how much it writes, and it is grey when nothing may be written.
+    pub fn button(&self, w: Words) -> Button {
+        let label = match self.only_moved() {
+            Some(_) => w.t("changed.write.order", &[]),
+            None => w.n("changed.write", self.numbers.all()),
+        };
+        Button::new(id::MAIN, label).when(self.can_be_written())
+    }
 }
 
 /// One line of the window.
@@ -50,18 +107,18 @@ impl Listing {
             notes: entries.iter().any(|entry| !entry.cells[5].text.is_empty()),
         };
         let needs_a_look = entries.iter().any(|entry| entry.group == Group::First);
+        let news = News::of(facts, numbers, asks.len());
         Listing {
             w,
-            page: around(w, facts, asks, numbers, shown, is_first),
+            page: around(w, facts, news, shown, is_first),
             columns: shown.columns(w, facts),
             headings: headings(w, &entries, asks.len(), numbers),
             entries,
             shown,
-            numbers,
-            is_plain: facts.are_complete()
+            news,
+            is_plain: news.can_be_written()
                 && asks.is_empty()
                 && facts.outcome.warnings.is_empty()
-                && !facts.since.takes_back
                 && !needs_a_look,
         }
     }
@@ -92,18 +149,10 @@ impl Listing {
         }
     }
 
-    /// The whole list for the clipboard, also when only a part of it is found: tabs between the cells, CR LF behind each line, and no signs for the
-    /// direction.
+    /// The whole list for the clipboard, also when only a part of it is found.
     pub fn copied(&self) -> String {
-        let titles: Vec<&str> = self.columns.iter().map(|column| &*column.title).collect();
-        let mut table = titles.join("\t") + "\r\n";
-        for line in self.seen("") {
-            let row = self.row(&line);
-            let cells: Vec<&str> = row.cells.iter().map(Cell::all).collect();
-            table += &cells.join("\t");
-            table += "\r\n";
-        }
-        table
+        let rows = self.seen("");
+        page::copied(&self.columns, rows.iter().map(|line| self.row(line)))
     }
 
     /// The lines that hold this text, each group under its heading.
@@ -162,34 +211,12 @@ fn headings(w: Words, entries: &[Entry], asks: usize, numbers: Numbers) -> Vec<(
 }
 
 /// Everything around the list.
-fn around(
-    w: Words,
-    facts: &Facts<'_>,
-    asks: &[Ask<'_>],
-    numbers: Numbers,
-    shown: Shown,
-    is_first: bool,
-) -> Page {
+fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool) -> Page {
+    let numbers = news.numbers;
     let is_long = numbers.cells > FEW;
-    let moved = facts.moved();
-    let only_moved = moved.filter(|_| numbers.all() == 0 && asks.is_empty());
-    let mut parts = numbers.parts(w);
-    match only_moved {
-        Some(Moved::Rows) => parts.push(w.t("part.order", &[])),
-        Some(Moved::Columns) => parts.push(w.t("part.order-columns", &[])),
-        None if asks.is_empty() => {}
-        None => parts.push(w.n("part.asks", asks.len())),
-    }
-    let write = match only_moved {
-        Some(_) => w.t("changed.write.order", &[]),
-        None => w.n("changed.write", numbers.all()),
-    };
-    let can_be_written = facts.outcome.csv.is_some()
-        && facts.are_complete()
-        && !facts.since.takes_back
-        && (numbers.all() > 0 || only_moved.is_some());
+    let parts = news.parts(w);
 
-    let mut lines = vec![first_line(w, facts, asks)];
+    let mut lines = vec![first_line(w, facts, news.asks)];
     lines.extend(order_line(w, facts));
     lines.extend(facts.outcome.warnings.iter().map(|one| notice(w, one)));
     lines.extend(sums(w, facts, is_long));
@@ -197,16 +224,16 @@ fn around(
     let mut small = vec![w.s("changed.form", &[("form", &facts.shape.said(w))])];
     small.extend(facts.outcome.notes.iter().map(|one| notice(w, one)));
     small.extend(is_first.then(|| w.s("note.look", &[])));
-    if only_moved.is_none() {
+    if news.only_moved().is_none() {
         // stands at the other end of the line
         small.push(Text::all_link(w.t("b.copy", &[]), id::COPY));
     }
     Page {
         name: match () {
             () if facts.since.takes_back => "back",
-            () if !asks.is_empty() => "unclear",
+            () if news.asks > 0 => "unclear",
             () if is_long => "changed-300",
-            () if moved.is_some() || facts.outcome.moved > 0 => "sorted",
+            () if news.moved.is_some() || facts.outcome.moved > 0 => "sorted",
             () if numbers.columns_in + numbers.columns_out > 0 => "columns",
             () => "changed-3",
         },
@@ -216,20 +243,17 @@ fn around(
         aloud: Some(w.head_aloud(&parts)),
         lines,
         small,
-        buttons: vec![
-            Button::new(id::MAIN, write).when(can_be_written),
-            harmless(w, "b.later"),
-        ],
+        buttons: vec![news.button(w), harmless(w, "b.later")],
         main: Some(id::MAIN),
         close: id::HARMLESS,
         ..Page::default()
     }
 }
 
-fn first_line(w: Words, facts: &Facts<'_>, asks: &[Ask<'_>]) -> Text {
+fn first_line(w: Words, facts: &Facts<'_>, asks: usize) -> Text {
     if facts.since.takes_back {
         w.s("changed.back", &[])
-    } else if asks.is_empty() {
+    } else if asks == 0 {
         w.s("changed.body", &[])
     } else {
         w.link("changed.asks", &[], id::DECIDE)

@@ -1,9 +1,7 @@
 //! From a path to a table: what the file says about its alphabet, what a person has to say, and what happens in between. The reasons why a file cannot be
 //! opened stand in `terminal.rs`, for `check` says them all.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod fake;
-#[allow(dead_code)]
 mod work;
 
 use std::path::Path;

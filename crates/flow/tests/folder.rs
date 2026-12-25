@@ -3,9 +3,7 @@
 //!
 //! The engine has no part in it, so a workbook is any text here.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod fake;
-#[allow(dead_code)]
 mod work;
 
 use std::path::Path;
@@ -1176,6 +1174,7 @@ fn settings_are_kept_and_damage_counts_as_empty() {
         let both = Settings {
             language: Some(Lang::Ar),
             place: Some(place),
+            knows_the_list: false,
         };
         assert_eq!(home.settings(), both, "one does not forget the other");
 

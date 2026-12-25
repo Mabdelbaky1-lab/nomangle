@@ -9,7 +9,7 @@ use std::io;
 use std::mem;
 use std::path::{Path, PathBuf};
 
-use nomangle_core::{Alphabet, ColName, Desk, Disk, Note, RULES, Remembered, State, Stop};
+use nomangle_core::{Alphabet, ColName, Desk, Disk, Note, RULES, Remembered, State, Stop, Table};
 use serde::{Deserialize, Serialize};
 
 use crate::names::{name_of, sha256};
@@ -199,14 +199,14 @@ impl Folder {
     /// Brings one of [`Folder::versions`] back, or the newest one. The open workbook still has the changes, so they are not written any more.
     pub fn undo<W: World>(&mut self, world: &W, which: Option<usize>) -> Result<bool, Stopped> {
         let is_back = self.at_desk(world, Did::Back, |desk, about| desk.undo(which, about))?;
-        self.forget_what_was_written(world);
+        self.note_written(world, false);
         Ok(is_back)
     }
 
     /// After `CsvLost` and `CheckAfter`, and only when the person asks for it.
     pub fn put_back<W: World>(&mut self, world: &W) -> Result<bool, Stopped> {
         let is_back = self.at_desk(world, Did::Back, |desk, about| desk.put_back(about))?;
-        self.forget_what_was_written(world);
+        self.note_written(world, false);
         Ok(is_back)
     }
 
@@ -326,6 +326,20 @@ impl Folder {
         Own(world).keep_json(&self.path.join(rows_name(&rows.sha256)), rows)
     }
 
+    /// Which rows the CSV with these bytes has. `note`: of the one that was opened. `None`: somebody else has written it.
+    pub(crate) fn rows_of<W: World>(
+        &self,
+        world: &W,
+        note: &Note,
+        csv: &[u8],
+    ) -> Result<Option<Rows>, NotKept> {
+        let sha = sha256(csv);
+        match sha == note.sha256 {
+            true => Ok(Some(Rows::opened(note))),
+            false => self.rows(world, &sha, &note.sha256),
+        }
+    }
+
     /// Which rows the CSV with this sha256 has, when it was written from the CSV `opened`. `None`: nobody knows it. Then somebody else has changed the CSV,
     /// also when that was us on an earlier day.
     pub fn rows<W: World>(
@@ -366,10 +380,15 @@ impl Folder {
             return Ok(Old::InExcel);
         }
         let data = Own(world).or_why(world.read(&path), &path)?;
-        Ok(match self.made(&data) || self.is_all_written(&data) {
+        Ok(match self.has_nothing_new(&data) {
             true => Old::NothingNew,
             false => Old::Perhaps(data),
         })
+    }
+
+    /// Nobody has saved this workbook, or everything in it stands in the CSV. `false` can also mean that nobody has looked yet.
+    pub(crate) fn has_nothing_new(&self, workbook: &[u8]) -> bool {
+        self.made(workbook) || self.is_all_written(workbook)
     }
 
     /// With these bytes the workbook is as we made it, so nobody has saved it yet.
@@ -379,12 +398,18 @@ impl Folder {
     }
 
     fn is_all_written(&self, workbook: &[u8]) -> bool {
-        let seen = self
-            .card
-            .workbook
-            .as_ref()
-            .and_then(|ours| ours.read.as_ref());
-        seen.is_some_and(|seen| seen.all_written && seen.sha256 == sha256(workbook))
+        let seen = self.last_read();
+        seen.is_some_and(|seen| seen.all_written) && self.has_seen(workbook)
+    }
+
+    /// The workbook had these bytes when it was compared the last time.
+    pub(crate) fn has_seen(&self, workbook: &[u8]) -> bool {
+        let seen = self.last_read();
+        seen.is_some_and(|seen| seen.sha256 == sha256(workbook))
+    }
+
+    fn last_read(&self) -> Option<&Seen> {
+        self.card.workbook.as_ref()?.read.as_ref()
     }
 
     /// The workbook with these bytes was read. `all_written`: everything that stands in it stands in the CSV too.
@@ -398,16 +423,13 @@ impl Folder {
         );
     }
 
-    fn forget_what_was_written<W: World>(&mut self, world: &W) {
-        let ours = self.card.workbook.as_ref();
-        let read = ours.and_then(|ours| ours.read.clone());
-        self.note_read(
-            world,
-            read.map(|seen| Seen {
-                all_written: false,
-                ..seen
-            }),
-        );
+    /// The CSV has changed, and the workbook has not: does everything that stands in it stand in the CSV too?
+    pub(crate) fn note_written<W: World>(&mut self, world: &W, all_written: bool) {
+        let read = self.last_read().cloned().map(|seen| Seen {
+            all_written,
+            ..seen
+        });
+        self.note_read(world, read);
     }
 
     fn note_read<W: World>(&mut self, world: &W, read: Option<Seen>) {
@@ -606,6 +628,21 @@ impl Rows {
             columns,
         }
     }
+
+    /// Do they belong to this CSV, row for row and column for column? `opened`: the one that they come from. The file with the numbers can be damaged, and
+    /// one wrong number would fill the memory or point to a row that is not there.
+    pub fn fit(&self, table: &Table, opened: &Note) -> bool {
+        let mut counts = self.lines.iter().map(|(_, count)| *count);
+        let all = counts.try_fold(0, usize::checked_add);
+        let is_there = |(first, count): &(Option<usize>, usize)| {
+            let end = first.unwrap_or_default().checked_add(*count);
+            first.is_none() || end.is_some_and(|end| end <= opened.rows)
+        };
+        all == Some(table.rows.len())
+            && self.columns.len() == table.width
+            && self.lines.iter().all(is_there)
+    }
+
     pub fn lines(&self) -> Vec<Option<usize>> {
         self.lines
             .iter()

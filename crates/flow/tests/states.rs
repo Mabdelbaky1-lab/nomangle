@@ -1,12 +1,8 @@
 //! What happens after what: the tables of the design, line by line. Here are the windows before a CSV is open.
 
-#[allow(dead_code)] // every test file uses other parts of it
 mod checks;
-#[allow(dead_code)]
 mod fake;
-#[allow(dead_code)]
 mod window;
-#[allow(dead_code)]
 mod work;
 
 use std::path::Path;
@@ -422,8 +418,16 @@ fn undo_asks_which_version_and_brings_it_back() {
     window.press(id::SHOW_IN_FOLDER);
     assert_eq!(window.acts, [Act::ShowInFolder(CSV.into())]);
 
-    // this step can be taken back too, at once
+    // this step can be taken back too. It writes, so it asks like the first one, and the version from a moment ago is chosen
     window.press(id::UNDO);
+    assert_eq!((window.page.name, window.page.chosen), ("undo", 0));
+    let newest = unframed(&window.page.choices[0].text);
+    assert_eq!(
+        newest,
+        "Today at 11:00, before an earlier version was brought back"
+    );
+    assert_eq!(pc.read(CSV).unwrap(), ONE, "nothing is written by a link");
+    window.press(id::MAIN);
     assert_eq!(pc.read(CSV).unwrap(), THREE);
     assert_eq!(
         window.headline(),
@@ -501,7 +505,8 @@ fn undo_says_in_the_same_window_why_it_was_not_possible() {
 
     pc.write(CSV, FOREIGN);
     window.press(id::UNDO);
-    assert_eq!(window.page.name, "undone");
+    window.press(id::MAIN);
+    assert_eq!(window.page.name, "undo");
     let said = window.lines().split_off(1);
     let newer = "products.csv was changed after NoMangle wrote it, so nothing was brought back.";
     assert_eq!(said[0], newer);
@@ -641,8 +646,9 @@ fn after_the_worst_ends_the_old_file_comes_back() {
     );
     assert_eq!(pc.read(CSV).unwrap(), THREE);
 
-    pc.after("swap products.csv", |pc| pc.write(CSV, FOREIGN));
     window.press(id::UNDO);
+    pc.after("swap products.csv", |pc| pc.write(CSV, FOREIGN));
+    window.press(id::MAIN);
     assert_eq!(window.page.name, "check-after");
     window.press(id::MAIN);
     assert_eq!(window.page.name, "undone");

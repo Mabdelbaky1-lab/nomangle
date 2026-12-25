@@ -165,7 +165,8 @@ impl<W: World> Home<'_, W> {
 
     /// A new workbook for this CSV. The old one goes out of its way: into `workbooks\` when somebody has saved in it, else for good.
     ///
-    /// -> its path. True: a workbook was found that nobody knows any more, because `file.json` cannot be read. It lies in `workbooks\` now.
+    /// -> its path. True: the old one lies in `workbooks\` now without anybody having been asked, because one of our own files is damaged and nobody can say
+    /// what is new in it.
     pub fn open(
         &self,
         folder: &mut Folder,
@@ -176,14 +177,16 @@ impl<W: World> Home<'_, W> {
         let is_known = Folder::read(self.0, &folder.path)?.is_some();
         folder.load(self.0)?;
         own.make_folder(&folder.path)?;
-        self.clear(folder)?;
+        let is_put_away = self.clear(folder)?;
+        let is_lost = is_put_away && folder.opened(self.0)?.is_none();
         let is_found = has_a_past && !is_known && self.clear_unknown(folder)?;
         own.remove(&folder.path.join(ANSWERS))?;
         own.keep(&folder.path.join(ORIGINAL), fresh.data)?;
         own.keep_json(&folder.path.join(NOTE), fresh.note)?;
         folder.begin(self.0, fresh.data)?;
         folder.card.opened = self.0.now();
-        Ok((self.place_workbook(folder, fresh.workbook)?, is_found))
+        let path = self.place_workbook(folder, fresh.workbook)?;
+        Ok((path, is_lost || is_found))
     }
 
     fn place_workbook(&self, folder: &mut Folder, data: &[u8]) -> Result<PathBuf, NotKept> {
@@ -224,22 +227,25 @@ impl<W: World> Home<'_, W> {
         }
     }
 
-    fn clear(&self, folder: &Folder) -> Result<(), NoWorkbook> {
+    /// True: somebody has saved in it, so it lies in `workbooks\` now.
+    fn clear(&self, folder: &Folder) -> Result<bool, NoWorkbook> {
         let Some(path) = folder.workbook(self.0) else {
-            return Ok(());
+            return Ok(false);
         };
         let own = Own(self.0);
         let data = own.or_why(self.0.read(&path), &path)?;
-        let cleared = match folder.made(&data) {
-            true => own.remove(&path),
-            false => self.put_away(folder, &path),
+        let is_saved = !folder.made(&data);
+        let cleared = match is_saved {
+            true => self.put_away(folder, &path),
+            false => own.remove(&path),
         };
-        cleared.map_err(
-            |why| match why.trouble == Trouble::InUse && why.path == path {
-                true => NoWorkbook::InExcel,
-                false => why.into(),
-            },
-        )
+        match cleared {
+            Ok(()) => Ok(is_saved),
+            Err(why) if why.trouble == Trouble::InUse && why.path == path => {
+                Err(NoWorkbook::InExcel)
+            }
+            Err(why) => Err(why.into()),
+        }
     }
 
     /// `file.json` is damaged, so nobody knows which workbook belongs to this folder. One with the name that it would have is most likely the one, and
@@ -311,6 +317,25 @@ impl<W: World> Home<'_, W> {
         second
     }
 
+    /// Where a second file would stand if it was written now, for the window that offers it. True: in our folder.
+    ///
+    /// Nothing is made here, so another program can still take the name. [`Home::second`] takes the next free one then.
+    pub fn second_name(&self, csv: &Path, w: Words) -> (PathBuf, bool) {
+        // when our folders cannot be read now, `second` will say so
+        let known = self.folders().unwrap_or_default();
+        let is_there = |folder: &&Path| self.0.names(folder).is_ok();
+        let beside = csv.parent().filter(is_there);
+        let folder = beside.map_or_else(|| self.0.home(), Path::to_path_buf);
+        let mut number = 1;
+        loop {
+            let path = folder.join(names::second(w, csv, number));
+            if !self.0.there(&path) && is_new(&known, &path) {
+                return (path, beside.is_none());
+            }
+            number += 1;
+        }
+    }
+
     fn place_second(&self, csv: &Path, w: Words, data: &[u8]) -> Result<PathBuf, NotKept> {
         let known = self.folders()?;
         let place_in = |folder: &Path| {
@@ -321,9 +346,7 @@ impl<W: World> Home<'_, W> {
                 self.0.pass_mark(csv, &temp);
                 own.move_to_free(&temp, |number| {
                     let path = folder.join(names::second(w, csv, number));
-                    // a CSV that had this name before has its own versions, and they are not mixed with those of this one
-                    let is_new = known.iter().all(|known| !known.is_for(&path));
-                    is_new.then_some(path)
+                    is_new(&known, &path).then_some(path)
                 })
             });
             if placed.is_err() {
@@ -545,6 +568,11 @@ impl<W: World> Home<'_, W> {
     pub(crate) fn path(&self, name: &str) -> PathBuf {
         self.0.home().join(name)
     }
+}
+
+/// A CSV that had this name before has its own versions, and they are not mixed with those of another one.
+fn is_new(known: &[Folder], csv: &Path) -> bool {
+    !known.iter().any(|folder| folder.is_for(csv))
 }
 
 fn in_order(mut folders: Vec<Folder>) -> Vec<Folder> {

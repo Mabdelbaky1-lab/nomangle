@@ -1,4 +1,5 @@
 //! What the session does with a CSV and its folder, without the engine: opening, saving in Excel, writing. A workbook is any text here.
+#![allow(dead_code)] // every test file uses other parts of it
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
