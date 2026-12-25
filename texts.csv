@@ -84,6 +84,7 @@ part.columns-out.two,,حُذف عمودان,a part of the headline
 part.columns-out.few,,حُذفت {n} أعمدة,a part of the headline
 part.columns-out.many,,حُذف {n} عمودًا,a part of the headline
 part.columns-out.other,{n} columns removed,حُذف {n} عمود,a part of the headline
+part.order,rows in a new order,الصفوف بترتيب جديد,"the headline when nothing but the order is new, and the person wants to write it"
 changed.body,Nothing is written yet. Everything else in the file stays exactly as it is.,لم يُحفظ شيء في ملف CSV بعد. وكل ما عدا هذه التغييرات يبقى فيه كما هو تمامًا.,"list of changes, under the headline"
 changed.asks,Nothing is written yet. What is not clear stays as it was until you decide. <a>Decide now</a>,لم يُحفظ شيء في ملف CSV بعد. وما لم يتضح يبقى كما كان حتى تقرّر. <a>قرّر الآن</a>,"list of changes, under the headline, when there are questions"
 changed.sorted,You sorted the list by {col}. The file keeps its old order. <a>Write the new order too</a>,رتّبت القائمة حسب {col}، لكن الملف يبقى بترتيبه القديم. <a>حفظ الترتيب الجديد أيضًا</a>,list of changes; extra 1
@@ -319,6 +320,7 @@ written.goon,"You can go on in Excel. Save again, and the next changes appear he
 written.asks,Questions still open: {n}. There the file stays as it was.,أسئلة لم تُحسم بعد: {n}. وبقي الملف في مواضعها كما كان.,"after writing, when questions are open"
 conflict.head,{file} was changed in the meantime,تغيّر الملف {file} في هذه الأثناء,"somebody else changed the file, headline"
 conflict.body,"Another person or program wrote into the CSV at {clock}. {app} has written nothing, so both versions are still there.",عدّل شخص أو برنامج آخر ملف CSV عند الساعة {clock}. لم يحفظ {app} شيئًا فيه، فالنسختان موجودتان.,somebody else changed the file
+conflict.body.day,"Another person or program wrote into the CSV {time}. {app} has written nothing, so both versions are still there.",عدّل شخص أو برنامج آخر ملف CSV {time}. لم يحفظ {app} شيئًا فيه، فالنسختان موجودتان.,"somebody else changed the file, when it was not today; {time} is like ""yesterday at 16:48"""
 conflict.second,Save my version as a second file,حفظ نسختي في ملف ثانٍ,first answer
 conflict.second.note,"{newfile}, in the same folder",{newfile}، في المجلد نفسه,first answer
 conflict.second.ours,"{newfile}, in the folder of {app}. The folder of the CSV is not there any more.",{newfile}، في مجلد {app}، فلم يعد مجلد ملف CSV موجودًا.,"first answer, when the folder of the CSV is gone too"
@@ -389,6 +391,7 @@ no.sheet-empty,The sheet is empty. {app} does not empty a CSV.,الورقة فا
 no.sheet-unknown,{app} cannot find the list in the Excel file any more. No sheet has exactly the titles of the CSV.,لم يعد {app} يجد القائمة في ملف إكسل، فلا توجد ورقة عناوينها مطابقة لعناوين ملف CSV.,writing was not possible
 no.marks-broken,The marks that {app} put into the Excel file do not fit together any more ({detail}).,العلامات التي وضعها {app} في ملف إكسل لم تعد متطابقة ({detail}).,writing was not possible
 no.column-deleted,The column {col} is missing. {app} never removes a column. Bring it back with Ctrl+Z and save again.,العمود {col} غير موجود، و{app} لا يحذف أي عمود. أعده بالضغط على Ctrl+Z ثم احفظ.,writing was not possible
+no.columns-deleted,These columns are missing: {col}. {app} never removes a column. Bring them back with Ctrl+Z and save again.,هذه الأعمدة غير موجودة: {col}. لا يحذف {app} أي عمود. أعدها بالضغط على Ctrl+Z ثم احفظ.,writing was not possible; takes the place of no.column-deleted when more than one is missing
 no.column-moved,The columns are in a new order. Bring back the old order and save again.,تغيّر ترتيب الأعمدة. أعد الترتيب القديم ثم احفظ.,writing was not possible
 no.check-failed,The check before writing found a difference that {app} cannot explain. Please report it.,وجد الفحص قبل الحفظ فرقًا لا يستطيع {app} تفسيره. نرجو إبلاغنا به.,writing was not possible
 no.readonly,"The CSV is write-protected, or Windows does not let you change it.",ملف CSV للقراءة فقط، أو لا يسمح لك ويندوز بتعديله.,writing was not possible; from Windows
