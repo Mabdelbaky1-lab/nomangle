@@ -254,13 +254,16 @@ mod tests {
             wanted.sort_unstable();
             found.sort_unstable();
             assert_eq!(found, wanted, "{} {lang:?}", page.name);
-            let speaks = |button: &Push| matches!(button.does, Does::Speak(other) if other != lang);
-            assert_eq!(
-                sheet.buttons.iter().any(speaks),
-                page.language.is_some(),
-                "{}",
-                page.name
-            );
+            let speaks = sheet.buttons.iter().map(|button| button.does);
+            let speaks: Vec<Does> = speaks
+                .filter(|does| matches!(does, Does::Speak(_)))
+                .collect();
+            let others = Lang::ALL.into_iter().filter(|other| *other != lang);
+            let others: Vec<Does> = match page.language {
+                Some(_) => others.map(Does::Speak).collect(),
+                None => vec![],
+            };
+            assert_eq!(speaks, others, "{} {lang:?}", page.name);
         }
     }
 
@@ -274,10 +277,10 @@ mod tests {
             buttons.retain(|button| matches!(button.does, Does::GoTo(_)));
             buttons
         };
-        let does = |from| -> Vec<Does> { parts(from).iter().map(|part| part.does).collect() };
-        assert_eq!(does(0), [Does::GoTo(12)]);
-        assert_eq!(does(12), [Does::GoTo(0), Does::GoTo(24)]);
-        assert_eq!(does(24), [Does::GoTo(12)]);
+        let does = |parts: Vec<Push>| -> Vec<Does> { parts.iter().map(|part| part.does).collect() };
+        assert_eq!(does(parts(0)), [Does::GoTo(12)]);
+        assert_eq!(does(parts(12)), [Does::GoTo(0), Does::GoTo(24)]);
+        assert_eq!(does(parts(24)), [Does::GoTo(12)]);
         assert!(parts(0)[0].text.contains("13\u{2013}24 / 30"));
         assert!(parts(12)[1].text.contains("25\u{2013}30 / 30"));
         let lines = |from| {
@@ -285,6 +288,11 @@ mod tests {
             text.lines().count() - page.lines.len()
         };
         assert_eq!((lines(0), lines(24)), (12, 6));
+        page.list.as_mut().unwrap().rows.truncate(24);
+        assert_eq!(
+            does(parts_of_the_list(&page, 12).collect()),
+            [Does::GoTo(0)]
+        );
     }
 
     #[test]
@@ -296,6 +304,37 @@ mod tests {
         assert!(!sheet.text.contains(&rows[0].cells[0].text), "only once");
         let alphabet = Sheet::of(&samples::page("alphabet", Lang::En).unwrap(), Lang::En, 0);
         assert_eq!((alphabet.choices.len(), alphabet.chosen), (3, Some(0)));
+    }
+
+    #[test]
+    fn the_chosen_file_is_marked_only_in_its_part_of_the_list() {
+        let mut page = samples::page("home", Lang::En).unwrap();
+        let list = page.list.as_mut().unwrap();
+        list.rows = list.rows.iter().cloned().cycle().take(30).collect();
+        list.selected = Some(14);
+        let chosen = |from| Sheet::of(&page, Lang::En, from).chosen;
+        assert_eq!([chosen(0), chosen(12), chosen(24)], [None, Some(2), None]);
+    }
+
+    #[test]
+    fn a_title_in_the_list_cannot_be_chosen() {
+        let page = samples::page("unclear", Lang::En).unwrap();
+        let list = page.list.as_ref().unwrap();
+        assert!(list.selected.is_some() && list.rows[0].kind == RowKind::Group);
+        let sheet = Sheet::of(&page, Lang::En, 0);
+        assert_eq!((sheet.choices.len(), sheet.chosen), (0, None));
+    }
+
+    #[test]
+    fn a_line_shows_that_it_is_not_clear_and_where_a_value_ends() {
+        let line = |kind| {
+            let cells = vec![Cell::value("14-5"), Cell::ours("(empty)")];
+            line_of(&Row { kind, cells })
+        };
+        let usual = format!("{}  |  (empty)", isolated("14-5"));
+        assert_eq!(line(RowKind::Plain), usual);
+        assert_eq!(line(RowKind::Unclear), format!("\u{26a0} {usual}"));
+        assert_ne!(isolated("14-5"), "14-5", "this test cannot fail");
     }
 
     #[test]
