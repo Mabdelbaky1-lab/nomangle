@@ -1,0 +1,295 @@
+//! The window with the controls that a real Windows makes.
+
+use std::thread;
+
+use nomangle_flow::page::{NAMES, id};
+use nomangle_flow::samples;
+
+use super::*;
+use crate::kit::list;
+use crate::kit::parts::{Kind, wanted};
+use crate::kit::win32::{send_text, send_to, style_of};
+use crate::testing::Patience;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+
+/// One window, and what the person does in it.
+struct Stage {
+    window: Rc<Window>,
+    said: Rc<RefCell<Vec<Event>>>,
+    _patience: Patience,
+}
+
+impl Stage {
+    fn new(lang: Lang) -> Stage {
+        let said: Rc<RefCell<Vec<Event>>> = Rc::default();
+        let known = said.clone();
+        let out = move |said| match said {
+            Said::Event(Event::Look) => {} // the window is in front, and that depends on what else happens on this PC
+            Said::Event(event) => known.borrow_mut().push(event),
+            _ => {}
+        };
+        let fixed = Fixed {
+            theme: Some(Theme::Light),
+            scale: Some(Scale(96)),
+        };
+        Stage {
+            window: Window::open(lang, fixed, out).unwrap(),
+            said,
+            _patience: Patience::of(120),
+        }
+    }
+
+    fn shows(&self, name: &str) -> Rc<Page> {
+        let lang = self.window.lang.get();
+        self.shows_page(samples::page(name, lang).unwrap_or_else(|| samples::hard(lang)))
+    }
+
+    fn shows_page(&self, page: Page) -> Rc<Page> {
+        let page = Rc::new(page);
+        self.window.show(page.clone()).unwrap();
+        page
+    }
+
+    /// What the window has said since the last time.
+    fn said(&self) -> Vec<Event> {
+        let mut message = MSG::default();
+        // SAFETY: Windows fills the message
+        while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+            self.window.passes_on(&message);
+        }
+        self.said.take()
+    }
+
+    fn control(&self, number: u16) -> HWND {
+        // SAFETY: asks for a handle
+        unsafe { GetDlgItem(Some(self.window.handle), number.into()) }.unwrap()
+    }
+
+    /// In the order in which a reader comes to them.
+    fn controls(&self) -> Vec<HWND> {
+        let next = |handle, which| {
+            // SAFETY: asks for a handle
+            unsafe { GetWindow(handle, which) }.ok()
+        };
+        let first = next(self.window.handle, GW_CHILD);
+        std::iter::successors(first, |control| next(*control, GW_HWNDNEXT)).collect()
+    }
+
+    /// As the test scripts press it.
+    fn press(&self, number: u16) {
+        self.tells(number, BN_CLICKED);
+    }
+
+    fn tells(&self, number: u16, code: u32) {
+        let number_and_code = usize::from(number) | (code as usize) << 16;
+        let control = self.control(number).0 as isize;
+        send(self.window.handle, WM_COMMAND, number_and_code, control);
+    }
+
+    fn key(&self, key: VIRTUAL_KEY) {
+        let place = self.window.first_control().unwrap_or(self.window.handle);
+        // SAFETY: a message for a window of ours, as the keyboard sends it
+        unsafe { PostMessageW(Some(place), WM_KEYDOWN, WPARAM(key.0.into()), LPARAM(1)) }.unwrap();
+    }
+}
+
+impl Drop for Stage {
+    fn drop(&mut self) {
+        self.window.close();
+    }
+}
+
+fn number_of(control: HWND) -> u16 {
+    // SAFETY: asks for a number
+    unsafe { GetDlgCtrlID(control) as u16 }
+}
+
+fn is_turned(window: HWND) -> bool {
+    // SAFETY: asks for a number
+    let style = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };
+    style & WS_EX_LAYOUTRTL.0 as isize != 0
+}
+
+/// One window goes through all of them, so each page also proves that nothing of the one before it is left.
+#[test]
+fn every_page_has_its_controls_in_their_order_and_says_nothing_by_itself() {
+    for lang in Lang::ALL {
+        let stage = Stage::new(lang);
+        for name in NAMES.into_iter().chain(["hard"]) {
+            let page = stage.shows(name);
+            let must: Vec<(u16, bool)> = wanted(&page, &stage.window.layout())
+                .iter()
+                .map(|one| (one.number, one.enabled))
+                .collect();
+            let is_there = |control: &HWND| {
+                let style = style_of(*control);
+                let is_enabled = style & WS_DISABLED.0 == 0;
+                (style & WS_VISIBLE.0 != 0).then_some((number_of(*control), is_enabled))
+            };
+            let are: Vec<(u16, bool)> = stage.controls().iter().filter_map(is_there).collect();
+            assert_eq!(are, must, "{name}, {}", lang.name());
+            assert_eq!(stage.said(), [], "{name}, {}", lang.name());
+        }
+    }
+}
+
+#[test]
+fn the_x_and_esc_say_the_same_on_every_page() {
+    let stage = Stage::new(Lang::En);
+    for name in NAMES {
+        let page = stage.shows(name);
+        send(stage.window.handle, WM_CLOSE, 0, 0);
+        stage.key(VK_ESCAPE);
+        let closed = Event::Press(page.turn, page.close);
+        assert_eq!(stage.said(), [closed.clone(), closed], "{name}");
+    }
+}
+
+#[test]
+fn nothing_is_answered_in_the_first_half_second() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("changed-3");
+    stage.press(id::MAIN);
+    stage.key(VK_RETURN);
+    assert_eq!(stage.said(), []);
+    stage.press(id::HARMLESS);
+    let harmless = Event::Press(page.turn, id::HARMLESS);
+    assert_eq!(stage.said(), [harmless], "this one can be pressed at once");
+    thread::sleep(HALF_A_SECOND);
+    stage.key(VK_RETURN);
+    stage.press(id::MAIN);
+    let main = Event::Press(page.turn, id::MAIN);
+    assert_eq!(stage.said(), [main.clone(), main]);
+
+    let page = stage.shows("ask");
+    stage.press(id::ANSWER);
+    assert_eq!(stage.said(), []);
+    thread::sleep(HALF_A_SECOND);
+    stage.press(id::ANSWER + 1);
+    assert_eq!(stage.said(), [Event::Press(page.turn, id::ANSWER + 1)]);
+    stage.window.appear();
+    stage.press(id::ANSWER);
+    assert_eq!(stage.said(), [], "the window has just come before the eyes");
+}
+
+#[test]
+fn a_grey_button_and_a_number_that_is_not_there_do_nothing() {
+    let stage = Stage::new(Lang::En);
+    stage.shows("back");
+    thread::sleep(HALF_A_SECOND);
+    stage.press(id::MAIN);
+    send(stage.window.handle, WM_COMMAND, id::ANSWER.into(), 0);
+    assert_eq!(stage.said(), []);
+}
+
+#[test]
+fn what_the_person_ticks_types_and_chooses_is_said() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("first");
+    let was_on = page.tick.as_ref().unwrap().on;
+    stage.press(id::OPEN_WITH);
+    stage.press(id::OPEN_WITH);
+    let tick = |on| Event::Tick(page.turn, on);
+    assert_eq!(stage.said(), [tick(!was_on), tick(was_on)]);
+    for (at, lang) in Lang::ALL.into_iter().enumerate() {
+        send(stage.control(id::LANGUAGE), CB_SETCURSEL, at, 0);
+        stage.tells(id::LANGUAGE, CBN_SELCHANGE);
+        assert_eq!(stage.said(), [Event::Language(lang)]);
+    }
+
+    let page = stage.shows("changed-300");
+    send_text(stage.control(id::SEARCH), WM_SETTEXT, 0, "قهوة 12");
+    let typed = Event::Search(page.turn, "قهوة 12".into());
+    assert_eq!(stage.said(), [typed]);
+}
+
+#[test]
+fn one_of_a_few_choices_and_one_of_many_is_said_in_the_same_way() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("undo");
+    stage.press(200 + 2);
+    assert_eq!(stage.said(), [Event::Choose(page.turn, 2)]);
+
+    let mut many = Page::clone(&page);
+    many.choices = page.choices.iter().cycle().take(21).cloned().collect();
+    many.turn += 1;
+    let many = stage.shows_page(many);
+    let list = list::shown().unwrap().handle;
+    mark(list, 20);
+    assert_eq!(stage.said(), [Event::Choose(many.turn, 20)]);
+}
+
+/// As a click on this line does it.
+fn mark(list: HWND, line: usize) {
+    let state = LIST_VIEW_ITEM_STATE_FLAGS(LVIS_FOCUSED.0 | LVIS_SELECTED.0);
+    for (line, state) in [(usize::MAX, LIST_VIEW_ITEM_STATE_FLAGS(0)), (line, state)] {
+        let mut item = LVITEMW {
+            state,
+            stateMask: LIST_VIEW_ITEM_STATE_FLAGS(LVIS_FOCUSED.0 | LVIS_SELECTED.0),
+            ..Default::default()
+        };
+        send_to(list, LVM_SETITEMSTATE, line, &mut item);
+    }
+}
+
+#[test]
+fn enter_opens_a_line_that_waits_for_an_answer_and_else_presses_the_main_button() {
+    let stage = Stage::new(Lang::En);
+    let page = stage.shows("unclear");
+    let rows = &page.list.as_ref().unwrap().rows;
+    let find = |unclear| {
+        let fits = |row: &nomangle_flow::page::Row| {
+            (row.kind == nomangle_flow::page::RowKind::Unclear) == unclear
+        };
+        rows.iter().position(fits).unwrap()
+    };
+    thread::sleep(HALF_A_SECOND);
+    let list = stage.control(id::LIST);
+    for (line, pressed) in [(find(true), id::LIST), (find(false), id::MAIN)] {
+        mark(list, line);
+        stage.said();
+        stage.key(VK_RETURN);
+        let said = stage.said();
+        assert_eq!(
+            said.last(),
+            Some(&Event::Press(page.turn, pressed)),
+            "{said:?}"
+        );
+    }
+}
+
+#[test]
+fn everything_turns_around_with_the_language_except_an_excerpt() {
+    let stage = Stage::new(Lang::En);
+    for lang in [Lang::En, Lang::Ar, Lang::En] {
+        stage.window.speak(lang);
+        for name in ["changed-300", "first", "cannot-quote"] {
+            let page = stage.shows(name);
+            assert_eq!(is_turned(stage.window.handle), lang == Lang::Ar);
+            let layout = stage.window.layout();
+            for one in wanted(&page, &layout) {
+                assert_eq!(
+                    is_turned(stage.control(one.number)),
+                    lang == Lang::Ar && one.kind != Kind::Excerpt,
+                    "{name}, {}: {one:?}",
+                    lang.name()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_window_that_the_person_has_closed_comes_back_only_with_news() {
+    let stage = Stage::new(Lang::En);
+    assert!(!stage.window.is_visible());
+    stage.shows("waiting");
+    assert!(stage.window.is_visible());
+    stage.window.hide();
+    stage.shows("same");
+    stage.window.raise();
+    stage.window.come_to_the_front();
+    assert!(!stage.window.is_visible());
+    stage.window.appear();
+    assert!(stage.window.is_visible());
+}

@@ -4,6 +4,9 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::thread;
+use std::time::Duration;
 
 use crate::files::resolved;
 
@@ -21,6 +24,24 @@ impl Folder {
 impl Drop for Folder {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Ends all tests when this one still waits for a window after so many seconds. Without it the machine would wait too, until its time is over.
+pub struct Patience(#[expect(dead_code, reason = "its end is the message")] Sender<()>);
+
+impl Patience {
+    pub fn of(seconds: u64) -> Patience {
+        let (test, end) = channel();
+        let name = thread::current().name().unwrap_or_default().to_owned();
+        thread::spawn(move || {
+            let time = Duration::from_secs(seconds);
+            if end.recv_timeout(time) == Err(RecvTimeoutError::Timeout) {
+                eprintln!("{name} still waits after {seconds} seconds");
+                std::process::exit(101);
+            }
+        });
+        Patience(test)
     }
 }
 

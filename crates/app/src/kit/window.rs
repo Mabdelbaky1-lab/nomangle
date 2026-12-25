@@ -35,6 +35,8 @@ use crate::claim::COME_TO_THE_FRONT;
 mod hears;
 mod shows;
 mod stands;
+#[cfg(test)]
+mod tests;
 
 /// The class of every window of ours, also of a question: the test scripts find it by this name.
 const CLASS: PCWSTR = w!("NoMangle");
@@ -142,17 +144,18 @@ impl Window {
     /// Until [`close`](Face::close). A dialog of Windows, for example the one that chooses a file, has a loop of its own inside of this one.
     pub fn run(&self) {
         let mut message = MSG::default();
-        loop {
-            // SAFETY: Windows fills the message, and each of the others only reads it
-            unsafe {
-                if GetMessageW(&mut message, None, 0, 0).0 <= 0 {
-                    return;
-                }
-                if self.takes_key(&message) || IsDialogMessageW(self.handle, &message).as_bool() {
-                    continue;
-                }
-                let _ = TranslateMessage(&message);
-                DispatchMessageW(&message);
+        // SAFETY: Windows fills the message
+        while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
+            self.passes_on(&message);
+        }
+    }
+
+    fn passes_on(&self, message: &MSG) {
+        // SAFETY: each of them only reads the message
+        unsafe {
+            if !self.takes_key(message) && !IsDialogMessageW(self.handle, message).as_bool() {
+                let _ = TranslateMessage(message);
+                DispatchMessageW(message);
             }
         }
     }

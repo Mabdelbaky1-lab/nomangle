@@ -174,7 +174,7 @@ impl Window {
     }
 
     /// The list, else what Enter takes, else the first one that takes the keyboard.
-    fn first_control(&self) -> Option<HWND> {
+    pub(super) fn first_control(&self) -> Option<HWND> {
         let page = self.page();
         let controls = self.controls.borrow();
         let find = |wish: &dyn Fn(&controls::Control) -> bool| {
