@@ -32,6 +32,7 @@ from examples import PRICES, after, tables                                      
 PAGES = ('README.md', '', 'docs/RULES.md'), ('README.ar.md', '-ar', 'docs/RULES.ar.md')     # with the end of the names of its files
 SCRIPTS = 'sample/make_sample.py', 'compare/calculate_excel.py'
 ROW, PRICE, TYPED = 5, 5, '14'                                                      # somebody types 14 into E5 of the sample
+OWNER = 'Mabdelbaky1-lab'
 SHOWN = 1, 2, 4, 5, 7                                                               # its columns that the table shows, then the line ends
 
 # All numbers of one paragraph, and those that may stand there too, both as a text around them. maybe: not every page has this paragraph
@@ -168,12 +169,13 @@ def sources(end, rules):
         Source('', str(tables(read(rules))[2])),                                    # tests/examples.py plays them through the rules
         Source('', re.search(r'^version = "(\d+)', read('Cargo.toml'), flags=re.M).group(1), maybe=True),
         *(Source('', str(row), maybe=True) for row in tables(read('docs/TESTED.md'))[0]),
-        Source('Windows 10, Windows 11'),
+        Source('Windows 10'),                                                       # not tested yet
         *tests(),
         Source('Microsoft 365, Excel 2024'),
         Source('read on 25 December 2026'),
         Source('0 1 2 3 4'),                                                        # how a command ends; tests/windows expects 0, 2 and 4
-        Source('SHA256')]
+        Source('SHA256'),
+        Source(OWNER)]                                                              # in the command that checks the download
 
 
 def without_source(page, wanted):

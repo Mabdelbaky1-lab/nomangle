@@ -9,11 +9,11 @@ NoMangle opens files that other people have made, and it writes into files that 
 - a file that runs something or goes online, only because it was opened
 - a `nomangle.exe` on our release page that does not fit the fingerprint next to it
 
-**Please use [Report a vulnerability](https://github.com/OWNER/nomangle/security/advisories/new) and not a public issue.** Only the people of this project can read what you write there. The version, what you did, and a small file with invented values are enough. English or Arabic, both are fine.
+**Please use [Report a vulnerability](https://github.com/Mabdelbaky1-lab/nomangle/security/advisories/new) and not a public issue.** Only the people of this project can read what you write there. The version, what you did, and a small file with invented values are enough. English or Arabic, both are fine.
 
-You get an answer within a week. The notes of the repaired version say what it was, with your name if you like. Only the newest version is repaired.
+We try to answer within a week. The notes of the repaired version say what it was, with your name if you like. Only the newest version is repaired.
 
-A value in your CSV is wrong, and nobody did it on purpose? That matters just as much, and [this form](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml) is the shorter way.
+A value in your CSV is wrong, and nobody did it on purpose? That matters just as much, and [this form](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml) is the shorter way.
 
 ## What is done already, and where you can check it
 

@@ -1,6 +1,6 @@
 # Working on NoMangle
 
-**The best help is a CSV that comes out wrong.** Please use [this form](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml) and invented values. It becomes a test, and then it can never happen again without somebody noticing.
+**The best help is a CSV that comes out wrong.** Please use [this form](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml) and invented values. It becomes a test, and then it can never happen again without somebody noticing.
 
 For code, please open an issue first and say what you want to change. English or Arabic, both are fine.
 

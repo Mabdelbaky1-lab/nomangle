@@ -71,4 +71,4 @@ It is the same with these:
 
 ## Check it yourself
 
-Every rule, step by step, stands in [core.md](core.md). The [test files](../vectors/README.md) hold thousands of cases with the answer that must come out, and [a test](../tests/examples.py) plays the examples of this page. NoMangle decided something wrong? Please [tell us](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml). Nothing helps more.
+Every rule, step by step, stands in [core.md](core.md). The [test files](../vectors/README.md) hold thousands of cases with the answer that must come out, and [a test](../tests/examples.py) plays the examples of this page. NoMangle decided something wrong? Please [tell us](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml). Nothing helps more.

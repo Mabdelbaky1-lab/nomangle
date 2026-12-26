@@ -15,6 +15,6 @@ The first version, for Windows 10 and 11. It needs Excel or LibreOffice on the P
 - **You see what Excel alone would have changed** in your file, also in a terminal: `nomangle check FILE.csv`.
 - **Everything in English and in Arabic**, each in its own direction.
 
-[What it never does, and what it cannot do](https://github.com/OWNER/nomangle/blob/main/README.md#what-it-never-does) · [What was tested, and on which day](https://github.com/OWNER/nomangle/blob/main/docs/TESTED.md) · [بالعربية](https://github.com/OWNER/nomangle/blob/main/README.ar.md)
+[What it never does, and what it cannot do](https://github.com/Mabdelbaky1-lab/nomangle/blob/main/README.md#what-it-never-does) · [What was tested, and on which day](https://github.com/Mabdelbaky1-lab/nomangle/blob/main/docs/TESTED.md) · [بالعربية](https://github.com/Mabdelbaky1-lab/nomangle/blob/main/README.ar.md)
 
-The file is not signed yet, so Windows may warn you at the first start. [What to do then, and how to check the download](https://github.com/OWNER/nomangle/blob/main/README.md#check-the-download)
+The file is not signed yet, so Windows may warn you at the first start. [What to do then, and how to check the download](https://github.com/Mabdelbaky1-lab/nomangle/blob/main/README.md#check-the-download)

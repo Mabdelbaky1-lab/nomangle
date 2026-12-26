@@ -1,11 +1,3 @@
-<!--
-Draft of the page for version 1. Not published.
-OWNER    the name of the GitHub account
-REPEAT   a number, a picture or a sentence that must be made or checked again with the finished nomangle.exe:
-         1 the film, 2 the last column of the table "One price changed"
-When python3 -I tools/check_pages.py --release finds nothing that is open, delete this comment.
--->
-
 <p align="center"><img src="docs/pictures/icon.svg" width="88" height="88" alt=""></p>
 
 <h1 align="center">NoMangle</h1>
@@ -20,12 +12,11 @@ NoMangle opens the file in your own Excel with every value as it is. You work an
 
 **It never** writes without a copy of the old file, never guesses when something is not clear, and never goes online. [The whole list](#what-it-never-does)
 
-**[Download nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** for Windows 10 and 11. One file, free, nothing to install. It needs Excel or LibreOffice on the PC. The first window has a button **Try it with a sample**, and none of your files is touched.
+**[Download nomangle.exe](https://github.com/Mabdelbaky1-lab/nomangle/releases/latest/download/nomangle.exe)** for Windows 10 and 11. One file, free, nothing to install. It needs Excel or LibreOffice on the PC. The first window has a button **Try it with a sample**, and none of your files is touched.
 
 > [!NOTE]
 > The file is not signed yet, so Windows may say "Windows protected your PC" at the first start. Click **More info**, then **Run anyway**. Do this only with the file from this page; you can [check it](#check-the-download) before that. Some PCs with Windows 11 have a stricter guard, Smart App Control, and it knows no exception. Please do not switch it off for NoMangle.
 
-<!-- REPEAT 1: the film takes the place of this picture -->
 <p align="center"><img src="docs/pictures/main-en.png" width="820" alt="A price list is open in LibreOffice. In front of it a window of NoMangle says: 2 cells changed, nothing is written yet. The list shows the row, the name, the column, the old and the new value."></p>
 <p align="center"><sub>The finished program on a real Windows, in front of the sample list in LibreOffice.</sub></p>
 
@@ -34,8 +25,6 @@ NoMangle opens the file in your own Excel with every value as it is. You work an
 The [sample list](sample/sample-products.csv) of an invented shop has 31 lines. The price of one product goes from 13.50 to 14.
 
 **With NoMangle, 1 line of the file is different. With Excel alone, all 31 are**, and at least 120 other cells have changed by themselves. This is what happens to the product with the new price:
-
-<!-- REPEAT 2: the last column with a real Excel for Windows; then write its version and the date under the table -->
 
 | | In the file | With NoMangle | With Excel alone |
 |---|---|---|---|
@@ -129,11 +118,12 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 
 | Program | Date | What | Result |
 |---|---|---|---|
+| Excel 2611 on a PC with Windows 11 Pro | 26 December 2026 | the finished program, by hand: 12 steps with invented files | 11 right at once. In one step a question was hard to find, and it has a button of its own now |
 | Excel 16.118.1 for Mac | 24 December 2026 | the rules, with a first version in Python: five files, 152 steps typed and saved in the real Excel | 152 right |
 | LibreOffice 26.8.4.1 on Windows Server 2025 and 2022 | 26 December 2026 | the finished program: open, change, save, write and take back, in both languages | every CSV right, byte for byte |
 | A script that saves as Excel does, on the same two | 26 December 2026 | the finished program: ten days with at least 104 saves each, and 23 bad moments | every CSV right, and never an error for the script |
 
-**Not tested yet:** Excel for Windows, a real PC with Windows 10 or 11, OneDrive, network drives on a real server. [Every test with its day](docs/TESTED.md)
+**Not tested yet:** a PC with Windows 10, an Excel in Arabic, network drives on a real server. [Every test with its day](docs/TESTED.md)
 
 How the program is tested:
 
@@ -201,11 +191,11 @@ Every release is built on GitHub, from the source on this page. `SHA256SUMS.txt`
 (Get-FileHash nomangle.exe).Hash
 ```
 
-With the GitHub program, `gh attestation verify nomangle.exe --repo OWNER/nomangle` shows that the file was built here.
+With the GitHub program, `gh attestation verify nomangle.exe --repo Mabdelbaky1-lab/nomangle` shows that the file was built here.
 
 ## Build it yourself
 
-[![build](https://github.com/OWNER/nomangle/actions/workflows/build.yml/badge.svg)](https://github.com/OWNER/nomangle/actions/workflows/build.yml)
+[![build](https://github.com/Mabdelbaky1-lab/nomangle/actions/workflows/build.yml/badge.svg)](https://github.com/Mabdelbaky1-lab/nomangle/actions/workflows/build.yml)
 
 With [Rust](https://rustup.rs) on Windows:
 
@@ -225,7 +215,7 @@ The rules, step by step: [docs/core.md](docs/core.md). All tests with their comm
 
 ## Something went wrong?
 
-NoMangle wrote something wrong into your CSV? **Please [tell us](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml).** Nothing helps more. The form is short: what you typed, and what came out. No real names or prices, a few invented lines are enough. The file from before is safe: **Undo…** brings it back.
+NoMangle wrote something wrong into your CSV? **Please [tell us](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml).** Nothing helps more. The form is short: what you typed, and what came out. No real names or prices, a few invented lines are enough. The file from before is safe: **Undo…** brings it back.
 
 A hole in security belongs [here](SECURITY.md), not into a public form.
 

@@ -1,8 +1,4 @@
 <!--
-Draft of the page for version 1. Not published. The same facts as in README.md, written for readers in Arabic.
-OWNER    the name of the GitHub account
-REPEAT   the same marks as in README.md, and one more: 8 the exact words of the warning on an Arabic Windows.
-When python3 -I tools/check_pages.py --release finds nothing that is open, keep only the three rules of this comment:
 GitHub sets the direction of each paragraph by its first letter. So
 - every paragraph, title and list entry starts with an Arabic word
 - every code and command stands in <code dir="ltr">, or 2E+12 is shown as 12+2E
@@ -25,13 +21,10 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 **لا يحفظ أبدًا** قبل أن يحتفظ بنسخة من الملف القديم، ولا يخمّن إذا كان شيء ما غير واضح، ولا يتصل بالإنترنت. [القائمة كاملة](#ما-لا-يفعله-أبدًا)
 
-**[تنزيل nomangle.exe](https://github.com/OWNER/nomangle/releases/latest/download/nomangle.exe)** لنظامي ويندوز 10 و11. ملف واحد، مجاني، ولا يحتاج إلى تثبيت. ويلزم أن يكون على الجهاز إكسل أو LibreOffice. وفي النافذة الأولى زر **تجربة على ملف جاهز**، فتجرّبه ولا تُمس ملفاتك.
-
-<!-- REPEAT 8: write the exact words of an Arabic Windows here, when somebody has seen them -->
+**[تنزيل nomangle.exe](https://github.com/Mabdelbaky1-lab/nomangle/releases/latest/download/nomangle.exe)** لنظامي ويندوز 10 و11. ملف واحد، مجاني، ولا يحتاج إلى تثبيت. ويلزم أن يكون على الجهاز إكسل أو LibreOffice. وفي النافذة الأولى زر **تجربة على ملف جاهز**، فتجرّبه ولا تُمس ملفاتك.
 
 > الملف غير موقّع رقميًا حتى الآن، ولذلك قد يعرض ويندوز تحذيرًا عند أول تشغيل. افتح المعلومات الإضافية في نافذة التحذير، ثم اختر التشغيل. افعل هذا مع الملف المنزّل من هذه الصفحة فقط، ويمكنك قبل ذلك [التحقق منه](#التحقق-من-الملف). وفي بعض أجهزة ويندوز 11 حماية أشد اسمها Smart App Control لا تقبل أي استثناء، فنرجو ألا توقفها من أجل NoMangle.
 
-<!-- REPEAT 1: the film takes the place of this picture -->
 <p align="center"><img src="docs/pictures/main-ar.png" width="820" alt="قائمة أسعار مفتوحة في LibreOffice، وأمامها نافذة NoMangle: تغيّرت خليتان، ولم يُحفظ شيء في ملف CSV بعد. وفي القائمة الصف والاسم والعمود والقيمة القديمة والجديدة."></p>
 <p align="center"><sub>صورة من البرنامج نفسه على ويندوز حقيقي، ومن خلفه القائمة التجريبية مفتوحة في LibreOffice.</sub></p>
 
@@ -40,8 +33,6 @@ GitHub sets the direction of each paragraph by its first letter. So
 في [القائمة التجريبية](sample/sample-products-ar.csv) لمتجر غير حقيقي 31 سطرًا. غيّرنا فيها سعر منتج واحد من 13.50 إلى 14.
 
 **مع NoMangle يختلف سطر واحد من الملف. ومع إكسل وحده تختلف الأسطر كلها، وعددها 31**، وتتغيّر 120 خلية أخرى على الأقل من تلقاء نفسها. وهذا ما يحدث للمنتج الذي تغيّر سعره:
-
-<!-- REPEAT 2: the last column with a real Excel for Windows; then write its version and the date under the table -->
 
 | | في الملف | مع NoMangle | مع إكسل وحده |
 |---|---|---|---|
@@ -135,11 +126,12 @@ GitHub sets the direction of each paragraph by its first letter. So
 
 | البرنامج | التاريخ | ما الذي جُرّب | النتيجة |
 |---|---|---|---|
+| إكسل 2611 على جهاز عليه ويندوز 11 Pro | 26 ديسمبر 2026 | البرنامج بعد اكتماله، بيد شخص: 12 خطوة على ملفات غير حقيقية | صحّت 11 خطوة من أول مرة. وفي خطوة واحدة كان الوصول إلى السؤال صعبًا، فصار له زر خاص |
 | إكسل 16.118.1 لأجهزة Mac | 24 ديسمبر 2026 | القواعد، بنسخة أولى مكتوبة بلغة Python: خمسة ملفات و152 خطوة كُتبت وحُفظت في إكسل نفسه | صحّت الخطوات كلها، وعددها 152 |
 | برنامج LibreOffice 26.8.4.1 على Windows Server 2025 و2022 | 26 ديسمبر 2026 | البرنامج بعد اكتماله، باللغتين: فتح وتعديل وحفظ وتراجع | كل ملف CSV صحيح، بايتًا ببايت |
 | برنامج صغير يحفظ كما يحفظ إكسل، على النظامين نفسيهما | 26 ديسمبر 2026 | البرنامج بعد اكتماله: عشرة أيام عمل، في كل منها 104 مرات حفظ على الأقل، و23 لحظة صعبة | كل ملف CSV صحيح، ولم يظهر للبرنامج الصغير أي خطأ |
 
-**لم يُجرَّب بعد:** إكسل على ويندوز، وجهاز حقيقي عليه ويندوز 10 أو 11، ومجلدات OneDrive، ومجلدات الشبكة على خادم حقيقي. [كل تجربة بتاريخها](docs/TESTED.md)
+**لم يُجرَّب بعد:** جهاز عليه ويندوز 10، وإكسل بالعربية، ومجلدات الشبكة على خادم حقيقي. [كل تجربة بتاريخها](docs/TESTED.md)
 
 وهكذا يُختبر البرنامج:
 
@@ -219,11 +211,11 @@ Nothing was written. Open the file with “nomangle sample-products.csv”, and 
 
 <div dir="rtl">
 
-ومن لديه برنامج GitHub لسطر الأوامر، يستطيع التأكد من أن الملف بُني هنا بالأمر <code dir="ltr">gh attestation verify nomangle.exe --repo OWNER/nomangle</code>.
+ومن لديه برنامج GitHub لسطر الأوامر، يستطيع التأكد من أن الملف بُني هنا بالأمر <code dir="ltr">gh attestation verify nomangle.exe --repo Mabdelbaky1-lab/nomangle</code>.
 
 ## بناء البرنامج من المصدر
 
-[![حالة البناء](https://github.com/OWNER/nomangle/actions/workflows/build.yml/badge.svg)](https://github.com/OWNER/nomangle/actions/workflows/build.yml)
+[![حالة البناء](https://github.com/Mabdelbaky1-lab/nomangle/actions/workflows/build.yml/badge.svg)](https://github.com/Mabdelbaky1-lab/nomangle/actions/workflows/build.yml)
 
 يلزمك [Rust](https://rustup.rs) على ويندوز:
 
@@ -247,7 +239,7 @@ cargo build --release --bin nomangle
 
 ## هل حدث خطأ؟
 
-هل كتب NoMangle شيئًا غير صحيح في ملفك؟ **[أخبرنا](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv-ar.yml) من فضلك**، فهذا أكثر ما يفيدنا. والنموذج قصير: ماذا كتبت، وماذا ظهر في الملف. لا تضع فيه أسماء أو أسعارًا حقيقية، فبضعة أسطر من خيالك تكفي. ونسختك السابقة محفوظة، ويعيدها إليك زر **تراجع…**
+هل كتب NoMangle شيئًا غير صحيح في ملفك؟ **[أخبرنا](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv-ar.yml) من فضلك**، فهذا أكثر ما يفيدنا. والنموذج قصير: ماذا كتبت، وماذا ظهر في الملف. لا تضع فيه أسماء أو أسعارًا حقيقية، فبضعة أسطر من خيالك تكفي. ونسختك السابقة محفوظة، ويعيدها إليك زر **تراجع…**
 
 أما الثغرات الأمنية فمكانها [هنا](SECURITY.md)، وليس في نموذج يراه الجميع.
 

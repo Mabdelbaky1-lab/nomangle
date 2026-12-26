@@ -1,13 +1,13 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
-PackageIdentifier: OWNER.NoMangle
+PackageIdentifier: MohamedAbdelbaky.NoMangle
 PackageVersion: VERSION
 PackageLocale: en-US
-Publisher: OWNER
-PublisherUrl: https://github.com/OWNER
+Publisher: Mohamed Abdelbaky
+PublisherUrl: https://github.com/Mabdelbaky1-lab
 PackageName: NoMangle
-PackageUrl: https://github.com/OWNER/nomangle
+PackageUrl: https://github.com/Mabdelbaky1-lab/nomangle
 License: MIT
-LicenseUrl: https://github.com/OWNER/nomangle/blob/main/LICENSE
+LicenseUrl: https://github.com/Mabdelbaky1-lab/nomangle/blob/main/LICENSE
 ShortDescription: Edit a CSV in Excel. Only your changes go into the file.
 Description: Opens a CSV file in Excel. After saving it lists your changes, and only these go into the CSV. Needs Excel or LibreOffice.
 Moniker: nomangle
@@ -15,7 +15,7 @@ Tags:
 - csv
 - excel
 - spreadsheet
-ReleaseNotesUrl: https://github.com/OWNER/nomangle/releases/tag/vVERSION
+ReleaseNotesUrl: https://github.com/Mabdelbaky1-lab/nomangle/releases/tag/vVERSION
 InstallationNotes: Start "nomangle" once to get "Edit with NoMangle" in the right-click menu of CSV files. Before you uninstall, run "nomangle remove", which takes it away again.
 ManifestType: defaultLocale
 ManifestVersion: 1.12.0

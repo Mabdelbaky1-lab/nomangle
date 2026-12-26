@@ -18,7 +18,7 @@ PAIRS = (('README.md', 'README.ar.md'), ('docs/RULES.md', 'docs/RULES.ar.md'))
 ALONE = ('SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/TESTED.md', 'docs/core.md')
 FORMS = ('.github/ISSUE_TEMPLATE/wrong-csv.yml', '.github/ISSUE_TEMPLATE/wrong-csv-ar.yml')
 SETTINGS = ('.github/ISSUE_TEMPLATE/config.yml',)
-OURS = 'https://github.com/OWNER/nomangle/'
+OURS = 'https://github.com/Mabdelbaky1-lab/nomangle/'
 # A release shows CHANGELOG.md on another page, so there a link to a file needs its whole address
 FILE_OF_OURS = OURS + 'blob/main/'
 # Pages of our own that GitHub makes. Everything else below OURS must be a file here

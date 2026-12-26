@@ -73,6 +73,6 @@
 
 ## تحقّق بنفسك
 
-تجد كل القواعد، خطوة بخطوة وبالإنجليزية، في [core.md](core.md). وفي [ملفات الاختبار](../vectors/README.md) آلاف الحالات مع الجواب الذي يجب أن يخرج من كل منها، ويجرّب [أحد الاختبارات](../tests/examples.py) أمثلة هذه الصفحة. هل قرّر NoMangle شيئًا خاطئًا؟ [أخبرنا](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv-ar.yml) من فضلك، فهذا أكثر ما يفيدنا.
+تجد كل القواعد، خطوة بخطوة وبالإنجليزية، في [core.md](core.md). وفي [ملفات الاختبار](../vectors/README.md) آلاف الحالات مع الجواب الذي يجب أن يخرج من كل منها، ويجرّب [أحد الاختبارات](../tests/examples.py) أمثلة هذه الصفحة. هل قرّر NoMangle شيئًا خاطئًا؟ [أخبرنا](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv-ar.yml) من فضلك، فهذا أكثر ما يفيدنا.
 
 </div>

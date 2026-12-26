@@ -4,7 +4,7 @@ This text says what NoMangle does with a CSV file, with the workbook that comes 
 It is for people who want to check the rules, or to use them in a program of their own. Everybody else needs one page only: [How NoMangle decides](RULES.md).
 
 The same rules stand in three places: `crates/core` is the program (Rust, and nothing from Windows inside), `reference/` holds them as Python programs, and `vectors/check.mjs` is a third program in
-JavaScript that was written from this text. The test files in `vectors/` hold all three to the same answers. When this text and a test file say two different things, the file is right and this text has a mistake. Then please [write to us](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml).
+JavaScript that was written from this text. The test files in `vectors/` hold all three to the same answers. When this text and a test file say two different things, the file is right and this text has a mistake. Then please [write to us](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml).
 
 | Chapter | |
 |---|---|
@@ -897,7 +897,7 @@ The region (decimal sign, list separator, order of a date, its sign, the old alp
 
 1. Put the texts of `12-damage.json` into one CSV, one text in each line, with a number in front.
 2. Open it in Excel with a double click, save it, close it.
-3. Compare line by line. Every line where the list says something that Excel did not do is a mistake of the list, and we would like to [hear of it](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml).
+3. Compare line by line. Every line where the list says something that Excel did not do is a mistake of the list, and we would like to [hear of it](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml).
 
 In the program: [`damage.rs`](../crates/core/src/damage.rs).
 

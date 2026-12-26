@@ -4,20 +4,22 @@ Only what was really done stands here, with the version and the day.
 
 | Date | With | What | Result |
 |---|---|---|---|
+| 26 December 2026 | Microsoft Excel 2611 on a PC with Windows 11 Pro, both in English | the finished program, by hand: 12 steps with invented files. New prices, a new row, a formula, another order, quick saves in 20,000 rows, a change taken back, a file from the internet and one in OneDrive, Excel ended by force, the windows in Arabic, the keyboard alone | 11 steps right at once. In one step an open question was hard to find. It has a button of its own now, and the second try was right. That try also showed a new row whose first answer was not the safe one. Now it is |
 | 24 December 2026 | Microsoft Excel 16.118.1 for Mac | the rules, with trial programs in Python: five files, 152 steps typed and saved in the real Excel | 152 of 152 right |
 | 24 December 2026 | the same Excel | 25 saves, while the workbook was read 96,342 times | no half-written copy, and no error in Excel |
 | 26 December 2026 | LibreOffice 26.8.4.1 on Windows Server 2025 (build 26100) and 2022 (build 20348) | the finished program in both languages: files go [the whole way](../tests/windows/whole_way.py) from the CSV to the CSV, and [three people](../tests/windows/three_people.py) do their work | every CSV right, byte for byte |
 | 26 December 2026 | Windows Server 2025 (build 26100) and 2022 (build 20348) | the finished program, while a script saves as Excel does: [ten days](../tests/windows/like_excel.py) with at least 104 saves each, and [23 bad moments](../tests/windows/bad_moments.py), for example a hard end in the middle of writing | every CSV right, byte for byte, and never an error for the script |
-| 26 December 2026 | the same two | all 782 tests of the source code | all right |
+| 26 December 2026 | the first of these two | the finished program with [three open files that nobody touches for half an hour](../tests/windows/long_wait.py): one without a change, one with a list, one with an open question | each answered at once afterwards, and every CSV was right. NoMangle needed 4.5 MB of memory at most, and 1.5 seconds of the processor in that half hour |
+| 26 December 2026 | the same two | all 790 tests of the source code | all right |
 | 25 December 2026 | the same two | how Windows puts a new file in the place of an old one, with a [small script](../tests/windows/probe.py) and without NoMangle | the file keeps its rights, its date of birth and the mark of a download. In a network folder the rights can get lost, so NoMangle compares them there before it writes |
 
-What Excel saved on that first day is one of the [test files](../vectors/README.md) now, and the finished program passes all of them. **Nobody has tried the finished program with a real Excel yet.**
+What Excel for Mac saved is one of the [test files](../vectors/README.md) now, and the finished program passes all of them.
 
 ## Not tested yet
 
-Excel for Windows · a real PC with Windows 10 or 11 · OneDrive · network drives on a real server · a real virus scanner · a power cut · screen readers with a person who needs one
+a PC with Windows 10 · an Excel in Arabic · network drives on a real server · a virus scanner that gets in the way · a power cut · screen readers with a person who needs one
 
-A test on one PC is one line, not a promise for all PCs. Something was different on yours? Please [write to us](https://github.com/OWNER/nomangle/issues/new?template=wrong-csv.yml).
+A test on one PC is one line, not a promise for all PCs. Something was different on yours? Please [write to us](https://github.com/Mabdelbaky1-lab/nomangle/issues/new?template=wrong-csv.yml).
 
 ## What it never does
 
