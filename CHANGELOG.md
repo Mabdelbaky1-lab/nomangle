@@ -2,7 +2,7 @@
 
 What people notice, version by version. The page of a release shows the text of its version, so all links here are whole addresses.
 
-## 1.0.0 (not released yet)
+## 1.0.0 (26 December 2026)
 
 The first version, for Windows 10 and 11. It needs Excel or LibreOffice on the PC.
 
