@@ -311,7 +311,8 @@ a.form.note,Written like the others in this column.,كما كُتبت بقية �
 a.form.note.cell,As Excel shows it in the cell.,كما يعرضها إكسل في الخلية.,"answer ""form"" of the question ""form"""
 a.form.note.round,Rounded.,بعد التقريب.,"answer ""form"" of the question ""decimals"""
 a.form.note.apostrophe,With the ' in front.,مع علامة (') في البداية.,"answer ""form"" of the question ""apostrophe"""
-a.empty,Write nothing here,تركها فارغة,"answer ""empty"", in a new row"
+a.empty,Leave it empty,تركها فارغة,"answer ""empty"", in a new row"
+a.empty.note,This cell stays empty in the CSV.,تبقى هذه الخلية فارغة في ملف CSV.,"answer ""empty"", in a new row"
 a.again,Type it again in Excel,إعادة كتابتها في إكسل,last answer
 a.again.note,"Cell {cell}. Save again, and the new value appears in the list.",الخلية {cell}. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.,last answer
 a.row.out,Leave the row out,عدم إضافة الصف,"answer ""out"" for a row that the CSV does not have"

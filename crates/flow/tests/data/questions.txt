@@ -402,7 +402,7 @@ In Excel now: 7700900109
 Other values in this column have 11 digits.
 * Write 07700900109 | Written like the others in this column.
 - Write 7700900109 | Exactly these characters go into the CSV.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell D10. Save again, and the new value appears in the list.
 
 هل سقط صفر من بداية الرقم؟
@@ -411,7 +411,7 @@ Other values in this column have 11 digits.
 عدد الأرقام في قيم أخرى من هذا العمود: 11.
 * اعتماد 07700900109 | كما كُتبت بقية القيم في هذا العمود.
 - اعتماد 7700900109 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية D10. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 21. plus: Some("+447700900102") -> "447700900199"
@@ -442,18 +442,18 @@ Is a + missing in front?
 New row 6, column c2
 In Excel now: 447700900199
 Excel removes a + that is typed before a number. Other values in this column have one.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 447700900199 | Exactly these characters go into the CSV.
 - Write +447700900199 | Written like the others in this column.
-- Write nothing here
 - Type it again in Excel | Cell B6. Save again, and the new value appears in the list.
 
 هل سقطت علامة + من بداية الرقم؟
 الصف الجديد 6، العمود c2
 في إكسل الآن: 447700900199
 يحذف إكسل علامة + إذا كُتبت قبل رقم، وهي موجودة في قيم أخرى من هذا العمود.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 447700900199 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد +447700900199 | كما كُتبت بقية القيم في هذا العمود.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B6. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 23. apostrophe: Some("'0456") -> "0457"
@@ -728,16 +728,16 @@ Is this result still right?
 Row 2, v1.5, column note
 In Excel now: 27
 This Excel file calculates only when F9 is pressed.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 27 | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell I2. Save again, and the new value appears in the list.
 
 هل ما زالت هذه النتيجة صحيحة؟
 الصف 2، v1.5، العمود note
 في إكسل الآن: 27
 لا يحسب إكسل هذا الملف إلا عند الضغط على F9.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 27 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية I2. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 37. loose-row: Some("") -> "order,date,customer,phone,code,qty,price,ean"
@@ -807,8 +807,8 @@ Row 2, v1.5, column c1
 In the file: A
 In Excel now: B
 3 values now stand beside another name than before. Most of the time this is a mistake.
+- Leave it empty | This cell stays empty in the CSV.
 - Write B | Exactly these characters go into the CSV.
-- Write nothing here
 - Take it back in Excel | Press Ctrl+Z there until it is right, then save again.
 [ ] Same answer for the others in this column (2)
 
@@ -817,8 +817,8 @@ In Excel now: B
 في الملف: A
 في إكسل الآن: B
 القيم التي أصبحت بجانب اسم آخر: 3. وغالبًا ما يكون ذلك خطأ.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد B | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - التراجع عنه في إكسل | اضغط Ctrl+Z هناك حتى يعود كما كان، ثم احفظ.
 [ ] الجواب نفسه لبقية الحالات في هذا العمود (2)
 
@@ -910,7 +910,7 @@ In the file: MARCH1
 In Excel now: (empty)
 When cells are merged, Excel keeps only the first value.
 * Keep MARCH1 | The CSV stays as it is here.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell E4. Save again, and the new value appears in the list.
 
 أصبحت هذه الخلية فارغة بسبب دمج الخلايا
@@ -919,7 +919,7 @@ When cells are merged, Excel keeps only the first value.
 في إكسل الآن: (فارغة)
 عند دمج الخلايا يحتفظ إكسل بالقيمة الأولى فقط.
 * إبقاء MARCH1 | يبقى ملف CSV هنا كما هو.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية E4. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 48. date: Some("0.99") -> "2026-12-24"
@@ -929,8 +929,8 @@ Row 3, v2.5, column c7
 In the file: 0.99
 In Excel now: 2026-12-24
 Excel reads entries like 14-5 as a date. What was typed is lost.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 2026-12-24 | Only if a date is really meant here.
-- Write nothing here
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
 
 حوّل إكسل هذا الرقم إلى تاريخ
@@ -938,8 +938,8 @@ Excel reads entries like 14-5 as a date. What was typed is lost.
 في الملف: 0.99
 في إكسل الآن: 2026-12-24
 يقرأ إكسل ما يُكتب مثل ‎14-5‎ على أنه تاريخ، ولم يعد ممكنًا معرفة ما كُتب فعلًا.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 2026-12-24 | فقط إذا كان المقصود هنا تاريخًا فعلًا.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 49. column: Some("") -> " (1)"
@@ -960,16 +960,16 @@ Excel made a date of this number
 Row 1, column note
 In Excel now: 2026-12-24
 Excel reads entries like 14-5 as a date. What was typed is lost.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 2026-12-24 | Only if a date is really meant here.
-- Write nothing here
 - Type it again in Excel | Cell D1. Save again, and the new value appears in the list.
 
 حوّل إكسل هذا الرقم إلى تاريخ
 الصف 1، العمود note
 في إكسل الآن: 2026-12-24
 يقرأ إكسل ما يُكتب مثل ‎14-5‎ على أنه تاريخ، ولم يعد ممكنًا معرفة ما كُتب فعلًا.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 2026-12-24 | فقط إذا كان المقصود هنا تاريخًا فعلًا.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية D1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 51. titles: Some("") -> "Column1"
@@ -1054,14 +1054,14 @@ There is an error in this cell
 New row 7, column c3
 In Excel now: #N/A
 #N/A is a message from Excel and not a value.
-* Write nothing here
+* Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell C7. Save again, and the new value appears in the list.
 
 في هذه الخلية خطأ
 الصف الجديد 7، العمود c3
 في إكسل الآن: #N/A
 #N/A رسالة من إكسل وليست قيمة.
-* تركها فارغة
+* تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية C7. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 56. date: None -> "2026-12-24"
@@ -1070,16 +1070,16 @@ Excel made a date of this number
 New row 3, column c3
 In Excel now: 2026-12-24
 Excel reads entries like 14-5 as a date. What was typed is lost.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 2026-12-24 | Only if a date is really meant here.
-- Write nothing here
 - Type it again in Excel | Cell C3. Save again, and the new value appears in the list.
 
 حوّل إكسل هذا الرقم إلى تاريخ
 الصف الجديد 3، العمود c3
 في إكسل الآن: 2026-12-24
 يقرأ إكسل ما يُكتب مثل ‎14-5‎ على أنه تاريخ، ولم يعد ممكنًا معرفة ما كُتب فعلًا.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 2026-12-24 | فقط إذا كان المقصود هنا تاريخًا فعلًا.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية C3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 57. word: None -> "a remark"
@@ -1088,16 +1088,16 @@ Does this belong in the column c4?
 New row 12, column c4
 In Excel now: a remark
 The other values there look different.
+- Leave it empty | This cell stays empty in the CSV.
 - Write a remark | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell D12. Save again, and the new value appears in the list.
 
 هل تناسب هذه القيمة العمود c4؟
 الصف الجديد 12، العمود c4
 في إكسل الآن: a remark
 القيم الأخرى فيه لا تشبهها.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد a remark | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية D12. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 58. comma: None -> "0.99"
@@ -1108,7 +1108,7 @@ In Excel now: 0.99
 Other numbers in this column have a comma.
 * Write 0,99 | Written like the others in this column.
 - Write 0.99 | Exactly these characters go into the CSV.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell D2. Save again, and the new value appears in the list.
 
 بفاصلة أم بنقطة؟
@@ -1117,7 +1117,7 @@ Other numbers in this column have a comma.
 في هذا العمود أرقام أخرى مكتوبة بفاصلة.
 * اعتماد 0,99 | كما كُتبت بقية القيم في هذا العمود.
 - اعتماد 0.99 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية D2. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 59. error: None -> "#N/A"
@@ -1126,14 +1126,14 @@ There is an error in this cell
 Row 5, v3.5, column note
 In Excel now: #N/A
 #N/A is a message from Excel and not a value.
-* Write nothing here
+* Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell B5. Save again, and the new value appears in the list.
 
 في هذه الخلية خطأ
 الصف 5، v3.5، العمود note
 في إكسل الآن: #N/A
 #N/A رسالة من إكسل وليست قيمة.
-* تركها فارغة
+* تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية B5. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 60. truth: None -> "TRUE"
@@ -1142,16 +1142,16 @@ Is this value right?
 New row 1, column c1
 In Excel now: TRUE
 Excel made TRUE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
+- Leave it empty | This cell stays empty in the CSV.
 - Write TRUE | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell A1. Save again, and the new value appears in the list.
 
 هل هذه القيمة صحيحة؟
 الصف الجديد 1، العمود c1
 في إكسل الآن: TRUE
 حوّل إكسل الكلمة المكتوبة إلى TRUE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد TRUE | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 61. truth: None -> "FALSE"
@@ -1160,16 +1160,16 @@ Is this value right?
 New row 1, column note
 In Excel now: FALSE
 Excel made FALSE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
+- Leave it empty | This cell stays empty in the CSV.
 - Write FALSE | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell B1. Save again, and the new value appears in the list.
 
 هل هذه القيمة صحيحة؟
 الصف الجديد 1، العمود note
 في إكسل الآن: FALSE
 حوّل إكسل الكلمة المكتوبة إلى FALSE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد FALSE | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 62. form: None -> "1"
@@ -1178,16 +1178,16 @@ Which form is right?
 New row 8, column note
 In Excel now: 1
 The cell has a number format of its own. Excel shows something else than it stores.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 1 | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell B8. Save again, and the new value appears in the list.
 
 كيف تُكتب هذه القيمة؟
 الصف الجديد 8، العمود note
 في إكسل الآن: 1
 للخلية تنسيق خاص بها، فيعرض إكسل غير ما يخزّنه.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 1 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B8. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 63. decimals: None -> "0.3"
@@ -1197,7 +1197,7 @@ New row 8, column c1
 In Excel now: 0.3
 * Write 0.3 | Exactly these characters go into the CSV.
 - Write 0 | Rounded.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell A8. Save again, and the new value appears in the list.
 
 هل كل هذه المنازل العشرية مقصودة؟
@@ -1205,7 +1205,7 @@ In Excel now: 0.3
 في إكسل الآن: 0.3
 * اعتماد 0.3 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 0 | بعد التقريب.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية A8. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 64. equals: None -> "=1+1"
@@ -1214,16 +1214,16 @@ Is this a formula?
 New row 9, column note
 In Excel now: =1+1
 Excel did not calculate it, because the cell is set to text.
+- Leave it empty | This cell stays empty in the CSV.
 - Write =1+1 | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell B9. Save again, and the new value appears in the list.
 
 هل هذه معادلة؟
 الصف الجديد 9، العمود note
 في إكسل الآن: =1+1
 لم يحسبها إكسل لأن الخلية منسّقة كنص.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد =1+1 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B9. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 65. truth: Some("100002") -> "TRUE"
@@ -1233,8 +1233,8 @@ Row 3, v2.5, column c1
 In the file: 100002
 In Excel now: TRUE
 Excel made TRUE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
+- Leave it empty | This cell stays empty in the CSV.
 - Write TRUE | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell A3. Save again, and the new value appears in the list.
 
 هل هذه القيمة صحيحة؟
@@ -1242,8 +1242,8 @@ Excel made TRUE of the word that was typed. A checkbox is stored as TRUE or FALS
 في الملف: 100002
 في إكسل الآن: TRUE
 حوّل إكسل الكلمة المكتوبة إلى TRUE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد TRUE | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 66. long: None -> "0.00000000000000015"
@@ -1252,14 +1252,14 @@ Excel lost the last digits of this number
 New row 6, column c1
 In Excel now: 0.00000000000000015
 Excel keeps 15 digits. The others became 0 and cannot be brought back from the Excel file.
-* Write nothing here
+* Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell A6. Save again, and the new value appears in the list.
 
 فقد إكسل الأرقام الأخيرة من هذا الرقم
 الصف الجديد 6، العمود c1
 في إكسل الآن: 0.00000000000000015
 يحتفظ إكسل بـ 15 رقمًا فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.
-* تركها فارغة
+* تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية A6. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 67. zeros: None -> "5"
@@ -1270,7 +1270,7 @@ In Excel now: 5
 Other values in this column have 19 digits.
 * Write 5 | Exactly these characters go into the CSV.
 - Write 0000000000000000005 | Written like the others in this column.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell C6. Save again, and the new value appears in the list.
 
 هل سقط صفر من بداية الرقم؟
@@ -1279,7 +1279,7 @@ Other values in this column have 19 digits.
 عدد الأرقام في قيم أخرى من هذا العمود: 19.
 * اعتماد 5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 0000000000000000005 | كما كُتبت بقية القيم في هذا العمود.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية C6. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 68. decimals: None -> "46380.5"
@@ -1287,17 +1287,17 @@ Other values in this column have 19 digits.
 Are all these decimals meant?
 New row 4, column c1
 In Excel now: 46380.5
+- Leave it empty | This cell stays empty in the CSV.
 - Write 46380.5 | Exactly these characters go into the CSV.
 - Write 46381 | Rounded.
-- Write nothing here
 - Type it again in Excel | Cell A4. Save again, and the new value appears in the list.
 
 هل كل هذه المنازل العشرية مقصودة؟
 الصف الجديد 4، العمود c1
 في إكسل الآن: 46380.5
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 46380.5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 46381 | بعد التقريب.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A4. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 69. word: Some("613.56") -> "12,75"
@@ -1307,9 +1307,9 @@ Row 4, v3.5, column c3
 In the file: 613.56
 In Excel now: 12,75
 The other values there look different.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 12,75 | Exactly these characters go into the CSV.
 - Write 12.75 | Written like the others in this column.
-- Write nothing here
 - Type it again in Excel | Cell C4. Save again, and the new value appears in the list.
 
 هل تناسب هذه القيمة العمود c3؟
@@ -1317,9 +1317,9 @@ The other values there look different.
 في الملف: 613.56
 في إكسل الآن: 12,75
 القيم الأخرى فيه لا تشبهها.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 12,75 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 12.75 | كما كُتبت بقية القيم في هذا العمود.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية C4. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 70. merged: Some("_x0041_") -> ""
@@ -1329,7 +1329,7 @@ Row 2, column c6
 In the file: _x0041_
 In Excel now: (empty)
 When cells are merged, Excel keeps only the first value.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell F2. Save again, and the new value appears in the list.
 
 أصبحت هذه الخلية فارغة بسبب دمج الخلايا
@@ -1337,7 +1337,7 @@ When cells are merged, Excel keeps only the first value.
 في الملف: _x0041_
 في إكسل الآن: (فارغة)
 عند دمج الخلايا يحتفظ إكسل بالقيمة الأولى فقط.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية F2. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 71. maybe-date: Some("14,675.50") -> "46380"
@@ -1347,9 +1347,9 @@ Row 7, v2.5, column c2
 In the file: 14,675.50
 In Excel now: 46380
 Excel counts days with numbers like this one: 46380 stands for 2026-12-24.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 46380 | Exactly these characters go into the CSV.
 - Write 2026-12-24 | Only if a date is really meant here.
-- Write nothing here
 - Type it again in Excel | Cell B7. Save again, and the new value appears in the list.
 
 هل هذا تاريخ؟
@@ -1357,9 +1357,9 @@ Excel counts days with numbers like this one: 46380 stands for 2026-12-24.
 في الملف: 14,675.50
 في إكسل الآن: 46380
 يخزّن إكسل التواريخ بأرقام كهذا الرقم: 46380 يعني 2026-12-24.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 46380 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 2026-12-24 | فقط إذا كان المقصود هنا تاريخًا فعلًا.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B7. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 72. word: None -> "12,50"
@@ -1368,18 +1368,18 @@ Does this belong in the column c1?
 New row 7, column c1
 In Excel now: 12,50
 The other values there look different.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 12,50 | Exactly these characters go into the CSV.
 - Write 12.50 | Written like the others in this column.
-- Write nothing here
 - Type it again in Excel | Cell A7. Save again, and the new value appears in the list.
 
 هل تناسب هذه القيمة العمود c1؟
 الصف الجديد 7، العمود c1
 في إكسل الآن: 12,50
 القيم الأخرى فيه لا تشبهها.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 12,50 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 12.50 | كما كُتبت بقية القيم في هذا العمود.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A7. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 73. maybe-date: None -> "46380"
@@ -1388,18 +1388,18 @@ Is this a date?
 New row 1, column c1
 In Excel now: 46380
 Excel counts days with numbers like this one: 46380 stands for 2026-12-24.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 46380 | Exactly these characters go into the CSV.
 - Write 2026-12-24 | Only if a date is really meant here.
-- Write nothing here
 - Type it again in Excel | Cell A1. Save again, and the new value appears in the list.
 
 هل هذا تاريخ؟
 الصف الجديد 1، العمود c1
 في إكسل الآن: 46380
 يخزّن إكسل التواريخ بأرقام كهذا الرقم: 46380 يعني 2026-12-24.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 46380 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 2026-12-24 | فقط إذا كان المقصود هنا تاريخًا فعلًا.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 74. error: Some("100002") -> "#REF!"
@@ -1409,7 +1409,7 @@ Row 3, v2.5, column c1
 In the file: 100002
 In Excel now: #REF!
 #REF! is a message from Excel and not a value.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell A3. Save again, and the new value appears in the list.
 
 في هذه الخلية خطأ
@@ -1417,7 +1417,7 @@ In Excel now: #REF!
 في الملف: 100002
 في إكسل الآن: #REF!
 #REF! رسالة من إكسل وليست قيمة.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية A3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 75. alone: Some("0.624") -> ""
@@ -1427,7 +1427,7 @@ Row 14, v13.5, column c3
 In the file: 0.624
 In Excel now: (empty)
 3 values now stand beside another name than before. Most of the time this is a mistake.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Take it back in Excel | Press Ctrl+Z there until it is right, then save again.
 [ ] Same answer for the others in this column (2)
 
@@ -1436,7 +1436,7 @@ In Excel now: (empty)
 في الملف: 0.624
 في إكسل الآن: (فارغة)
 القيم التي أصبحت بجانب اسم آخر: 3. وغالبًا ما يكون ذلك خطأ.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - التراجع عنه في إكسل | اضغط Ctrl+Z هناك حتى يعود كما كان، ثم احفظ.
 [ ] الجواب نفسه لبقية الحالات في هذا العمود (2)
 
@@ -1447,8 +1447,8 @@ Row 14, v13.5, column c1
 In the file: 9.66
 In Excel now: 2026-01-05
 The other values there look different.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 2026-01-05 | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell A14. Save again, and the new value appears in the list.
 
 هل تناسب هذه القيمة العمود c1؟
@@ -1456,8 +1456,8 @@ The other values there look different.
 في الملف: 9.66
 في إكسل الآن: 2026-01-05
 القيم الأخرى فيه لا تشبهها.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 2026-01-05 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A14. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 77. date: Some("100011") -> "12:00"
@@ -1467,9 +1467,9 @@ Row 12, v11.5, column c1
 In the file: 100011
 In Excel now: 12:00
 Excel reads entries like 14-5 as a date. What was typed is lost.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 0.5 | Exactly these characters go into the CSV.
 - Write 12:00 | Only if a date is really meant here.
-- Write nothing here
 - Type it again in Excel | Cell A12. Save again, and the new value appears in the list.
 
 حوّل إكسل هذا الرقم إلى تاريخ
@@ -1477,9 +1477,9 @@ Excel reads entries like 14-5 as a date. What was typed is lost.
 في الملف: 100011
 في إكسل الآن: 12:00
 يقرأ إكسل ما يُكتب مثل ‎14-5‎ على أنه تاريخ، ولم يعد ممكنًا معرفة ما كُتب فعلًا.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 0.5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 12:00 | فقط إذا كان المقصود هنا تاريخًا فعلًا.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A12. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 78. no-result: Some("100005") -> ""
@@ -1489,7 +1489,7 @@ Row 5, v5.5, column c1
 In the file: 100005
 In Excel now: (empty)
 Excel has not calculated it yet. Press F9 in Excel and save again.
-- Write nothing here
+- Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell A5. Save again, and the new value appears in the list.
 
 لا توجد نتيجة لهذه المعادلة
@@ -1497,7 +1497,7 @@ Excel has not calculated it yet. Press F9 in Excel and save again.
 في الملف: 100005
 في إكسل الآن: (فارغة)
 لم يحسبها إكسل بعد. اضغط F9 في إكسل ثم احفظ.
-- تركها فارغة
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية A5. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 79. form: Some("id0") -> "46380"
@@ -1507,8 +1507,8 @@ Row 1, column id0
 In the file: id0
 In Excel now: 46380
 The cell has a number format of its own. Excel shows something else than it stores.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 46380 | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell A1. Save again, and the new value appears in the list.
 
 كيف تُكتب هذه القيمة؟
@@ -1516,8 +1516,8 @@ The cell has a number format of its own. Excel shows something else than it stor
 في الملف: id0
 في إكسل الآن: 46380
 للخلية تنسيق خاص بها، فيعرض إكسل غير ما يخزّنه.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 46380 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 80. no-result: None -> ""
@@ -1526,14 +1526,14 @@ This formula has no result
 New row 14, column c4
 In Excel now: (empty)
 Excel has not calculated it yet. Press F9 in Excel and save again.
-* Write nothing here
+* Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell D14. Save again, and the new value appears in the list.
 
 لا توجد نتيجة لهذه المعادلة
 الصف الجديد 14، العمود c4
 في إكسل الآن: (فارغة)
 لم يحسبها إكسل بعد. اضغط F9 في إكسل ثم احفظ.
-* تركها فارغة
+* تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية D14. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 81. equals: None -> "=1+1"
@@ -1542,16 +1542,16 @@ Is this a formula?
 New row 14, column c5
 In Excel now: =1+1
 Excel did not calculate it, because the cell is set to text.
+- Leave it empty | This cell stays empty in the CSV.
 - Write =1+1 | Exactly these characters go into the CSV.
-- Write nothing here
 - Type it again in Excel | Cell E14. Save again, and the new value appears in the list.
 
 هل هذه معادلة؟
 الصف الجديد 14، العمود c5
 في إكسل الآن: =1+1
 لم يحسبها إكسل لأن الخلية منسّقة كنص.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد =1+1 | تُحفظ هذه الأحرف في ملف CSV كما هي.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية E14. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
 ==== 82. hidden: Some("12.50") -> "\u{200f}12,75"
@@ -1668,17 +1668,17 @@ Is this result still right?
 New row 6, column c2
 In Excel now: 14.375
 This Excel file calculates only when F9 is pressed.
+- Leave it empty | This cell stays empty in the CSV.
 - Write 14.375 | Exactly these characters go into the CSV.
 - Write 14.38 | Written like the others in this column.
-- Write nothing here
 - Type it again in Excel | Cell B6. Save again, and the new value appears in the list.
 
 هل ما زالت هذه النتيجة صحيحة؟
 الصف الجديد 6، العمود c2
 في إكسل الآن: 14.375
 لا يحسب إكسل هذا الملف إلا عند الضغط على F9.
+- تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد 14.375 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 14.38 | كما كُتبت بقية القيم في هذا العمود.
-- تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B6. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 

@@ -90,14 +90,19 @@ impl<'a> Ask<'a> {
     }
 
     /// What can be answered, the suggested one first. The engine knows the row only as it was opened. When the file has another one now, "keep the old row" would
-    /// put a row there that nobody has seen since.
+    /// put a row there that nobody has seen since. Where nothing is suggested, the answer that writes nothing doubtful stands on top: "Keep" in an old row, and
+    /// "Leave it empty" in a new one, which has nothing to keep.
     fn offered(&self, facts: &Facts<'_>) -> Vec<Choice> {
         let old_row = self.first.old_row.filter(|_| self.about == About::Row);
         let is_another = old_row.is_some_and(|row| facts.is_another_row_now(row));
         let choices = self.first.options.iter().map(|(choice, _)| *choice);
-        choices
+        let mut offered: Vec<Choice> = choices
             .filter(|choice| !(is_another && *choice == Choice::Keep))
-            .collect()
+            .collect();
+        if self.about == About::Cell && self.first.suggested.is_none() {
+            offered.sort_by_key(|choice| *choice != Choice::Empty);
+        }
+        offered
     }
 
     /// What is there now, as a person reads it. Of a new row only its filled cells: `,,,0522000967,,,` says nothing more, and looks like a mistake. Where cells
@@ -517,7 +522,7 @@ impl Said<'_, '_> {
     fn write(&self, choice: Choice) -> (String, String) {
         let text = self.option(choice).unwrap_or_default();
         if text.is_empty() {
-            return self.both("a.empty", None);
+            return self.both("a.empty", Some("a.empty.note"));
         }
         if self.is(Kind::Hidden) && choice == Choice::New {
             return self.both("q.hidden.new", Some("a.new.note"));

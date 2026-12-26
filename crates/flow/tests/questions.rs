@@ -331,8 +331,33 @@ fn an_old_value_is_only_offered_for_its_own_row() {
         !said.iter().any(|answer| answer.starts_with("Keep")),
         "{said:?}"
     );
-    assert!(said.contains(&"Write nothing here".to_owned()), "{said:?}");
+    assert_eq!(said[0], "Leave it empty", "{said:?}");
     assert_eq!(office.window.page.main, None, "nothing is blue");
+}
+
+/// 5-5 in the price of a new row: Excel makes 46145 or so of it, and there is no old price to keep. The day number must not stand on top. Somebody at a real PC
+/// looked for "Keep" there and did not find it.
+#[test]
+fn a_new_row_gets_the_safe_answer_first() {
+    for price in [json!(["n", "46147", "", 2]), date("46147")] {
+        let mut office = Office::open(&pc_with(PRICES), CSV);
+        let rows = PRICES.lines().count();
+        let mut sheet: Vec<Value> = (1..=rows).map(|row| json!(row)).collect();
+        sheet.push(json!([null, {"1": ["s", "0422"], "2": ["s", "Vinegar"], "3": price}]));
+        office.makes(&sheet);
+        office.window.press(id::DECIDE);
+        let said = answers(&office);
+        assert_eq!(said[0], "Leave it empty", "{said:?}");
+        assert!(
+            said.iter().any(|one| one.contains("2026-05-05")),
+            "{said:?}"
+        );
+        assert_eq!(said.last().unwrap(), "Type it again in Excel");
+        assert_eq!(office.window.page.main, None, "nothing is blue");
+        office.window.press(id::ANSWER);
+        office.writes();
+        assert_eq!(office.text(CSV), format!("{PRICES}0422,Vinegar,\r\n"));
+    }
 }
 
 /// Everything is answered with "Keep", and nothing else is new. Then there is nothing to write, and the window says so. She has decided, so nobody asks again.

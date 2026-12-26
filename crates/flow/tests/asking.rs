@@ -218,7 +218,12 @@ fn every_answer_says_what_it_writes() {
     for real in real_questions() {
         let page = page_of(&real.made, EN);
         let (kind, column, item) = (real.kind, real.column, &real.item);
-        for (place, (choice, text)) in item.options.iter().enumerate() {
+        let is_about_a_cell = asks(&real.made.outcome)[0].about == About::Cell;
+        let mut options: Vec<_> = item.options.iter().collect();
+        if is_about_a_cell && item.suggested.is_none() {
+            options.sort_by_key(|(choice, _)| *choice != Choice::Empty); // "Leave it empty" stands on top
+        }
+        for (place, (choice, text)) in options.into_iter().enumerate() {
             let pressed = page.answers[place].id;
             let given = real
                 .made
@@ -229,7 +234,6 @@ fn every_answer_says_what_it_writes() {
             assert_eq!(given[0].row, item.row);
             assert_eq!(given[0].reply, Reply::Choice(*choice), "{item:?}");
 
-            let is_about_a_cell = asks(&real.made.outcome)[0].about == About::Cell;
             if is_about_a_cell && !text.is_empty() {
                 let answer = &page.answers[place].text;
                 let [_, short] = short_pair(item.old.as_deref().unwrap_or_default(), text);

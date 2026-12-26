@@ -99,7 +99,7 @@ fn check_the_words(asked: &Asked, number: usize, writes: &str, what: &str) {
         let text = visible(writes);
         let is_said = match text.chars().count() {
             0 => [
-                "Write nothing here",
+                "Leave it empty",
                 "Keep it empty",
                 "تركها فارغة",
                 "إبقاؤها فارغة",
