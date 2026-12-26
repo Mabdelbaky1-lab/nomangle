@@ -426,7 +426,9 @@ fn enter_opens_a_line_that_waits_for_an_answer_and_else_presses_the_main_button(
     };
     thread::sleep(HALF_A_SECOND);
     let list = stage.control(id::LIST);
-    for (line, pressed) in [(find(true), id::LIST), (find(false), id::MAIN)] {
+    // while a question is open the main button leads there
+    assert_eq!(page.main, Some(id::DECIDE));
+    for (line, pressed) in [(find(true), id::LIST), (find(false), id::DECIDE)] {
         mark(list, line);
         stage.said();
         stage.key(VK_RETURN);

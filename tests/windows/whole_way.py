@@ -21,8 +21,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import win                                                                          # noqa: E402
+from bad_moments import ANSWER                                                      # noqa: E402
 from first_start import BEFORE, entries                                             # noqa: E402
-from like_excel import LATER, WRITE, NoMangle, terminal                              # noqa: E402
+from like_excel import DECIDE, LATER, WRITE, NoMangle, terminal                      # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROGRAM = pathlib.Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'LibreOffice' / 'program'
@@ -145,10 +146,13 @@ def way(exe, csv, folder, language, pictures, running):
     assert told['unclear'] == '1', 'the date in the price was not noticed'
     assert (told['changed'], told['added']) == ('0', '0'), 'what is written already is no change any more: %s' % told
     see('unclear')
-    try:
-        win.press(nm.window(), WRITE)                                               # there is nothing clear to write
-    except AssertionError:
-        win.press(nm.window(), LATER)                                               # right too: the button is grey
+    assert not nm.shows(WRITE), 'nothing is clear, and still there is a button that writes'
+    win.press(nm.window(), DECIDE)                                                  # "Answer 1 question"
+    win.wait('the question comes', 10, lambda: nm.shows(ANSWER))
+    see('question')
+    win.press(nm.window(), LATER)                                                   # "Cancel", and the list is back
+    win.wait('the list is back', 10, lambda: nm.shows(DECIDE))
+    win.press(nm.window(), LATER)                                                   # "Not now"
     time.sleep(2)
     assert file.read_bytes() == wanted, 'a doubtful value was written, or a change that was written before is gone'
     office(['open', csv.stem], ['undo'], ['save'])                                  # the person sees it and takes it back

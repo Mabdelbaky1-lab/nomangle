@@ -90,7 +90,9 @@ fn seen(page: &Page, all: &[Wanted], at: usize, lang: Lang) -> String {
         Kind::Answer | Kind::Excerpt => one.heard.clone(),
         Kind::Search => page.list.as_ref().and_then(|list| list.search.clone()),
         Kind::Language => Some(seen(page, all, at - 1, lang)),
-        Kind::List if page.main == Some(id::MAIN) => Some(texts::text("a11y.list", lang, &[])),
+        Kind::List if matches!(page.main, Some(id::MAIN | id::DECIDE)) => {
+            Some(texts::text("a11y.list", lang, &[]))
+        }
         Kind::List => Some(page.headline.clone()),
         _ => layout::text_of(page, one.part).map(|(_, text)| text),
     };

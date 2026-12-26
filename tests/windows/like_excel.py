@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import win                                                                          # noqa: E402
 
 OPENED = pathlib.Path(tempfile.gettempdir()) / 'nomangle-test-opened'                 # one note for each workbook that Windows was asked to open
-WRITE, LATER, OPEN, SAMPLE, MENU_ENTRY, WHAT_CHANGES = 1, 2, 20, 21, 22, 24         # the numbers of the buttons, see `id` in crates/flow/src/page.rs
+WRITE, LATER, OPEN, SAMPLE, MENU_ENTRY, WHAT_CHANGES, DECIDE = 1, 2, 20, 21, 22, 24, 40  # the numbers of the buttons, see `id` in crates/flow/src/page.rs
 SHOWS = {'changes': 11, 'written': 15, 'nothing': 17}                               # state in the log -> what the window has then: the list, "Undo", "Minimise"
 
 
