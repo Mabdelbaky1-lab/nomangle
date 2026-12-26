@@ -494,13 +494,15 @@ pub fn close_early(w: Words, file: &str) -> Page {
 }
 
 /// Excel has closed the file, and something is not in the CSV yet. `parts`: the parts of the headline of the list. `write`: its main button.
-pub fn close_unwritten(w: Words, file: &str, parts: &[String], write: Button) -> Page {
+pub fn close_unwritten(w: Words, file: &str, parts: &[String], mut buttons: Vec<Button>) -> Page {
     let parts = w.joined(parts);
+    let main = buttons.first().map(|button| button.id);
+    buttons.push(harmless(w, "changed.close.go"));
     Page {
         headline: w.t("changed.close.head", &[("parts", &parts)]),
         lines: vec![w.s("changed.close.body", &[("file", &isolated(file))])],
-        buttons: vec![write, harmless(w, "changed.close.go")],
-        main: Some(id::MAIN),
+        buttons,
+        main,
         ..question("close-unwritten", 470, Sign::Ask, w.titled(file))
     }
 }

@@ -37,7 +37,7 @@ impl Work {
             }
             Above::CloseEarly => pages::close_early(w, &file),
             Above::CloseUnwritten => match self.save().map(|save| save.listing().news) {
-                Some(news) => pages::close_unwritten(w, &file, &news.parts(w), news.button(w)),
+                Some(news) => pages::close_unwritten(w, &file, &news.parts(w), news.buttons(w)),
                 None => self.page_below(world, w),
             },
         }

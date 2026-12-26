@@ -100,6 +100,18 @@ impl<'a> Ask<'a> {
             .collect()
     }
 
+    /// What is there now, as a person reads it. Of a new row only its filled cells: `,,,0522000967,,,` says nothing more, and looks like a mistake. Where cells
+    /// moved sideways their places are the point, so such a row stays as it stands in the file.
+    pub fn shown_now(&self, w: Words, facts: &Facts<'_>) -> Cow<'a, str> {
+        let now = &self.first.now;
+        if self.about != About::Row || self.first.old_row.is_some() {
+            return now.into();
+        }
+        let filled = now.split(facts.disk.separator());
+        let filled: Vec<&str> = filled.filter(|text| !text.is_empty()).collect();
+        filled.join(&w.t("form.join", &[])).into()
+    }
+
     fn suggested(&self, facts: &Facts<'_>) -> Option<Choice> {
         let offered = self.offered(facts);
         self.first
@@ -282,6 +294,8 @@ impl Said<'_, '_> {
             Kind::Word if !self.others().all(|text| is_number_or_day(&text)) => {
                 Some("q.word.why.unlike")
             }
+            // seen in the real Excel for Windows: a picture that was put into a cell is saved like this
+            Kind::Error if self.ask.first.now == "#VALUE!" => Some("q.error.why.picture"),
             _ => None,
         };
         let usual = format!("q.{}.why", self.kind().code());
@@ -411,7 +425,8 @@ impl Said<'_, '_> {
         let old = row
             .filter(|_| shows_old)
             .map(|row| self.facts.disk.line(row));
-        let [short_old, short_new] = short_pair(old.as_deref().unwrap_or_default(), &item.now);
+        let now = self.ask.shown_now(self.w, self.facts);
+        let [short_old, short_new] = short_pair(old.as_deref().unwrap_or_default(), &now);
         let old = old.map(|_| self.value("ask.old", "old", &short_old));
         let new = shows_new.then(|| self.value("ask.new", "new", &short_new));
         old.into_iter().chain(new).collect()

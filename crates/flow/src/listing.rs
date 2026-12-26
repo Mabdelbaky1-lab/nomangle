@@ -80,13 +80,18 @@ impl News {
         parts
     }
 
-    /// The main button. It says how much it writes, and it is grey when nothing may be written.
-    pub fn button(&self, w: Words) -> Button {
+    /// The main button comes first. While a question is open it leads there: a person who sees "2 questions" looks for the answers among the buttons, and not
+    /// in a sentence above the list. The button that writes says how much, and it is grey when nothing may be written. Without anything to write it is not there.
+    pub fn buttons(&self, w: Words) -> Vec<Button> {
         let label = match self.only_moved() {
             Some(_) => w.t("changed.write.order", &[]),
             None => w.n("changed.write", self.numbers.all()),
         };
-        Button::new(id::MAIN, label).when(self.can_be_written())
+        let write = Button::new(id::MAIN, label).when(self.can_be_written());
+        let answer = || Button::new(id::DECIDE, w.n("changed.answer", self.asks));
+        let answer = (self.asks > 0).then(answer);
+        let write = (self.asks == 0 || self.numbers.all() > 0).then_some(write);
+        answer.into_iter().chain(write).collect()
     }
 }
 
@@ -240,6 +245,9 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
         // stands at the other end of the line
         small.push(Text::all_link(w.t("b.copy", &[]), id::COPY));
     }
+    let mut buttons = news.buttons(w);
+    let main = buttons.first().map(|button| button.id);
+    buttons.push(harmless(w, "b.later"));
     Page {
         name: match () {
             () if facts.since.takes_back => "back",
@@ -255,8 +263,8 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
         aloud: Some(w.head_aloud(&parts)),
         lines,
         small,
-        buttons: vec![news.button(w), harmless(w, "b.later")],
-        main: Some(id::MAIN),
+        buttons,
+        main,
         close: id::HARMLESS,
         ..Page::default()
     }
@@ -264,11 +272,11 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
 
 fn first_line(w: Words, facts: &Facts<'_>, asks: usize) -> Text {
     if facts.since.takes_back {
-        w.link("changed.back", &[], id::DECIDE)
+        w.s("changed.back", &[])
     } else if asks == 0 {
         w.s("changed.body", &[])
     } else {
-        w.link("changed.asks", &[], id::DECIDE)
+        w.s("changed.asks", &[])
     }
 }
 

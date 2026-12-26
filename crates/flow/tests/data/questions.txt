@@ -172,7 +172,7 @@ Is this value right?
 Row 3, v2.5, column c7
 In the file: 0.99
 In Excel now: TRUE
-Excel made TRUE of the word that was typed.
+Excel made TRUE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
 * Keep 0.99 | The CSV stays as it is here.
 - Write TRUE | Exactly these characters go into the CSV.
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
@@ -181,7 +181,7 @@ Excel made TRUE of the word that was typed.
 الصف 3، v2.5، العمود c7
 في الملف: 0.99
 في إكسل الآن: TRUE
-حوّل إكسل الكلمة المكتوبة إلى TRUE.
+حوّل إكسل الكلمة المكتوبة إلى TRUE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
 * إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
 - اعتماد TRUE | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -743,7 +743,7 @@ This Excel file calculates only when F9 is pressed.
 ==== 37. loose-row: Some("") -> "order,date,customer,phone,code,qty,price,ean"
 
 Does row 10 belong to the list?
-In Excel now: order,date,customer,phone,code,qty,price,ean
+In Excel now: order, date, customer, phone, code, qty, price, ean
 It does not look like the others: it stands above the titles or below an empty row, or it is nearly empty.
 * Leave the row out | It stays in the Excel file.
 - Write the row
@@ -751,7 +751,7 @@ It does not look like the others: it stands above the titles or below an empty r
 [ ] Same answer for the other rows like this one (2)
 
 هل الصف 10 من القائمة؟
-في إكسل الآن: order,date,customer,phone,code,qty,price,ean
+في إكسل الآن: order، date، customer، phone، code، qty، price، ean
 لا يشبه بقية الصفوف: فهو فوق العناوين أو بعد صف فارغ، أو شبه فارغ.
 * عدم إضافة الصف | يبقى في ملف إكسل فقط.
 - إضافة الصف
@@ -843,14 +843,14 @@ When one cell is deleted or inserted, the others in its row move along. The valu
 ==== 43. total-row: Some("") -> ",,,,,,1654.99,"
 
 Does the total belong in the CSV?
-In Excel now: ,,,,,,1654.99,
+In Excel now: 1654.99
 The next program would read row 10 as one more entry.
 * Leave the row out | It stays in the Excel file.
 - Write the row
 - Take it back in Excel | Press Ctrl+Z there until it is right, then save again.
 
 هل يُضاف صف المجموع إلى ملف CSV؟
-في إكسل الآن: ,,,,,,1654.99,
+في إكسل الآن: 1654.99
 سيقرأ البرنامج التالي الصف 10 كأنه سجل آخر.
 * عدم إضافة الصف | يبقى في ملف إكسل فقط.
 - إضافة الصف
@@ -1141,7 +1141,7 @@ In Excel now: #N/A
 Is this value right?
 New row 1, column c1
 In Excel now: TRUE
-Excel made TRUE of the word that was typed.
+Excel made TRUE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
 - Write TRUE | Exactly these characters go into the CSV.
 - Write nothing here
 - Type it again in Excel | Cell A1. Save again, and the new value appears in the list.
@@ -1149,7 +1149,7 @@ Excel made TRUE of the word that was typed.
 هل هذه القيمة صحيحة؟
 الصف الجديد 1، العمود c1
 في إكسل الآن: TRUE
-حوّل إكسل الكلمة المكتوبة إلى TRUE.
+حوّل إكسل الكلمة المكتوبة إلى TRUE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
 - اعتماد TRUE | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -1159,7 +1159,7 @@ Excel made TRUE of the word that was typed.
 Is this value right?
 New row 1, column note
 In Excel now: FALSE
-Excel made FALSE of the word that was typed.
+Excel made FALSE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
 - Write FALSE | Exactly these characters go into the CSV.
 - Write nothing here
 - Type it again in Excel | Cell B1. Save again, and the new value appears in the list.
@@ -1167,7 +1167,7 @@ Excel made FALSE of the word that was typed.
 هل هذه القيمة صحيحة؟
 الصف الجديد 1، العمود note
 في إكسل الآن: FALSE
-حوّل إكسل الكلمة المكتوبة إلى FALSE.
+حوّل إكسل الكلمة المكتوبة إلى FALSE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
 - اعتماد FALSE | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية B1. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
@@ -1232,7 +1232,7 @@ Is this value right?
 Row 3, v2.5, column c1
 In the file: 100002
 In Excel now: TRUE
-Excel made TRUE of the word that was typed.
+Excel made TRUE of the word that was typed. A checkbox is stored as TRUE or FALSE, too.
 - Write TRUE | Exactly these characters go into the CSV.
 - Write nothing here
 - Type it again in Excel | Cell A3. Save again, and the new value appears in the list.
@@ -1241,7 +1241,7 @@ Excel made TRUE of the word that was typed.
 الصف 3، v2.5، العمود c1
 في الملف: 100002
 في إكسل الآن: TRUE
-حوّل إكسل الكلمة المكتوبة إلى TRUE.
+حوّل إكسل الكلمة المكتوبة إلى TRUE. وخانة الاختيار تُحفظ أيضًا على شكل TRUE أو FALSE.
 - اعتماد TRUE | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة
 - إعادة كتابتها في إكسل | الخلية A3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.

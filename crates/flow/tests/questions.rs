@@ -56,8 +56,7 @@ fn title(office: &Office) -> String {
 #[test]
 fn the_questions_come_one_after_the_other_and_then_the_list() {
     let mut office = three_questions();
-    let asks =
-        "Nothing is written yet. What is not clear stays as it was until you decide. Decide now";
+    let asks = "Nothing is written yet. What is not clear stays as it was until you decide.";
     assert_eq!(office.window.lines(), [asks]);
     office.window.press(id::DECIDE);
     for (at, keep) in ["Keep 3.00", "Keep 4.00", "Keep 6.50"].iter().enumerate() {
@@ -387,6 +386,62 @@ fn excel_can_be_closed_while_a_question_stands_there() {
     assert!(!office.window.has(id::MAIN), "nothing is decided");
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
+}
+
+/// Seen on a real PC: the list said "2 questions", and none of its buttons led to them.
+#[test]
+fn the_first_button_leads_to_the_questions() {
+    let mut office = three_questions();
+    let page = &office.window.page;
+    assert_eq!(page.buttons[0].text, "An&swer 3 questions");
+    assert_eq!([Some(page.buttons[0].id), page.main], [Some(id::DECIDE); 2]);
+    office.window.press(id::DECIDE);
+    for _ in 0..3 {
+        assert_eq!(office.name(), "ask");
+        office.window.press(id::ANSWER);
+    }
+    assert_eq!(office.window.page.main, Some(id::MAIN));
+    assert!(!office.window.has(id::DECIDE), "nothing is open any more");
+}
+
+/// Excel is closed, and only a question is open: she can still answer it, and then it is written.
+#[test]
+fn a_question_can_be_answered_after_excel_is_closed() {
+    let mut office = Office::open(&pc_with(PRICES), CSV);
+    office.types(&[(2, 3, date("46145"))]);
+    office.window.press(id::HARMLESS);
+    office.closes_excel();
+    office.window.press(id::HARMLESS);
+    assert_eq!(office.name(), "close-unwritten");
+    let buttons = office.window.page.buttons.iter();
+    let buttons: Vec<&str> = buttons.map(|button| &*button.text).collect();
+    assert_eq!(buttons, ["An&swer 1 question", "&Close without writing"]);
+    office.window.press(id::DECIDE);
+    assert_eq!(office.name(), "ask");
+    assert_eq!(answers(&office)[0], "Keep 3.00");
+    office.window.press(id::ANSWER + 1);
+    assert_eq!(office.name(), "changed-3");
+    office.writes();
+    assert_ne!(office.text(CSV), PRICES);
+}
+
+/// A picture in a cell reaches us as an error of Excel, and a new row shows what stands in it and no empty fields.
+#[test]
+fn a_picture_is_named_and_a_new_row_is_readable() {
+    let mut office = Office::open(&pc_with(PRICES), CSV);
+    office.types(&[(2, 2, json!(["e", "#VALUE!"]))]);
+    office.window.press(id::DECIDE);
+    let lines = office.window.lines();
+    assert!(lines.last().unwrap().contains("picture"), "{lines:?}");
+
+    let mut office = Office::open(&pc_with(PRICES), CSV);
+    let rows = office.table().rows.len();
+    let mut sheet: Vec<Value> = (1..=rows).map(|row| json!(row)).collect();
+    sheet.extend([json!([null, {}]), json!([null, {"3": ["e", "#VALUE!"]}])]);
+    office.makes(&sheet);
+    let row = rows + 2;
+    let line = format!("{row} |  | new row | – | #VALUE! | outside the list");
+    assert!(office.list().contains(&line), "{:?}", office.list());
 }
 
 /// Without an answer nothing is written, whatever is pressed: every button of every question, one after the other.

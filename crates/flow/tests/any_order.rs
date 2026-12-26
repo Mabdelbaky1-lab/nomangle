@@ -46,7 +46,7 @@ const NOWHERE: &str = "C:/Users/Sara/Documents/nowhere.csv";
 const EVENTS: usize = 40;
 
 /// So many rounds are played with every run of the tests.
-const USUAL: u64 = 200;
+const USUAL: u64 = 400;
 
 /// A play that never comes to a window proves nothing about it.
 const WINDOWS: [&str; 28] = [

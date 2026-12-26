@@ -88,6 +88,12 @@ fn button(page: &Page) -> (&str, bool) {
     (&page.buttons[0].text, page.buttons[0].enabled)
 }
 
+/// The button that writes. While a question is open it stands behind the one that leads there, and without anything clear it is not there.
+fn writing(page: &Page) -> Option<(&str, bool)> {
+    let button = page.buttons.iter().find(|button| button.id == id::MAIN)?;
+    Some((&button.text, button.enabled))
+}
+
 #[test]
 fn a_few_changes_need_no_heading_and_no_note() {
     let mut made = shop(1200);
@@ -367,7 +373,8 @@ fn what_waits_stands_below_its_question() {
     assert_eq!(listing.opens[..8], first, "Enter opens the question");
     assert_eq!(listing.opens[8..], [None; 7]);
     assert_eq!(listing.page.list.as_ref().unwrap().selected, Some(1));
-    assert_eq!(button(&listing.page), ("&Write 1 change", true));
+    assert_eq!(button(&listing.page), ("An&swer 3 questions", true));
+    assert_eq!(writing(&listing.page), Some(("&Write 1 change", true)));
     let headline = unframed(&listing.page.headline);
     assert_eq!(headline, "shop.csv: 1 cell changed, 3 questions");
     assert!(!listing.is_plain);
@@ -434,7 +441,8 @@ fn a_question_without_anything_clear_writes_nothing() {
     made.ask(Kind::Column, Some(Col::New(3)), vec![column]);
     let page = listed(&made).page;
     assert_eq!(read(&page), ["||note|–||a new column"]);
-    assert_eq!(button(&page), ("&Write 0 changes", false));
+    assert_eq!(button(&page), ("An&swer 1 question", true));
+    assert_eq!(writing(&page), None);
 }
 
 /// What a question about a whole row shows in the list.
@@ -467,7 +475,7 @@ fn a_question_about_a_row_shows_the_row() {
         (
             Kind::TotalRow,
             new(",,99"),
-            "12||new row|–|,,99|a row with a total",
+            "12||new row|–|99|a row with a total",
         ),
     ] {
         assert_eq!(row(kind, item), line);
@@ -632,7 +640,8 @@ fn what_goes_back_only_because_of_a_question_is_not_hers() {
         ]
     );
     assert_eq!(listing.page.name, "back");
-    assert_eq!(button(&listing.page), ("&Write 2 changes", false));
+    assert_eq!(button(&listing.page), ("An&swer 1 question", true));
+    assert_eq!(writing(&listing.page), Some(("&Write 2 changes", false)));
     assert!(said(&listing.page)[0].contains("answer the questions first"));
     assert_eq!(listing.numbers.all(), 2);
     // without that rule all of it is hers
@@ -710,7 +719,8 @@ fn only_the_order_can_be_new() {
     made.ask(Kind::Date, Some(PRICE), vec![date]);
     let page = listed(&made).page;
     assert_eq!(unframed(&page.headline), "shop.csv: 1 question");
-    assert_eq!(button(&page), ("&Write 0 changes", false));
+    assert_eq!(button(&page), ("An&swer 1 question", true));
+    assert_eq!(writing(&page), None);
 
     let mut made = shop(9);
     made.added_columns = vec![(3, "b".into()), (4, "a".into())];

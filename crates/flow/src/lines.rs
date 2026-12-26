@@ -262,14 +262,14 @@ impl<'b> Lines<'b> {
         let old = row.and_then(|row| self.facts.disk.row(row));
         let old = old.map(|row| self.facts.disk.line(row));
         let new = match ask.is_about_an_empty_row() {
-            true => "",
-            false => &ask.first.now,
+            true => "".into(),
+            false => ask.shown_now(self.w, self.facts),
         };
         let what = match row {
             None => self.ours("changed.newrow"),
             Some(_) => nothing(),
         };
-        let [old, new] = self.pair(old.as_deref(), new);
+        let [old, new] = self.pair(old.as_deref(), &new);
         [what, old, new]
     }
 

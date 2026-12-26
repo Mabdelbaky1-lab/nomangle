@@ -426,9 +426,17 @@ fn unclear(w: Words) -> Page {
     }
     let parts = [w.n("part.cells", 10), w.n("part.asks", 3)];
     let mut page = list(w, "unclear", &parts, rows, 10);
-    page.lines = vec![w.link("changed.asks", &[], id::DECIDE)];
+    page.lines = vec![w.s("changed.asks", &[])];
+    asks_first(w, &mut page, 3);
     page.list.as_mut().expect("a list").selected = Some(1);
     page
+}
+
+/// While a question is open the main button leads there.
+fn asks_first(w: Words, page: &mut Page, asks: usize) {
+    let answer = Button::new(id::DECIDE, w.n("changed.answer", asks));
+    page.buttons.insert(0, answer);
+    page.main = Some(id::DECIDE);
 }
 
 fn sorted(w: Words) -> Page {
@@ -490,9 +498,10 @@ fn back(w: Words) -> Page {
     ];
     let parts = [w.n("part.cells", 1), w.n("part.asks", 1)];
     let mut page = list(w, "back", &parts, rows, 1);
-    page.lines = vec![w.link("changed.back", &[], id::DECIDE)];
+    page.lines = vec![w.s("changed.back", &[])];
     page.list.as_mut().expect("a list").selected = Some(1);
-    page.buttons[0].enabled = false; // the one place where the main button is grey
+    page.buttons[0].enabled = false; // the one place where the button that writes is grey
+    asks_first(w, &mut page, 1);
     page
 }
 

@@ -291,7 +291,7 @@ impl Control {
 
     fn fill_list(&self, around: &Around) {
         let page = around.page;
-        let is_the_first_thing = page.main == Some(id::MAIN);
+        let is_the_first_thing = matches!(page.main, Some(id::MAIN | id::DECIDE));
         let name = match is_the_first_thing {
             true => texts::text("a11y.list", around.lang, &[]),
             false => page.headline.clone(),

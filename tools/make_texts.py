@@ -14,9 +14,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 FORMS = ('one', 'two', 'few', 'many', 'other')
 # A text on a button must fit; the limits are generous and only there to find mistakes.
-SHORT = {'b.': 26, 'changed.write.': 26}
+SHORT = {'b.': 26, 'changed.write.': 26, 'changed.answer.': 26}
 # Buttons that stand together in one window: the letter after & must be a different one for each, in both languages.
-TOGETHER = ('changed.write.other b.later b.copy changed.always', 'changed.write.other changed.close.go', 'wait.close.stay wait.close.go',
+TOGETHER = ('changed.answer.other changed.write.other b.later b.copy changed.always', 'changed.answer.other changed.write.other changed.close.go', 'wait.close.stay wait.close.go',
             'b.show b.undo b.hide', 'b.retry b.close', 'b.open.file b.undo.more', 'undo.do b.cancel', 'remove.do b.cancel',
             'no.check-after.do b.show', 'no.csv-lost.do b.show')
 # In the Arabic Excel this word is "formula", so it must not mean "way of writing". Allowed: the format of a file, and powers of ten.

@@ -68,7 +68,7 @@ fn keep_means_what_stands_in_the_csv_now() {
         "without an answer 3.00 would stand there"
     );
     assert!(!office.window.has(id::MAIN));
-    let first = "Please answer the questions first. Without your answers, something that is in the CSV already would go back. Decide now";
+    let first = "Please answer the questions first. Without your answers, something that is in the CSV already would go back.";
     assert_eq!(office.window.lines(), [first]);
 
     office.window.press(id::DECIDE);

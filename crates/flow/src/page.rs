@@ -35,7 +35,7 @@ pub mod id {
     pub const ANSWER: u16 = 30; // 30 to 39: the answers of a question, from the top
     pub const LAST_ANSWER: u16 = 39;
     pub const LINK: u16 = 40; // 40 to 49: the links in the sentences. Each one means the same in every window
-    pub const DECIDE: u16 = LINK; // the first question that is still open
+    pub const DECIDE: u16 = LINK; // the button "Answer 2 questions": the first one that is still open
     pub const ORDER: u16 = LINK + 1; // the rows in the new order, or in the old one again
     pub const DAMAGE: u16 = LINK + 2; // what Excel alone would change
     pub const PLAIN_LOOK: u16 = LINK + 3; // forget how the columns looked last time

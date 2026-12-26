@@ -216,6 +216,10 @@ impl<'a> OnDisk<'a> {
         texts.join(&self.table.separator.to_string())
     }
 
+    pub fn separator(&self) -> char {
+        self.table.separator
+    }
+
     /// Nothing when the row ends before this column, `None` when no row has it.
     pub fn text(&self, row: usize, column: &ColName) -> Option<Cow<'a, str>> {
         let place = self.columns.iter().position(|name| name == column)?;

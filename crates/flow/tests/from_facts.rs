@@ -108,7 +108,7 @@ fn made(name: &str, w: Words) -> Page {
         "close-early" => pages::close_early(w, FILE),
         "close-unwritten" => {
             let write = Button::new(id::MAIN, w.n("changed.write", 3));
-            pages::close_unwritten(w, FILE, &[w.n("part.cells", 3)], write)
+            pages::close_unwritten(w, FILE, &[w.n("part.cells", 3)], vec![write])
         }
         "cannot-quote" => {
             let refused = Refused::OpenQuote { line: 1042 };
@@ -631,7 +631,7 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "nothing is clear",
-            pages::close_unwritten(w, FILE, &[w.n("part.asks", 1)], write),
+            pages::close_unwritten(w, FILE, &[w.n("part.asks", 1)], vec![write]),
         ),
         (
             "a moment later",
