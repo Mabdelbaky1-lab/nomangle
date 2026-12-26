@@ -25,9 +25,9 @@ on:
         options: [windows-2025, windows-2022]
         default: windows-2025
       only:
-        description: "build: form, hints, tests, the .exe. The others are the same and one part more"
+        description: "build: form, hints, tests, the .exe. The others are the same and one part more. wait takes half an hour more: once before each release"
         type: choice
-        options: [build, files, first, pictures, whole, all, core]
+        options: [build, files, first, pictures, whole, wait, all, core]
         default: build
       names:
         description: "pictures: only these windows, for example changed-3,ask. Empty: all"
@@ -207,6 +207,10 @@ jobs:
       - name: Three people and their CSV files
         if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all whole', inputs.only || 'all') }}
         run: python tests/windows/three_people.py target/release/nomangle.exe --pictures pictures
+
+      - name: Half an hour in which nothing happens
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.only == 'wait' }}
+        run: python tests/windows/long_wait.py target/release/nomangle.exe
 
       # Kept also when a test has failed. Else every run on a day with mistakes compiles and downloads everything again
       - name: Keep the compiled crates for the next time
