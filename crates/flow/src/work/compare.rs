@@ -6,7 +6,9 @@ use nomangle_core::{Note, Refused, Stop};
 
 use crate::folder::Stopped;
 use crate::home::Home;
+use crate::names::sha256;
 use crate::own::NotKept;
+use crate::pages::Same;
 use crate::reasons;
 use crate::save::{Files, Place, Save};
 use crate::session::Act;
@@ -65,7 +67,8 @@ impl Work {
     }
 
     /// Our window comes above Excel, without taking the keyboard. For "nothing changed" it does not, but for one time: somebody who has sorted and
-    /// saved looks for an answer, and only our window can say that the file keeps its order.
+    /// saved looks for an answer, and only our window can say that the file keeps its order. The same for somebody who types a value once more after she
+    /// has decided that the CSV keeps another one.
     fn appear(&mut self) -> Step {
         let save = match &self.below {
             Below::List(save) => Some(save),
@@ -73,12 +76,17 @@ impl Work {
             _ => None,
         };
         let speaks_of_order = save.is_some_and(|save| save.order_line().is_some());
+        let speaks_of_answers = matches!(&self.below, Below::Same { said, .. } if said.held > 0);
         let is_quiet = match self.below {
             Below::Waiting => true,
-            Below::Same { .. } => !speaks_of_order || self.knows_the_order,
+            Below::Same { .. } => {
+                (!speaks_of_order || self.knows_the_order)
+                    && (!speaks_of_answers || self.knows_the_answers)
+            }
             _ => false,
         };
         self.knows_the_order |= speaks_of_order;
+        self.knows_the_answers |= speaks_of_answers;
         Step::Show(if is_quiet { vec![] } else { vec![Act::Appear] })
     }
 
@@ -104,6 +112,7 @@ impl Work {
         self.above = None;
         self.why.clear();
         self.list = InTheList::default();
+        self.facts.unwritten = None;
         let is_known = self.folder.has_seen(workbook);
         let may_write = self.folder.card.always && !self.shows_next && !is_known;
         self.shows_next = false;
@@ -117,7 +126,9 @@ impl Work {
         match found {
             Compared::Ours(save) => self.settle(world, w, save, may_write),
             Compared::Foreign(save) if save.is_all_written() => {
-                self.facts.changed = true;
+                let csv = world.read(&self.folder.card.csv);
+                let is_own = csv.is_ok_and(|csv| self.folder.is_ours(&sha256(&csv)));
+                self.facts.changed = !is_own;
                 Home(world).log(Logged::Nothing);
             }
             Compared::Foreign(save) => {
@@ -311,11 +322,53 @@ impl Work {
                 // the CSV does not depend on it: without this note she is asked again after the next save
                 let _ = self.folder.keep_answers(world, &save.memory());
                 self.above = (next.at < save.open()).then_some(Above::Ask(next));
+                self.knows_the_answers = false;
                 self.show_when_nothing_is_new(world);
                 Step::Show(vec![])
             }
             Err(why) => {
                 self.above = Some(Above::Ask(place));
+                self.stay(vec![reasons::refused(w, &why)])
+            }
+        }
+    }
+
+    /// The save that this page was made from, also when nothing is new in it.
+    pub(super) fn last_save(&self) -> Option<&Save> {
+        match &self.below {
+            Below::List(save) => Some(save),
+            Below::Same { save, .. } => save.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// She wants to answer this question once more. It is open from now on, and when she goes away without an answer, it stands in the list again.
+    pub(super) fn ask_again<W: World>(&mut self, world: &W, w: Words, line: usize) -> Step {
+        let mut save = match mem::replace(&mut self.below, Below::Waiting) {
+            Below::Same {
+                save: Some(save), ..
+            }
+            | Below::List(save) => save,
+            other => {
+                self.below = other;
+                return Step::Show(vec![]);
+            }
+        };
+        self.list = InTheList::default();
+        let place = save.ask_again(line);
+        if let Ok(Some(_)) = place {
+            let _ = self.folder.keep_answers(world, &save.memory());
+            self.folder.note_written(world, false);
+        }
+        self.below = Below::List(save);
+        match place {
+            Ok(place) => {
+                self.above = place.map(Above::Ask);
+                self.show_when_nothing_is_new(world);
+                Step::Show(vec![])
+            }
+            Err(why) => {
+                self.show_when_nothing_is_new(world);
                 self.stay(vec![reasons::refused(w, &why)])
             }
         }
@@ -355,12 +408,17 @@ impl Work {
     }
 }
 
-/// Nothing is new. The big rest of the save goes, unless the person can still ask for the new order of the rows.
+/// Nothing is new. The big rest of the save goes, unless the person can still ask for the new order of the rows, or change an answer.
 fn same(save: Box<Save>) -> Below {
-    let order = save.order_line().cloned();
-    let has_a_link = order.as_ref().is_some_and(|order| order.link.is_some());
+    let said = Same {
+        order: save.order_line().cloned(),
+        is_new: !save.is_as_opened(),
+        held: save.held(),
+    };
+    let order = said.order.as_ref();
+    let has_a_link = said.held > 0 || order.is_some_and(|order| order.link.is_some());
     Below::Same {
-        order,
+        said,
         save: has_a_link.then_some(save),
     }
 }

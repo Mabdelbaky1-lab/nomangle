@@ -425,6 +425,7 @@ fn new_rows(row: usize, count: usize, cells: [&str; 3]) -> Waiting {
         cells: cells.map(str::to_owned).to_vec(),
         count,
         look: vec![],
+        strange: vec![],
     })
 }
 
@@ -642,7 +643,7 @@ fn what_goes_back_only_because_of_a_question_is_not_hers() {
     assert_eq!(listing.page.name, "back");
     assert_eq!(button(&listing.page), ("An&swer 1 question", true));
     assert_eq!(writing(&listing.page), Some(("&Write 2 changes", false)));
-    assert!(said(&listing.page)[0].contains("answer the questions first"));
+    assert!(said(&listing.page)[0].contains("Please answer first"));
     assert_eq!(listing.numbers.all(), 2);
     // without that rule all of it is hers
     made.since.takes_back = false;

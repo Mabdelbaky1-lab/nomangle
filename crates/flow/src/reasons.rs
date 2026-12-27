@@ -23,14 +23,7 @@ pub fn refused(w: Words, reason: &Refused) -> String {
     let say = |values: &[(&str, &str)]| w.t(&format!("no.{}", reason.code()), values);
     let at = |line: &usize| isolated(&line.to_string());
     match reason {
-        Refused::NotCsv(what) => {
-            let what = match what {
-                OtherFile::Packed => "no.not-csv.excel",
-                OtherFile::Pdf => "no.not-csv.pdf",
-                OtherFile::Web => "no.not-csv.web",
-            };
-            say(&[("what", &w.t(what, &[]))])
-        }
+        Refused::NotCsv(what) => say(&[("what", &other_file(w, *what))]),
         Refused::LettersBroken { letters, line } => say(&[
             ("enc", &isolated(&alphabet_name(*letters))),
             ("line", &at(line)),
@@ -63,8 +56,27 @@ pub fn refused(w: Words, reason: &Refused) -> String {
     }
 }
 
-/// The same for a CSV that a person wants to open, with what helps.
-pub fn not_opened(w: Words, reason: &Refused) -> Vec<String> {
+fn other_file(w: Words, what: OtherFile) -> String {
+    let key = match what {
+        OtherFile::Packed => "no.not-csv.excel",
+        OtherFile::Pdf => "no.not-csv.pdf",
+        OtherFile::Web => "no.not-csv.web",
+    };
+    w.t(key, &[])
+}
+
+/// The same for a file that a person wants to open, with what helps. `file`: its name. The window takes whatever is dropped on it, so not every one says that it is
+/// a CSV.
+pub fn not_opened(w: Words, file: &str, reason: &Refused) -> Vec<String> {
+    let ends_with = |end: &&str| file.to_lowercase().ends_with(*end);
+    if let Refused::NotCsv(what) = reason
+        && ![".csv", ".tsv", ".txt"].iter().any(|end| ends_with(end))
+    {
+        let said = w.t("no.not-csv.unlike", &[("what", &other_file(w, *what))]);
+        let opens_itself = *what == OtherFile::Packed && ends_with(&".xlsx");
+        let help = opens_itself.then(|| w.t("no.not-csv.xlsx", &[]));
+        return [said].into_iter().chain(help).collect();
+    }
     let help = matches!(reason, Refused::OpenQuote { .. }).then(|| w.t("no.open-quote.help", &[]));
     [refused(w, reason)].into_iter().chain(help).collect()
 }
@@ -294,7 +306,7 @@ mod tests {
             (Refused::LettersMixed { line: 7 }, "but line 7 is not."),
             (
                 Refused::LettersNotExact(Alphabet::Windows(1255)),
-                "In the alphabet Windows-1255 the file",
+                "In the encoding Windows-1255 the file",
             ),
             (
                 Refused::OpenQuote { line: 1042 },

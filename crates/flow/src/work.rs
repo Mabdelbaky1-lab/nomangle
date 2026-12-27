@@ -22,8 +22,8 @@ use crate::folder::Folder;
 use crate::harm;
 use crate::home::Home;
 use crate::names::{name_of, sha256};
-use crate::page::{List, Text, id};
-use crate::pages::{AfterWriting, Rescue, Version, Waiting};
+use crate::page::{List, id};
+use crate::pages::{AfterWriting, Rescue, Same, Version, Waiting};
 use crate::reasons;
 use crate::save::{Place, Save};
 use crate::session::{Act, Event};
@@ -61,6 +61,8 @@ pub struct Work {
     list: InTheList,
     /// The window has come up once to say that the file keeps its order.
     knows_the_order: bool,
+    /// The same for the answers that keep something out of the CSV.
+    knows_the_answers: bool,
     /// The next save is shown, also with "Always write": the person has just taken something back, or comes back to old work.
     shows_next: bool,
     /// A save came while the window spoke of the CSV itself. It is compared behind that.
@@ -94,9 +96,9 @@ enum Below {
     Waiting,
     /// This is new, and nothing of it is written.
     List(Box<Save>),
-    /// Saved, and nothing is new. The save is kept as long as the sentence about the order has a link.
+    /// Saved, and nothing is new. The save is kept as long as a sentence has a link that needs it.
     Same {
-        order: Option<Text>,
+        said: Same,
         save: Option<Box<Save>>,
     },
     Written(AfterWriting),
@@ -111,6 +113,8 @@ enum Below {
     Conflict {
         save: Box<Save>,
         at: Moment,
+        /// She has brought back a version herself that is older than the workbook.
+        is_own: bool,
         second: SecondFile,
     },
     /// The CSV itself is in danger.
@@ -155,6 +159,8 @@ enum Above {
     /// Windows could not open the workbook, for this reason.
     NotStarted(i32),
     Damage,
+    /// The questions that she has answered.
+    Decided,
     Ask(Place),
     Undo {
         versions: Vec<(usize, Version)>,
@@ -178,6 +184,7 @@ impl Work {
             // for a workbook that we have just made this is done already, and doing it twice changes nothing
             marked: world.pass_mark(&folder.card.csv, &workbook),
             read_only: csv.is_some_and(|stamp| stamp.read_only),
+            always: folder.card.always.then_some(true),
             ..Waiting::default()
         };
         Work {
@@ -193,6 +200,7 @@ impl Work {
             why: vec![],
             list: InTheList::default(),
             knows_the_order: false,
+            knows_the_answers: false,
             shows_next: false,
             is_behind: false,
         }
@@ -230,7 +238,10 @@ impl Work {
         }
         self.shows_next = true;
         self.compare(world, w, &workbook);
-        if let Below::Same { order: None, .. } = self.below {
+        if let Below::Same { said, .. } = &self.below
+            && said.order.is_none()
+            && said.held == 0
+        {
             self.below = Below::Waiting; // nobody has saved a moment ago
         }
     }
@@ -363,6 +374,10 @@ impl Work {
                         .collect(),
                 )
             }
+            (Above::Decided, id::MAIN | id::LIST) => {
+                let line = self.list.selected.unwrap_or(0);
+                self.ask_again(world, w, line)
+            }
             (Above::Ask(place), id::ANSWER..=id::LAST_ANSWER) => self.answer(world, w, place, id),
             (Above::Undo { versions, chosen }, id::MAIN) => {
                 self.bring_back(world, w, versions, chosen)
@@ -387,7 +402,17 @@ impl Work {
             id::HARMLESS => self.close(world, w),
             id::ANSWER => self.write_second(world, w),
             id::ORDER => self.turn_order(world, w),
+            // after a writing the list is gone, and the questions with it
+            id::DECIDE if matches!(self.below, Below::Written(_)) => {
+                let step = self.compare_again(world, w);
+                match self.save().is_some_and(|save| save.open() > 0) {
+                    true => self.ask(Above::Ask(Place::default())),
+                    false => step,
+                }
+            }
             id::DECIDE => self.ask(Above::Ask(Place::default())),
+            id::ANSWERS => self.ask(Above::Decided),
+            id::UNWRITTEN => self.compare_again(world, w),
             id::DAMAGE => self.ask(Above::Damage),
             id::PLAIN_LOOK => self.forget_look(world),
             id::LIST => self.open_line(),
@@ -446,6 +471,7 @@ impl Work {
             self.folder.card.always = kept.map_or(before, |kept| kept.card.always);
             return self.stay(reasons::own_folder(w, &why));
         }
+        self.facts.always = Some(on);
         Step::Show(vec![])
     }
 

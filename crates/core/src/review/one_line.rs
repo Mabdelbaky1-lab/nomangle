@@ -53,6 +53,7 @@ impl<'a> Writer<'a> {
             cells: self.review.texts_of(&draft),
             count,
             look: vec![],
+            strange: vec![],
         });
         Made {
             row,

@@ -68,7 +68,7 @@ fn keep_means_what_stands_in_the_csv_now() {
         "without an answer 3.00 would stand there"
     );
     assert!(!office.window.has(id::MAIN));
-    let first = "Please answer the questions first. Without your answers, something that is in the CSV already would go back.";
+    let first = "A value that you have already written is not clear any more. Please answer first: otherwise the CSV would get the value from before.";
     assert_eq!(office.window.lines(), [first]);
 
     office.window.press(id::DECIDE);
@@ -201,6 +201,7 @@ fn an_answer_counts_for_every_later_save() {
     assert_eq!(office.list(), ["4 | Rye bread | price | 5.00 | 6.00"]);
     office.window.close();
     office.closes_excel();
+    office.window.press(id::HARMLESS);
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
 
@@ -351,6 +352,8 @@ fn after_undo_the_next_save_shows_everything_again() {
     office.window.press(id::UNDO);
     office.writes();
     office.closes_excel();
+    assert_eq!(office.name(), "changed-3");
+    office.window.press(id::HARMLESS);
     assert_eq!(office.name(), "close-unwritten");
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
@@ -484,6 +487,7 @@ fn the_order_is_the_one_of_the_file() {
     office.writes();
     assert_eq!(office.text(CSV), SHOP);
     office.closes_excel();
+    office.window.press(id::HARMLESS);
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
     let mut office = next_morning(&office.pc);
@@ -663,6 +667,7 @@ fn going_on_shows_and_does_not_write() {
     office.window.tick();
     office.window.press(id::HARMLESS);
     office.closes_excel();
+    office.window.press(id::HARMLESS);
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
 

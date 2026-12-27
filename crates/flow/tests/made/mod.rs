@@ -177,6 +177,15 @@ impl Made {
         });
     }
 
+    /// A question that she has answered: `item.reply`.
+    pub fn decide(&mut self, kind: Kind, column: Option<Col>, item: Item) {
+        self.outcome.questions.push(Question {
+            kind,
+            column,
+            items: vec![item],
+        });
+    }
+
     /// A clear change in a row with an open question.
     pub fn wait(&mut self, row: usize, column: Col, new: &str) {
         self.change_back(row, column, new);
@@ -220,6 +229,7 @@ impl Made {
             cells: texts,
             count: 1,
             look: look.to_vec(),
+            strange: vec![],
         });
     }
 

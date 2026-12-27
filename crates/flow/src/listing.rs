@@ -6,9 +6,9 @@ use std::cmp::Reverse;
 
 use nomangle_core::{Col, ColumnSummary, Notice, Step};
 
-use crate::asking::Ask;
+use crate::asking::{self, Ask};
 use crate::facts::Facts;
-use crate::lines::{Entry, Group, entries};
+use crate::lines::{self, Entry, Group, entries};
 use crate::numbers::Numbers;
 use crate::order::{Moved, RowOrder};
 use crate::page::{
@@ -126,9 +126,10 @@ impl Listing {
         };
         let needs_a_look = entries.iter().any(|entry| entry.group == Group::First);
         let news = News::of(facts, numbers, asks.len());
+        let first = entries.iter().filter(|entry| entry.group == Group::First);
         Listing {
             w,
-            page: around(w, facts, news, shown, is_first),
+            page: around(w, facts, news, shown, first.count(), is_first),
             columns: shown.columns(w, facts),
             headings: headings(w, &entries, asks.len(), numbers),
             entries,
@@ -229,7 +230,16 @@ fn headings(w: Words, entries: &[Entry], asks: usize, numbers: Numbers) -> Vec<(
 }
 
 /// Everything around the list.
-fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool) -> Page {
+///
+/// `first`: so many lines stand under "Look at these first".
+fn around(
+    w: Words,
+    facts: &Facts<'_>,
+    news: News,
+    shown: Shown,
+    first: usize,
+    is_first: bool,
+) -> Page {
     let numbers = news.numbers;
     let is_long = numbers.cells > FEW;
     let parts = news.parts(w);
@@ -242,6 +252,11 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
     let mut small = vec![w.s("changed.form", &[("form", &facts.shape.said(w))])];
     small.extend(facts.outcome.notes.iter().map(|one| notice(w, one)));
     small.extend(is_first.then(|| w.s("note.look", &[])));
+    let answered = asking::decided(facts.outcome).len();
+    if answered > 0 {
+        let n = number(answered);
+        small.push(w.link("changed.decided", &[("n", &n)], id::ANSWERS));
+    }
     if news.only_moved().is_none() {
         // stands at the other end of the line
         small.push(Text::all_link(w.t("b.copy", &[]), id::COPY));
@@ -249,6 +264,9 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
     let mut buttons = news.buttons(w);
     let main = buttons.first().map(|button| button.id);
     buttons.push(harmless(w, "b.later"));
+    // whoever hears the window presses Enter, and does not see that something stands on top
+    let look = (first > 0).then(|| w.t("changed.first.aloud", &[("n", &number(first))]));
+    let aloud: Vec<String> = parts.iter().cloned().chain(look).collect();
     Page {
         name: match () {
             () if facts.since.takes_back => "back",
@@ -261,7 +279,7 @@ fn around(w: Words, facts: &Facts<'_>, news: News, shown: Shown, is_first: bool)
         width: if shown.notes || is_long { 760 } else { 660 },
         title: w.titled(facts.file),
         headline: w.head(facts.file, &parts),
-        aloud: Some(w.head_aloud(&parts)),
+        aloud: Some(w.head_aloud(&aloud)),
         lines,
         small,
         buttons,
@@ -394,6 +412,45 @@ fn step_line(w: Words, step: &Step, count: usize) -> String {
         false => "changed.sum.most",
     };
     w.t(key, &[("step", &step)])
+}
+
+// ---- what she has answered ----
+
+/// The questions with an answer, each with what the CSV has, what Excel shows, and what she has said. `selected`: a line.
+pub fn decided(w: Words, facts: &Facts<'_>, answered: &[Ask<'_>], selected: Option<usize>) -> Page {
+    let rows = lines::decided(w, facts, answered);
+    let shown = Shown {
+        names: facts.name.is_some(),
+        notes: true,
+    };
+    let mut columns = shown.columns(w, facts);
+    let titles = [w.t("decided.excel", &[]), w.t("decided.answer", &[])];
+    for (column, title) in columns.iter_mut().rev().zip(titles.into_iter().rev()) {
+        column.title = title;
+    }
+    let rows = rows
+        .into_iter()
+        .map(|cells| Row::new(RowKind::Plain, shown.only(cells).collect()));
+    Page {
+        name: "decided",
+        width: 760,
+        title: w.titled(facts.file),
+        headline: w.t("decided.head", &[("file", &isolated(facts.file))]),
+        lines: vec![w.s("decided.body", &[])],
+        list: Some(List {
+            columns,
+            rows: rows.collect(),
+            selected: Some(selected.unwrap_or(0)),
+            ..List::default()
+        }),
+        buttons: vec![
+            Button::new(id::MAIN, w.t("decided.again", &[])),
+            harmless(w, "b.close"),
+        ],
+        main: Some(id::MAIN),
+        close: id::HARMLESS,
+        ..Page::default()
+    }
 }
 
 // ---- the columns of the list ----

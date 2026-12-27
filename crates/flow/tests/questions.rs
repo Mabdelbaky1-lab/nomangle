@@ -440,7 +440,7 @@ fn a_question_can_be_answered_after_excel_is_closed() {
     assert_eq!(office.name(), "close-unwritten");
     let buttons = office.window.page.buttons.iter();
     let buttons: Vec<&str> = buttons.map(|button| &*button.text).collect();
-    assert_eq!(buttons, ["An&swer 1 question", "&Close without writing"]);
+    assert_eq!(buttons, ["An&swer 1 question", "&Close, go on later"]);
     office.window.press(id::DECIDE);
     assert_eq!(office.name(), "ask");
     assert_eq!(answers(&office)[0], "Keep 3.00");

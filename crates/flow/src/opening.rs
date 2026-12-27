@@ -254,11 +254,12 @@ fn anew<W: World>(world: &W, w: Words, mut folder: Folder) -> Opened {
         }
         Err(why) => {
             world.release(&folder.card.csv);
+            let file = name_of(&folder.card.csv);
             let again = matches!(why, NotOpened::Windows { .. });
             let NotOpened::Refused { place, .. } = &why else {
-                return no(&folder.card.csv, why.said(w), vec![], again);
+                return no(&folder.card.csv, why.said(w, &file), vec![], again);
             };
-            return no(&folder.card.csv, why.said(w), place.clone(), again);
+            return no(&folder.card.csv, why.said(w, &file), place.clone(), again);
         }
     };
     let layout = layout_key(&table).map(|key| Home(world).layout(&key));

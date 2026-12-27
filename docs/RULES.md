@@ -45,7 +45,7 @@ One such value is enough, and its whole column is text. So the next code that yo
 
 ## What stays as it is
 
-Whatever nobody touched comes back byte for byte: quotation marks, separators, spaces, empty lines, line ends, the alphabet. A new value gets quotation marks when the others in its column have them. And when the alphabet of the file does not have a letter that you typed, NoMangle asks. It never writes a question mark in its place.
+Whatever nobody touched comes back byte for byte: quotation marks, separators, spaces, empty lines, line ends, the encoding. A new value gets quotation marks when the others in its column have them. And when the encoding of the file does not have a letter that you typed, NoMangle asks. It never writes a question mark in its place.
 
 ## What nobody can know
 
@@ -67,7 +67,7 @@ It is the same with these:
 - A formula that reads from another Excel file can show an old result.
 - Two cells that changed places look like two cells that were typed.
 
-**All of them stand in the list, with the old and the new value, before anything is written.** And afterwards there is a way back.
+**All of them stand in the list, with the old and the new value, before anything is written**, unless you have switched the list off for this file. And afterwards there is a way back.
 
 ## Check it yourself
 

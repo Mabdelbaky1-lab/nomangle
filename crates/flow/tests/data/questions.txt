@@ -94,11 +94,11 @@ Excel keeps 15 digits. The others became 0 and cannot be brought back from the E
 * Keep 0.99 | The CSV stays as it is here.
 - Type it again in Excel | Cell G3. Save again, and the new value appears in the list.
 
-فقد إكسل الأرقام الأخيرة من هذا الرقم
+فقد إكسل الخانات الأخيرة من هذا الرقم
 الصف 3، v2.5، العمود c7
 في الملف: 0.99
 في إكسل الآن: 1000000000000000
-يحتفظ إكسل بـ 15 رقمًا فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.
+يحتفظ إكسل بـ 15 خانة فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.
 * إبقاء 0.99 | يبقى ملف CSV هنا كما هو.
 - إعادة كتابتها في إكسل | الخلية G3. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
@@ -346,7 +346,7 @@ Other values in this column have 5 digits.
 الصف 3، v2.5، العمود c2
 في الملف: 14205
 في إكسل الآن: 2134
-عدد الأرقام في قيم أخرى من هذا العمود: 5.
+عدد الخانات في قيم أخرى من هذا العمود: 5.
 * اعتماد 2134 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - إبقاء 14205 | يبقى ملف CSV هنا كما هو.
 - اعتماد 02134 | كما كُتبت بقية القيم في هذا العمود.
@@ -388,7 +388,7 @@ Other values in this column have 11 digits.
 الصف 3، v2.5، العمود c4
 في الملف: 07700900102
 في إكسل الآن: 7700900199
-عدد الأرقام في قيم أخرى من هذا العمود: 11.
+عدد الخانات في قيم أخرى من هذا العمود: 11.
 * اعتماد 07700900199 | كما كُتبت بقية القيم في هذا العمود.
 - إبقاء 07700900102 | يبقى ملف CSV هنا كما هو.
 - اعتماد 7700900199 | تُحفظ هذه الأحرف في ملف CSV كما هي.
@@ -408,7 +408,7 @@ Other values in this column have 11 digits.
 هل سقط صفر من بداية الرقم؟
 الصف الجديد 10، العمود c4
 في إكسل الآن: 7700900109
-عدد الأرقام في قيم أخرى من هذا العمود: 11.
+عدد الخانات في قيم أخرى من هذا العمود: 11.
 * اعتماد 07700900109 | كما كُتبت بقية القيم في هذا العمود.
 - اعتماد 7700900109 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
@@ -748,7 +748,7 @@ It does not look like the others: it stands above the titles or below an empty r
 * Leave the row out | It stays in the Excel file.
 - Write the row
 - Take it back in Excel | Press Ctrl+Z there until it is right, then save again.
-[ ] Same answer for the other rows like this one (2)
+[ ] Do the same for the other rows like this one (2)
 
 هل الصف 10 من القائمة؟
 في إكسل الآن: order، date، customer، phone، code، qty، price، ean
@@ -756,7 +756,7 @@ It does not look like the others: it stands above the titles or below an empty r
 * عدم إضافة الصف | يبقى في ملف إكسل فقط.
 - إضافة الصف
 - التراجع عنه في إكسل | اضغط Ctrl+Z هناك حتى يعود كما كان، ثم احفظ.
-[ ] الجواب نفسه لبقية الصفوف من هذا النوع (2)
+[ ] تطبيق الاختيار نفسه على بقية الصفوف من هذا النوع (2)
 
 ==== 38. head: Some("") -> "moved"
 
@@ -810,7 +810,7 @@ In Excel now: B
 - Leave it empty | This cell stays empty in the CSV.
 - Write B | Exactly these characters go into the CSV.
 - Take it back in Excel | Press Ctrl+Z there until it is right, then save again.
-[ ] Same answer for the others in this column (2)
+[ ] Do the same for the others in this column (2), each with its own value
 
 تحرّكت قيم العمود c1 دون بقية الأعمدة
 الصف 2، v1.5، العمود c1
@@ -820,7 +820,7 @@ In Excel now: B
 - تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - اعتماد B | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - التراجع عنه في إكسل | اضغط Ctrl+Z هناك حتى يعود كما كان، ثم احفظ.
-[ ] الجواب نفسه لبقية الحالات في هذا العمود (2)
+[ ] تطبيق الاختيار نفسه على بقية الحالات في هذا العمود (2)، ولكل خلية قيمتها
 
 ==== 42. shifted-row: Some("100002,2026-01-05,Example Two,07700900102,1-2,10,0.99,8711345678902") -> "100002,Example Two,07700900102,1-2,10,0.99,8711345678902,"
 
@@ -994,11 +994,11 @@ In Excel now: Column1
 
 ==== 52. letters: Some("Größe") -> "مثال"
 
-The alphabet of the file has no م
+The encoding of the file has no م
 Row 3, v2.5, column c2
 In the file: Größe
 In Excel now: مثال
-The file is written in Windows-1252, and it is written back in the same alphabet.
+The file is written in Windows-1252, and it is written back in the same encoding.
 * Keep Größe | The CSV stays as it is here.
 - Type it again in Excel | Cell B3. Save again, and the new value appears in the list.
 
@@ -1012,11 +1012,11 @@ The file is written in Windows-1252, and it is written back in the same alphabet
 
 ==== 53. letters: Some("مخبز المثال") -> "علی"
 
-The alphabet of the file has no ی
+The encoding of the file has no ی
 Row 3, v2.5, column c2
 In the file: مخبز المثال
 In Excel now: علی
-The file is written in Windows-1256, and it is written back in the same alphabet.
+The file is written in Windows-1256, and it is written back in the same encoding.
 * Keep مخبز المثال | The CSV stays as it is here.
 - Write علي | Written like the others in this column.
 - Type it again in Excel | Cell B3. Save again, and the new value appears in the list.
@@ -1255,10 +1255,10 @@ Excel keeps 15 digits. The others became 0 and cannot be brought back from the E
 * Leave it empty | This cell stays empty in the CSV.
 - Type it again in Excel | Cell A6. Save again, and the new value appears in the list.
 
-فقد إكسل الأرقام الأخيرة من هذا الرقم
+فقد إكسل الخانات الأخيرة من هذا الرقم
 الصف الجديد 6، العمود c1
 في إكسل الآن: 0.00000000000000015
-يحتفظ إكسل بـ 15 رقمًا فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.
+يحتفظ إكسل بـ 15 خانة فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.
 * تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - إعادة كتابتها في إكسل | الخلية A6. احفظ بعدها، وستظهر القيمة الجديدة في القائمة.
 
@@ -1276,7 +1276,7 @@ Other values in this column have 19 digits.
 هل سقط صفر من بداية الرقم؟
 الصف الجديد 6، العمود c3
 في إكسل الآن: 5
-عدد الأرقام في قيم أخرى من هذا العمود: 19.
+عدد الخانات في قيم أخرى من هذا العمود: 19.
 * اعتماد 5 | تُحفظ هذه الأحرف في ملف CSV كما هي.
 - اعتماد 0000000000000000005 | كما كُتبت بقية القيم في هذا العمود.
 - تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
@@ -1429,7 +1429,7 @@ In Excel now: (empty)
 3 values now stand beside another name than before. Most of the time this is a mistake.
 - Leave it empty | This cell stays empty in the CSV.
 - Take it back in Excel | Press Ctrl+Z there until it is right, then save again.
-[ ] Same answer for the others in this column (2)
+[ ] Do the same for the others in this column (2), each with its own value
 
 تحرّكت قيم العمود c3 دون بقية الأعمدة
 الصف 14، v13.5، العمود c3
@@ -1438,7 +1438,7 @@ In Excel now: (empty)
 القيم التي أصبحت بجانب اسم آخر: 3. وغالبًا ما يكون ذلك خطأ.
 - تركها فارغة | تبقى هذه الخلية فارغة في ملف CSV.
 - التراجع عنه في إكسل | اضغط Ctrl+Z هناك حتى يعود كما كان، ثم احفظ.
-[ ] الجواب نفسه لبقية الحالات في هذا العمود (2)
+[ ] تطبيق الاختيار نفسه على بقية الحالات في هذا العمود (2)، ولكل خلية قيمتها
 
 ==== 76. word: Some("9.66") -> "2026-01-05"
 

@@ -17,7 +17,7 @@ b.retry,&Try again,إعادة ال&محاولة,button
 home.head,Edit a CSV in Excel. Only your changes go into the file.,عدّل ملف CSV في إكسل، ولن يتغيّر فيه إلا ما غيّرته أنت.,"first start, headline"
 home.body,"Your file opens in Excel. Change what you want and save, as always. Then a list shows every change, and nothing goes into the CSV before you say so.",يُفتح ملفك في إكسل، فتعدّل وتحفظ كالمعتاد. بعدها تظهر لك قائمة بكل ما غيّرته، ولا يُحفظ شيء في ملف CSV قبل موافقتك.,first start
 home.open,Open a CSV file,فتح ملف CSV,"first start, big button"
-home.open.note,Or drop the file on this window.,أو اسحب الملف وأفلته في هذه النافذة.,"first start, under the big button"
+home.open.note,The list that your shop or your accounting program exports. Or drop the file on this window.,مثل القائمة التي تصدّرها من متجرك أو من برنامج المحاسبة. أو اسحب الملف وأفلته في هذه النافذة.,"first start, under the big button"
 home.sample,Try it with a sample,تجربة على ملف جاهز,"first start, big button"
 home.sample.note,The price list of an invented shop. None of your files is touched.,قائمة أسعار لمتجر غير حقيقي، ولن تُمس ملفاتك.,"first start, under the big button"
 home.entry,Show “Edit with {app}” when I right-click a CSV file (on Windows 11 under “Show more options”),إظهار «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV (في ويندوز 11 بعد اختيار إظهار المزيد من الخيارات),"first start and what changes on the PC, box"
@@ -28,10 +28,11 @@ home.language,Language,اللغة,"first start and later starts, beside the fiel
 home.pc,What {app} changes on this PC,ما الذي يغيّره {app} في هذا الجهاز؟,"first start, link"
 home.remove,Remove {app},إزالة {app},"window ""What {app} changes"", link"
 home.excel,Opens with: {program},يُفتح باستخدام: {program},first start; the program that Windows uses for .xlsx
+home.noexcel,This PC has no program for Excel files yet. {app} needs Microsoft Excel or LibreOffice (free).,لا يوجد في هذا الجهاز بعد برنامج لملفات إكسل. يحتاج {app} إلى Microsoft Excel أو LibreOffice (مجاني).,"first start and later starts, with the warning sign, when Windows knows no program for .xlsx"
 home.recent.head,Your CSV files,ملفات CSV التي عدّلتها,"later starts, headline"
 home.recent.body,"Open a file again, or bring back an earlier version of it.",افتح ملفًا من جديد، أو استعد نسخة سابقة منه.,later starts
 home.recent.file,File,الملف,"later starts, column"
-home.recent.last,Last written,آخر حفظ,"later starts, column"
+home.recent.last,Last written,آخر حفظ في CSV,"later starts, column"
 home.recent.what,Changes,التغييرات,"later starts, column"
 home.recent.asks,Before writing,قبل الحفظ,"later starts, column"
 home.recent.asks.yes,asks,يسأل,"later starts, column ""Before writing"""
@@ -41,6 +42,7 @@ home.recent.back,earlier version brought back,استُعيدت نسخة سابق
 home.forget,<a>Delete the copies of this file…</a>,<a>حذف نُسخ هذا الملف…</a>,"later starts, link under the list, for the selected file"
 wait.head,{file} is open in Excel,الملف {file} مفتوح في إكسل,"while Excel is open, headline"
 wait.body,"Change what you want and save in Excel, as always. Your changes then appear here. Nothing goes into the CSV before you say so.",غيّر ما تريد واحفظ في إكسل كالمعتاد، وستظهر تغييراتك هنا. ولن يُحفظ شيء في ملف CSV قبل موافقتك.,while Excel is open
+wait.body.always,"Change what you want and save in Excel, as always. For this file every save goes into the CSV at once; {app} asks only when something is not clear or looks wrong.",غيّر ما تريد واحفظ في إكسل كالمعتاد. في هذا الملف يدخل كل حفظ إلى ملف CSV مباشرة، ولا يسألك {app} إلا إذا كان شيء ما غير واضح أو يبدو خطأً.,"while Excel is open, instead of wait.body, when the box ""Always write this file without asking"" is ticked"
 wait.damage.one,"Opened in Excel directly, at least 1 cell would have changed by itself. <a>Show it</a>",لو فتحته في إكسل مباشرة لتغيّرت خلية واحدة على الأقل من تلقاء نفسها. <a>عرضها</a>,"while Excel is open; only what is certain is counted, so it says ""at least"""
 wait.damage.two,,لو فتحته في إكسل مباشرة لتغيّرت خليتان على الأقل من تلقاء نفسيهما. <a>عرضهما</a>,while Excel is open
 wait.damage.few,,لو فتحته في إكسل مباشرة لتغيّرت {n} خلايا على الأقل من تلقاء نفسها. <a>عرضها</a>,while Excel is open
@@ -50,6 +52,7 @@ wait.look,The columns look as you left them last time. <a>Forget this</a>,الأ
 wait.look.hidden,"The columns look as you left them last time, {n} of them hidden. <a>Forget this</a>",الأعمدة كما تركتها آخر مرة، والمخفي منها {n}. <a>استعادة الشكل الأصلي</a>,"while Excel is open, when columns are hidden"
 wait.marked,"Excel shows a yellow bar, because the file comes from the internet. Click “Enable Editing” there.",سيعرض إكسل شريطًا أصفر لأن الملف من الإنترنت. انقر فيه على «تمكين التحرير».,"while Excel is open, only when the CSV carries the download mark of Windows"
 wait.changed,"{file} was changed in the meantime. You can go on in Excel: {app} overwrites nothing, and asks you when you save.",تغيّر الملف {file} في هذه الأثناء. يمكنك المتابعة في إكسل، فلن يمحو {app} شيئًا منه، وسيسألك عندما تحفظ.,"while Excel is open, when somebody else has written the CSV"
+wait.unwritten,Not in the CSV yet: {parts}. <a>Show the list</a>,لم يُحفظ في ملف CSV بعد: {parts}. <a>عرض القائمة</a>,"while Excel is open, after ""Not now"" in the list; {parts} is like ""3 cells changed, 1 question"""
 wait.close.head,{file} is still open in Excel,الملف {file} ما زال مفتوحًا في إكسل,"question when this window is closed too early, headline"
 wait.close.body,Without this window {app} does not see what you save. Your changes would stay in the Excel file only.,بدون هذه النافذة لا يرى {app} ما تحفظه، فتبقى تغييراتك في ملف إكسل فقط.,question when this window is closed too early
 wait.close.stay,&Keep it open,إب&قاؤها مفتوحة,"question when this window is closed too early, first button"
@@ -69,11 +72,11 @@ part.removed.two,,حُذف صفان,a part of the headline
 part.removed.few,,حُذفت {n} صفوف,a part of the headline
 part.removed.many,,حُذف {n} صفًا,a part of the headline
 part.removed.other,{n} rows removed,حُذف {n} صف,a part of the headline
-part.asks.one,1 question,سؤال واحد,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
-part.asks.two,,سؤالان,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
-part.asks.few,,{n} أسئلة,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
-part.asks.many,,{n} سؤالًا,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
-part.asks.other,{n} questions,{n} سؤال,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
+part.asks.one,1 question,بقي سؤال واحد,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
+part.asks.two,,بقي سؤالان,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
+part.asks.few,,بقيت {n} أسئلة,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
+part.asks.many,,بقي {n} سؤالًا,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
+part.asks.other,{n} questions,بقي {n} سؤال,"a part of the headline, always the last: ""products.csv: 10 cells changed, 3 questions"""
 part.join,", ",، و,"between two parts of the headline; ""_"" stands for a space"
 part.head,{file}: {parts},{file}: {parts},headline; the parts are joined with part.join
 part.columns.one,1 column added,أُضيف عمود واحد,a part of the headline
@@ -93,7 +96,7 @@ changed.asks,Nothing is written yet. What is not clear stays as it was until you
 changed.sorted,You sorted the list by {col}. The file keeps its old order. <a>Write the new order too</a>,رتّبت القائمة حسب {col}، لكن الملف يبقى بترتيبه القديم. <a>حفظ الترتيب الجديد أيضًا</a>,list of changes
 changed.moved,In Excel the rows are in a new order. The file keeps its old order. <a>Write the new order too</a>,تغيّر ترتيب الصفوف في إكسل، لكن الملف يبقى بترتيبه القديم. <a>حفظ الترتيب الجديد أيضًا</a>,"list of changes, when the rows were not sorted by one column"
 changed.sorted.new,The rows are written in the new order. <a>Keep the old order</a>,سيُحفظ الترتيب الجديد أيضًا. <a>الإبقاء على الترتيب القديم</a>,"list of changes, after a click on the link"
-changed.sum,{col}: {parts},{col}: {parts},"list of changes, above a long list: one line for each of the three columns with the most changes. The parts below are joined with form.join"
+changed.sum,{col}: {parts},{col}: {parts},"list of changes, above a long list: one line for each of the three columns with the most changes. The parts below are joined with form.join. Also the note for a new row: the column, and why it stands in the group ""Look at these first"""
 changed.sum.n,{n} changed,تغيّر {n},"part of this line, when nothing else can be said"
 changed.sum.up,{n} up,ارتفع {n},part of this line
 changed.sum.down,{n} down,انخفض {n},part of this line
@@ -115,10 +118,11 @@ changed.gonerow,row removed,صف محذوف,"list of changes, note"
 changed.waits,waits for your answer,ينتظر جوابك,"list of changes, note: a clear change in a row with an open question, or a row that a waiting new row may replace; it stands below its question"
 changed.group.asks,Questions ({n}),أسئلة ({n}),"list of changes, group"
 changed.group.first,Look at these first ({n}),راجع هذه أولًا ({n}),"list of changes, group"
+changed.first.aloud,{n} to look at first,ما يحتاج إلى مراجعة أولًا: {n},"what a screen reader says at the end of the first sentence, when the group ""Look at these first"" is there"
 changed.group.rest,All other changes ({n}),بقية التغييرات ({n}),"list of changes, group"
 changed.close.head,Not in the CSV yet: {parts},لم يُحفظ في ملف CSV بعد: {parts},"question when the list is closed without writing, headline"
-changed.close.body,"They stay in the Excel file. Open {file} with {app} again, and you can go on.",تبقى محفوظة في ملف إكسل. افتح {file} بواسطة {app} مرة أخرى لتتابع من حيث توقفت.,question when the list is closed without writing
-changed.close.go,&Close without writing,إ&غلاق دون حفظ,"question when the list is closed without writing, second button; the first one is changed.write"
+changed.close.body,"They stay in the Excel file. Open {file} with {app} again, and you can go on.",تبقى محفوظة في ملف إكسل. افتح {file} باستخدام {app} مرة أخرى لتتابع من حيث توقفت.,question when the list is closed without writing
+changed.close.go,"&Close, go on later",إ&غلاق، وسأكمل لاحقًا,"question when the list is closed without writing, second button; the first one is changed.write"
 changed.find,Find in the list,بحث في القائمة,"list of changes, grey text in the search box above a long list"
 changed.form,Stays as it is: {form},يبقى كما هو: {form},"list of changes, small line under the list"
 changed.answer.one,An&swer 1 question,الإ&جابة عن السؤال,"list of changes, main button while a question is open"
@@ -134,10 +138,16 @@ changed.write.other,&Write {n} changes,&حفظ {n} تغيير في CSV,"list of 
 changed.write.order,&Write the new order,&حفظ الترتيب الجديد في CSV,"list of changes, main button, when nothing but the order is new"
 changed.always,&Always write this file without asking,الحفظ في هذا الملف &دائمًا دون سؤال,"list of changes, box"
 changed.always.tip,{app} still asks when something is not clear.,سيسألك {app} فقط إذا لم يتضح شيء ما.,"list of changes, help text of the box"
-changed.back,"Please answer the questions first. Without your answers, something that is in the CSV already would go back.",أجب عن الأسئلة أولًا، فبدون أجوبتك سيعود شيء محفوظ في ملف CSV إلى ما كان عليه.,"list of changes, under the headline in the place of changed.asks, after a first writing; the main button is grey"
+changed.back,A value that you have already written is not clear any more. Please answer first: otherwise the CSV would get the value from before.,قيمة سبق أن حفظتها في ملف CSV لم تعد واضحة. أجب أولًا، وإلا عادت في الملف إلى قيمتها السابقة.,"list of changes, under the headline in the place of changed.asks, after a first writing; the main button is grey"
 changed.restored,back to the first value,عادت إلى قيمتها الأولى,"note in the list, after a first writing: the person took a written change back in Excel"
 changed.newcol,new column,عمود جديد,"list of changes, note: one line for the whole column"
 changed.gonecol,goes out of the CSV again,يخرج من ملف CSV,"list of changes, note: a column that was added at an earlier writing and is not in the sheet any more"
+changed.decided,Your answers: {n}. <a>Show or change them</a>,أجوبتك: {n}. <a>عرضها أو تغييرها</a>,"list of changes, small line under the list, when questions of this Excel file were answered"
+decided.head,What you decided in {file},ما قرّرته في الملف {file},"list of the answers, headline"
+decided.body,These answers count again after every save. Open a line to answer once more.,تُستخدم هذه الأجوبة من جديد بعد كل حفظ. افتح أي سطر لتجيب مرة أخرى.,list of the answers
+decided.excel,In Excel,في إكسل,"list of the answers, column; the one before it is changed.old"
+decided.answer,Your answer,جوابك,"list of the answers, column"
+decided.again,&Answer again,الإ&جابة مرة أخرى,"list of the answers, first button; the second one is b.close"
 note.formulas,"Formulas: {n}. Their results go into the CSV, the formulas stay in the Excel file.",المعادلات: {n}. تُحفظ نتائجها في ملف CSV، وتبقى المعادلات في ملف إكسل.,"list of changes, small line; the word after ""note."" is the name in the engine"
 note.hidden-rows,Hidden rows: {n}. They belong to the list too.,الصفوف المخفية: {n}، وهي من القائمة أيضًا.,"list of changes, small line"
 note.other-sheets,Other sheets: {n}. They stay in the Excel file.,الأوراق الأخرى: {n}، وتبقى في ملف إكسل فقط.,"list of changes, small line"
@@ -161,8 +171,8 @@ form.lines.mixed,the end of every line as it is now,نهاية كل سطر كم�
 why.empty,is empty now,أصبحت فارغة,"note in the group ""Look at these first"""
 why.zero,is 0 now,أصبحت 0,"note in the group ""Look at these first"""
 why.sign,the sign changed,تغيّرت الإشارة,"note in the group ""Look at these first"""
-why.high.few,,تضاعفت {n} مرات,"note in the group ""Look at these first"""
-why.high.other,{n} times as high,تضاعفت {n} مرة,"note in the group ""Look at these first"""
+why.high.few,,{n} أضعاف القيمة السابقة,"note in the group ""Look at these first"""
+why.high.other,{n} times as high,{n} ضعف القيمة السابقة,"note in the group ""Look at these first"""
 why.low,only 1/{n} of the old value,1/{n} من القيمة السابقة فقط,"note in the group ""Look at these first"""
 why.title,the name of a column,هذا اسم عمود,"note in the group ""Look at these first"""
 why.twice,exists twice now,مكرّرة الآن,"note in the group ""Look at these first"""
@@ -171,7 +181,7 @@ why.hidden,hidden in Excel,مخفية في إكسل,"note in the group ""Look at
 why.break,with a line break,فيها سطر جديد,note in the list
 why.length,longer or shorter than the others here,أطول أو أقصر من بقية القيم هنا,"note in the group ""Look at these first"": a digit too much in a phone number, for example"
 why.year,far away from all other days here,بعيد عن كل التواريخ الأخرى هنا,"note in the group ""Look at these first"": the year is probably a slip"
-why.edge,begins or ends with a space,يبدأ أو ينتهي بمسافة,"note in the group ""Look at these first"": the others in this column do not"
+why.edge,begins or ends with a space,تبدأ أو تنتهي بمسافة,"note in the group ""Look at these first"": the others in this column do not"
 q.head.note,the titles are not on top,العناوين ليست في الأعلى,"note in the group ""Questions""; the word after ""q."" is the name of the question in the engine"
 q.head.head,The row with the titles is not on top any more,لم يعد صف العناوين في الأعلى,"question, headline"
 q.head.gone,The row with the titles is missing,صف العناوين غير موجود,"question, headline, when the row was deleted"
@@ -204,15 +214,15 @@ q.no-result.why,Excel has not calculated it yet. Press F9 in Excel and save agai
 q.stale.note,perhaps an old result,قد تكون نتيجة قديمة,"note in the group ""Questions"""
 q.stale.head,Is this result still right?,هل ما زالت هذه النتيجة صحيحة؟,"question, headline"
 q.stale.why,This Excel file calculates only when F9 is pressed.,لا يحسب إكسل هذا الملف إلا عند الضغط على F9.,"question, explanation"
-q.long.note,Excel lost the last digits,فقد إكسل الأرقام الأخيرة,"note in the group ""Questions"""
-q.long.head,Excel lost the last digits of this number,فقد إكسل الأرقام الأخيرة من هذا الرقم,"question, headline"
-q.long.why,Excel keeps 15 digits. The others became 0 and cannot be brought back from the Excel file.,يحتفظ إكسل بـ 15 رقمًا فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.,"question, explanation"
+q.long.note,Excel lost the last digits,فقد إكسل الخانات الأخيرة,"note in the group ""Questions"""
+q.long.head,Excel lost the last digits of this number,فقد إكسل الخانات الأخيرة من هذا الرقم,"question, headline"
+q.long.why,Excel keeps 15 digits. The others became 0 and cannot be brought back from the Excel file.,يحتفظ إكسل بـ 15 خانة فقط. تحوّلت البقية إلى أصفار، ولا يمكن استرجاعها من ملف إكسل.,"question, explanation"
 q.twin.note,"the same number, written differently",الرقم نفسه بكتابة مختلفة,"note in the group ""Questions"""
 q.twin.head,"The same number, only written differently",الرقم نفسه، لكن بكتابة مختلفة,"question, headline"
 q.twin.why,For Excel {old} and {new} are the same. For other programs they may not be.,يعتبر إكسل {old} و{new} رقمًا واحدًا، وقد لا تعتبرهما البرامج الأخرى كذلك.,"question, explanation"
 q.zeros.note,perhaps a 0 is missing in front,ربما سقط صفر من البداية,"note in the group ""Questions"""
 q.zeros.head,Is a 0 missing in front?,هل سقط صفر من بداية الرقم؟,"question, headline"
-q.zeros.why,Other values in this column have {n} digits.,عدد الأرقام في قيم أخرى من هذا العمود: {n}.,"question, explanation"
+q.zeros.why,Other values in this column have {n} digits.,عدد الخانات في قيم أخرى من هذا العمود: {n}.,"question, explanation"
 q.plus.note,perhaps a + is missing in front,ربما سقطت علامة + من البداية,"note in the group ""Questions"""
 q.plus.head,Is a + missing in front?,هل سقطت علامة + من بداية الرقم؟,"question, headline"
 q.plus.why,Excel removes a + that is typed before a number. Other values in this column have one.,يحذف إكسل علامة + إذا كُتبت قبل رقم، وهي موجودة في قيم أخرى من هذا العمود.,"question, explanation"
@@ -265,9 +275,9 @@ q.hidden.new,Write it with them,حفظها مع هذه الرموز,"question, s
 q.equals.note,starts with =,تبدأ بعلامة =,"note in the group ""Questions"""
 q.equals.head,Is this a formula?,هل هذه معادلة؟,"question, headline"
 q.equals.why,"Excel did not calculate it, because the cell is set to text.",لم يحسبها إكسل لأن الخلية منسّقة كنص.,"question, explanation"
-q.letters.note,the alphabet of the file has no {letter},الحرف {letter} غير موجود في ترميز الملف,"note in the group ""Questions"""
-q.letters.head,The alphabet of the file has no {letter},الحرف {letter} غير موجود في ترميز الملف,"question, headline"
-q.letters.why,"The file is written in {enc}, and it is written back in the same alphabet.",الملف مكتوب بترميز {enc}، ويُحفظ بالترميز نفسه.,"question, explanation"
+q.letters.note,the encoding of the file has no {letter},الحرف {letter} غير موجود في ترميز الملف,"note in the group ""Questions"""
+q.letters.head,The encoding of the file has no {letter},الحرف {letter} غير موجود في ترميز الملف,"question, headline"
+q.letters.why,"The file is written in {enc}, and it is written back in the same encoding.",الملف مكتوب بترميز {enc}، ويُحفظ بالترميز نفسه.,"question, explanation"
 q.merged.note,empty after merging cells,فارغة بسبب دمج الخلايا,"note in the group ""Questions"""
 q.merged.head,Merging cells made this cell empty,أصبحت هذه الخلية فارغة بسبب دمج الخلايا,"question, headline"
 q.merged.why,"When cells are merged, Excel keeps only the first value.",عند دمج الخلايا يحتفظ إكسل بالقيمة الأولى فقط.,"question, explanation"
@@ -301,8 +311,8 @@ ask.where.new,"New row {row}, column {col}",الصف الجديد {row}، الع
 ask.where.plain,"Row {row}, column {col}",الصف {row}، العمود {col},"question, first line, in a file without a column of names"
 ask.old,In the file: {old},في الملف: {old},question
 ask.new,In Excel now: {new},في إكسل الآن: {new},question
-ask.same,Same answer for the others in this column ({n}),الجواب نفسه لبقية الحالات في هذا العمود ({n}),"question, box"
-ask.same.rows,Same answer for the other rows like this one ({n}),الجواب نفسه لبقية الصفوف من هذا النوع ({n}),"question about a whole row, box"
+ask.same,"Do the same for the others in this column ({n}), each with its own value",تطبيق الاختيار نفسه على بقية الحالات في هذا العمود ({n})، ولكل خلية قيمتها,"question, box"
+ask.same.rows,Do the same for the other rows like this one ({n}),تطبيق الاختيار نفسه على بقية الصفوف من هذا النوع ({n}),"question about a whole row, box"
 a.keep,Keep {old},إبقاء {old},"answer ""keep"""
 a.keep.empty,Keep it empty,إبقاؤها فارغة,"answer ""keep"" when the old value is empty"
 a.keep.note,The CSV stays as it is here.,يبقى ملف CSV هنا كما هو.,"answer ""keep"""
@@ -325,8 +335,11 @@ a.row.empty,Write an empty row,إضافة صف فارغ,"answer ""empty"" for a 
 a.row.empty.more,Write the empty rows,إضافة الصفوف الفارغة,"answer ""empty"", when several empty rows stand together"
 a.row.keep,Keep the old row,إبقاء الصف كما كان,"answer ""keep"" for a row"
 a.row.remove,Remove the row,حذف الصف,"answer ""out"" for an emptied row"
-same.part,nothing changed,لم يتغيّر شيء,headline after a save without a change
-same.body,Every cell still has its old value. The CSV was not touched.,بقيت كل خلية على قيمتها، ولم يُمس ملف CSV.,after a save without a change
+same.part,nothing changed,لم يتغيّر شيء,"headline after a save without a change, while the CSV is as it was opened"
+same.body,Every cell still has its old value. The CSV was not touched.,بقيت كل خلية على قيمتها، ولم يُمس ملف CSV.,"after a save without a change, while the CSV is as it was opened"
+same.new,nothing new,لا جديد,"headline after a save without a change, when something was written before"
+same.new.body,Everything from Excel is in the CSV already.,كل ما في إكسل محفوظ في ملف CSV.,"after a save without a change, when something was written before"
+same.held,"Everything from Excel is in the CSV, except what you decided otherwise: {n}. <a>Change an answer</a>",كل ما في إكسل محفوظ في ملف CSV، ما عدا ما قرّرت خلافه: {n}. <a>تغيير جواب</a>,"after a save without a change, when an answer keeps something out of the CSV; the link opens the list of the answers"
 written.part.one,1 change written,حُفظ تغيير واحد,headline after writing
 written.part.two,,حُفظ تغييران,headline after writing
 written.part.few,,حُفظت {n} تغييرات,headline after writing
@@ -335,13 +348,17 @@ written.part.other,{n} changes written,حُفظ {n} تغيير,headline after wr
 written.part.order,new order written,حُفظ الترتيب الجديد,"headline after writing, when nothing but the order was new"
 written.body,The file was read again: only these changes are in it. The version from before is kept.,أُعيدت قراءة الملف للتأكد: ليس فيه إلا هذه التغييرات. والنسخة السابقة محفوظة.,after writing
 written.new,"This file is new, and from now on your changes go into it. It was read again: only these changes are in it. The first CSV stays as it is.",هذا الملف جديد، ومن الآن تُحفظ تغييراتك فيه. أُعيدت قراءته للتأكد: ليس فيه إلا هذه التغييرات. ويبقى ملف CSV الأول كما هو.,"after writing a second file, instead of written.body"
+written.new.apart,"This file is new, and from now on your changes go into it. It was read again: only these changes are in it. The first CSV stays as it is, with the changes of the other person. Neither file has both.",هذا الملف جديد، ومن الآن تُحفظ تغييراتك فيه. أُعيدت قراءته للتأكد: ليس فيه إلا هذه التغييرات. ويبقى ملف CSV الأول كما هو وفيه تعديلات الطرف الآخر. ولا يجمع أي من الملفين كل التعديلات.,"after writing a second file, instead of written.new, when somebody else had changed the first one"
 written.goon,"You can go on in Excel. Save again, and the next changes appear here. When you close the file there, this window closes too.",يمكنك المتابعة في إكسل. احفظ فيه مرة أخرى، وستظهر التغييرات التالية هنا. وعندما تغلق الملف هناك تُغلق هذه النافذة أيضًا.,"after writing, while the file is still open in Excel"
 written.asks,Questions still open: {n}. There the file stays as it was.,أسئلة لم تُحسم بعد: {n}. وبقي الملف في مواضعها كما كان.,"after writing, when questions are open"
 conflict.head,{file} was changed in the meantime,تغيّر الملف {file} في هذه الأثناء,"somebody else changed the file, headline"
 conflict.body,"Another person or program wrote into the CSV at {clock}. {app} has written nothing, so both versions are still there.",عدّل شخص أو برنامج آخر ملف CSV عند الساعة {clock}. لم يحفظ {app} شيئًا فيه، فالنسختان موجودتان.,somebody else changed the file
 conflict.body.day,"Another person or program wrote into the CSV {time}. {app} has written nothing, so both versions are still there.",عدّل شخص أو برنامج آخر ملف CSV {time}. لم يحفظ {app} شيئًا فيه، فالنسختان موجودتان.,"somebody else changed the file, when it was not today; {time} is like ""yesterday at 16:48"""
+conflict.own.head,{file} is an older version now,الملف {file} الآن نسخة أقدم,"instead of conflict.head: the person has brought back a version herself, and it is older than the Excel file"
+conflict.own.body,"You brought it back yourself, and it is older than this Excel file. Close Excel and open the CSV again, or save your version as a second file. {app} has written nothing.",استعدتها بنفسك، وهي أقدم من ملف إكسل هذا. أغلق إكسل وافتح ملف CSV من جديد، أو احفظ نسختك في ملف ثانٍ. لم يحفظ {app} شيئًا.,instead of conflict.body
 conflict.second,Save my version as a second file,حفظ نسختي في ملف ثانٍ,first answer
-conflict.second.note,"{newfile}, in the same folder",{newfile}، في المجلد نفسه,first answer
+conflict.second.note,"{newfile}, in the same folder",{newfile}، في المجلد نفسه,"first answer, when nobody else has changed the CSV: it is write-protected, for example"
+conflict.second.note.apart,"{newfile}, in the same folder. The changes of the other person are not in it.",{newfile}، في المجلد نفسه. وليست فيه تعديلات الطرف الآخر.,"first answer, when somebody else has changed the CSV"
 conflict.second.ours,"{newfile}, in the folder of {app}. The folder of the CSV is not there any more.",{newfile}، في مجلد {app}، فلم يعد مجلد ملف CSV موجودًا.,"first answer, when the folder of the CSV is gone too"
 conflict.later,Decide later,سأقرّر لاحقًا,second answer
 conflict.later.note,Your changes stay in the Excel file.,تبقى تغييراتك محفوظة في ملف إكسل.,second answer
@@ -366,18 +383,20 @@ undo.newer,"{file} was changed after {app} wrote it, so nothing was brought back
 undo.where,The earlier versions are here: {path},النسخ السابقة هنا: {path},"undo: after a reason that does not pass by itself, so a person can take the version out of the folder; in a terminal also under the list"
 no.open,{file} was not opened,لم يُفتح الملف {file},"the file cannot be opened, headline"
 no.open.safe,The file was not touched.,لم يُمس الملف.,"the file cannot be opened, last line"
-no.write,nothing was written,لم يُحفظ شيء,"headline when writing was not possible: ""products.csv: nothing was written"""
+no.write,nothing was written,لم يدخل شيء إلى ملف CSV,"headline when writing was not possible: ""products.csv: nothing was written"""
 no.write.safe,"The CSV was not touched, and your work is still in the Excel file.",لم يُمس ملف CSV، وعملك ما زال محفوظًا في ملف إكسل.,"writing was not possible, last line"
 no.empty,The file is empty.,الملف فارغ.,"the file cannot be opened; the word after ""no."" is the name of the reason in the engine"
 no.too-big,It is bigger than 256 MB.,حجمه أكبر من 256 ميجابايت.,the file cannot be opened
 no.not-csv,"This is {what}, only its name ends with .csv.",هذا {what}، واسمه فقط ينتهي بـ csv.,the file cannot be opened
+no.not-csv.unlike,This is {what}. {app} is for CSV files.,هذا {what}، و{app} مخصّص لملفات CSV.,"the file cannot be opened, and its name does not end with .csv, .tsv or .txt either"
+no.not-csv.xlsx,Excel opens this file itself and changes nothing in it.,افتحه في إكسل مباشرة، فلن يغيّر فيه شيئًا.,the file cannot be opened; follows no.not-csv.unlike for a name that ends with .xlsx
 no.not-csv.excel,an Excel file or a packed file,ملف إكسل أو ملف مضغوط,{what} in the line above
 no.not-csv.pdf,a PDF,ملف PDF,{what} in the line above
 no.not-csv.web,a web page,صفحة ويب,{what} in the line above
 no.zero-bytes,It holds bytes that no text file has. Or it is UTF-16 without the mark that says so.,فيه رموز لا توجد في الملفات النصية، أو أنه بترميز UTF-16 دون العلامة التي تدل عليه.,the file cannot be opened
 no.letters-broken,"It should be written in {enc}, but line {line} is not.",المفترض أن الملف مكتوب بترميز {enc}، لكن السطر {line} ليس كذلك.,the file cannot be opened
-no.letters-mixed,"It mixes two alphabets. Most of it is UTF-8, but line {line} is not.",في الملف ترميزان مختلطان: معظمه بترميز UTF-8، لكن السطر {line} ليس كذلك.,the file cannot be opened
-no.letters-not-exact,In the alphabet {enc} the file would not come back exactly as it was. Choose another one.,لن يعود الملف كما كان تمامًا بترميز {enc}. اختر ترميزًا آخر.,the file cannot be opened
+no.letters-mixed,"It mixes two encodings. Most of it is UTF-8, but line {line} is not.",في الملف ترميزان مختلطان: معظمه بترميز UTF-8، لكن السطر {line} ليس كذلك.,the file cannot be opened
+no.letters-not-exact,In the encoding {enc} the file would not come back exactly as it was. Choose another one.,لن يعود الملف كما كان تمامًا بترميز {enc}. اختر ترميزًا آخر.,the file cannot be opened
 no.open-quote,"In line {line} a quotation mark is opened and never closed. After it, nobody can say where a value ends.",في السطر {line} علامة اقتباس فُتحت ولم تُغلق، وبعدها لا يمكن معرفة أين تنتهي كل قيمة.,the file cannot be opened
 no.open-quote.help,"Export the file again, or correct this line in Notepad:",صدّر الملف من جديد، أو صحّح هذا السطر في المفكرة:,the file cannot be opened; the line follows
 no.too-many-rows,"It has {n} rows, and an Excel sheet holds {max}. The other {rest} rows would not be shown, and they would be lost with the next save.",عدد صفوفه {n}، وورقة إكسل لا تتسع لأكثر من {max}. الصفوف الزائدة ({rest}) لن تظهر، وستضيع عند أول حفظ.,the file cannot be opened
@@ -385,12 +404,12 @@ no.too-many-columns,"It has {n} columns, and an Excel sheet holds {max}.",عدد
 no.too-many-cells,It has {n} cells. {app} stops at {max}.,عدد خلاياه {n}، و{app} يتوقف عند {max}.,the file cannot be opened
 no.text-too-long,"The text in row {row}, column {col} is too long for one Excel cell. 32,767 characters and 253 line breaks fit.","النص في الصف {row}، العمود {col}، أطول مما تتسع له خلية في إكسل. الحد 32,767 حرفًا و253 سطرًا جديدًا.",the file cannot be opened
 no.inuse,Another program has the file open and does not let others read it. Close it there and try again.,الملف مفتوح في برنامج آخر لا يسمح بقراءته. أغلقه هناك ثم حاول مرة أخرى.,"the file cannot be opened; from Windows, not from the engine"
-no.inuse.by,{program} has the file open and does not let others read it. Close it there and try again.,الملف مفتوح في {program} ولا يسمح بقراءته. أغلقه هناك ثم حاول مرة أخرى.,the file cannot be opened; takes the place of no.inuse when Windows tells the name of the program
+no.inuse.by,{program} has the file open and does not let others read it. Close it there and try again.,الملف مفتوح في {program}، وهو لا يسمح لغيره بقراءته. أغلقه هناك ثم حاول مرة أخرى.,the file cannot be opened; takes the place of no.inuse when Windows tells the name of the program
 no.gone,The file is not there any more.,لم يعد الملف في مكانه.,the file cannot be opened; from Windows
 no.access,Windows does not let you read this file.,لا يسمح لك ويندوز بقراءة هذا الملف.,the file cannot be opened; from Windows
 no.cloud,The file is only in the cloud at the moment and could not be fetched.,الملف في السحابة فقط الآن، وتعذّر تنزيله.,the file cannot be opened; from Windows
 no.name,The name of this file or of one of its folders holds signs that are no text. Rename it and try again.,في اسم هذا الملف أو في اسم أحد مجلداته رموز ليست نصًا. غيّر الاسم ثم حاول مرة أخرى.,the file cannot be opened; from Windows
-no.noexcel,Windows knows no program for Excel files (.xlsx) on this PC. {app} needs one.,لا يوجد في هذا الجهاز برنامج يفتح ملفات إكسل (xlsx)، و{app} يحتاج إليه.,the file cannot be opened; from Windows
+no.noexcel,This PC has no program for Excel files (.xlsx). {app} needs Microsoft Excel or LibreOffice (free).,لا يوجد في هذا الجهاز برنامج لملفات إكسل (xlsx). يحتاج {app} إلى Microsoft Excel أو LibreOffice (مجاني).,the file cannot be opened; from Windows
 no.own-folder,{app} cannot write into its own folder: {path},لا يستطيع {app} الكتابة في مجلده الخاص: {path},"the file cannot be opened, or something of ours cannot be deleted"
 no.entry,The right-click menu could not be changed.,تعذّر تغيير قائمة الزر الأيمن.,"first start, what changes on the PC, remove: Windows said no; what it said follows"
 no.windows,Windows says: {message} ({number}),رسالة ويندوز: {message} ({number}),opening or writing was not possible for a reason that has no sentence of its own; the words and the number come from Windows
@@ -469,10 +488,10 @@ damage.sep,The separator changes,يتغيّر الفاصل بين الأعمدة
 damage.lines,The line ends change,تتغيّر نهايات الأسطر,list of the damage
 damage.whole,whole file,الملف كله,"list of the damage, instead of a number of cells"
 damage.note,Calculated for the region settings of this PC. What is not certain is not counted. New versions of Excel can switch off some of these conversions.,محسوب وفق إعدادات المنطقة في هذا الجهاز، ولا يُحسب ما ليس مؤكدًا. ويمكن إيقاف بعض هذه التحويلات في إصدارات إكسل الحديثة.,"list of the damage, small line"
-abc.head,Which line can you read?,أي سطر تستطيع قراءته؟,"question for the alphabet, headline"
-abc.body,{file} does not say in which alphabet it was written. This is one line of it:,لا يذكر الملف {file} الترميز الذي كُتب به. هذا سطر منه:,question for the alphabet
-abc.more,None of these? <a>Show all alphabets</a>,لا شيء منها؟ <a>عرض كل الترميزات</a>,"question for the alphabet, under the lines"
-abc.keep,The file is written back in the same alphabet.,يُحفظ الملف لاحقًا بالترميز نفسه.,"question for the alphabet, small line"
+abc.head,Which line can you read?,أي سطر تستطيع قراءته؟,"question for the encoding, headline"
+abc.body,"{file} does not say in which encoding it was written, that is, how its letters are stored. This is one line of it:",لا يذكر الملف {file} الترميز الذي كُتب به. هذا سطر منه:,question for the encoding
+abc.more,None of these? <a>Show all encodings</a>,لا شيء منها؟ <a>عرض كل الترميزات</a>,"question for the encoding, under the lines"
+abc.keep,The file is written back in the same encoding.,يُحفظ الملف لاحقًا بالترميز نفسه.,"question for the encoding, small line"
 pc.head,What {app} changes on this PC,ما الذي يغيّره {app} في هذا الجهاز؟,link in the first window
 pc.folder,"One folder, {path}. It holds the Excel files you work in and the earlier versions of your CSV files.",مجلد واحد، {path}، فيه ملفات إكسل التي تعمل عليها والنسخ السابقة من ملفات CSV.,what changes on the PC
 pc.entry,"“Edit with {app}” when you right-click a CSV file, and {app} among the other apps under “Open with”. Only for you. A double click works as before.",الأمر «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV، و{app} بين التطبيقات الأخرى ضمن «فتح باستخدام». لحسابك فقط، ويبقى النقر المزدوج كما كان.,what changes on the PC
@@ -483,8 +502,7 @@ pc.show,Open this folder,فتح هذا المجلد,button
 pc.licences,Licences,التراخيص,"link in the window ""What {app} changes on this PC"""
 pc.size,Size of the earlier versions and saved Excel files: {size}.,حجم النسخ السابقة وملفات إكسل المحفوظة: {size}.,"what changes on the PC, under the folder"
 remove.head,Remove {app} from this PC?,هل تريد إزالة {app} من هذا الجهاز؟,"remove, headline"
-remove.body,The entry in the right-click menu and the settings are deleted. Your CSV files stay as they are.,سيُحذف المدخل من قائمة الزر الأيمن مع الإعدادات، وتبقى ملفات CSV كما هي.,remove
-remove.body.store,"“Edit with {app}” disappears from the right-click menu, and the settings are deleted. Your CSV files stay as they are.",سيختفي الأمر «تعديل باستخدام {app}» من قائمة الزر الأيمن وتُحذف الإعدادات، وتبقى ملفات CSV كما هي.,"remove, in the version from the Microsoft Store"
+remove.body,"“Edit with {app}” disappears from the right-click menu, and the settings are deleted. Your CSV files stay as they are.",سيختفي الأمر «تعديل باستخدام {app}» من قائمة الزر الأيمن وتُحذف الإعدادات، وتبقى ملفات CSV كما هي.,remove
 remove.keep,Keep the earlier versions of my files ({size}),الإبقاء على النسخ السابقة من ملفاتي ({size}),"remove, box, ticked"
 remove.do,&Remove,إ&زالة,"remove, button"
 remove.open,{file} is still open in Excel. Save and close it first.,الملف {file} ما زال مفتوحًا في إكسل. احفظه وأغلقه أولًا.,"remove, undo and deleting the copies, while a window of ours has the file"
@@ -525,7 +543,7 @@ cli.help.open,{exe} FILE.csv              open the file in Excel,{exe} FILE.csv 
 cli.help.check,{exe} check FILE.csv        show what Excel alone would change; writes nothing,{exe} check FILE.csv        عرض ما يغيّره إكسل وحده، دون تعديل أي شيء,"terminal, help"
 cli.help.undo,{exe} undo FILE.csv         bring back the version from before the last writing,{exe} undo FILE.csv         استعادة النسخة التي سبقت آخر حفظ,"terminal, help"
 cli.help.undo.list,{exe} undo FILE.csv --list  list the earlier versions,{exe} undo FILE.csv --list  عرض النسخ السابقة,"terminal, help"
-cli.help.remove,{exe} remove                delete the entry in the right-click menu and the settings,{exe} remove                حذف المدخل من قائمة الزر الأيمن مع الإعدادات,"terminal, help"
+cli.help.remove,{exe} remove                delete the entry in the right-click menu and the settings,{exe} remove                حذف الأمر من قائمة الزر الأيمن مع الإعدادات,"terminal, help"
 cli.help.lang,--lang en or --lang ar         language of the output,--lang en أو --lang ar         لغة المخرجات,"terminal, help"
 cli.help.version,{exe} --version             the number of this version,{exe} --version             رقم هذا الإصدار,"terminal, help"
 cli.help.wait,"A terminal does not wait for a program with a window. Typed by hand: start /wait {exe} check FILE.csv. A script (.cmd) waits by itself, and there {exe} check FILE.csv > OUT.txt works too. In PowerShell: {exe} check FILE.csv | Out-Host","لا تنتظر نافذة الأوامر برنامجًا له نافذة. عند الكتابة باليد: start /wait {exe} check FILE.csv. أما ملف الأوامر (.cmd) فينتظر من نفسه، ويعمل فيه أيضًا {exe} check FILE.csv > OUT.txt. وفي PowerShell: {exe} check FILE.csv | Out-Host","terminal, help, last line"
@@ -537,11 +555,11 @@ cli.check.none,Nothing was found that Excel alone would change in this file.,ل�
 cli.check.line,"{what}: {n}, for example {old} -> {new} (row {row}, column {col})",{what}: {n}، مثال: {old} ← {new} (الصف {row}، العمود {col}),"terminal, check, after the headline damage.head"
 cli.check.file,{what}: {old} -> {new},{what}: {old} ← {new},"terminal, check, for the form of the file"
 cli.check.end,"Nothing was written. Open the file with “{exe} {file}”, and none of this happens.",لم يُعدَّل شيء. افتح الملف بالأمر «{exe} {file}» ولن يحدث شيء من هذا.,"terminal, check, last line"
-cli.check.letters,{file} does not say in which alphabet it was written. Open it with “{exe} {file}” and choose the alphabet there.,لا يذكر الملف {file} الترميز الذي كُتب به. افتحه بالأمر «{exe} {file}» واختر الترميز هناك.,"terminal, check: nothing is asked in a terminal, it ends with 2"
+cli.check.letters,{file} does not say in which encoding it was written. Open it with “{exe} {file}” and choose the encoding there.,لا يذكر الملف {file} الترميز الذي كُتب به. افتحه بالأمر «{exe} {file}» واختر الترميز هناك.,"terminal, check: nothing is asked in a terminal, it ends with 2"
 cli.undo.done,{file} is as it was {time}. The version from before this step is kept: {path},عاد الملف {file} إلى ما كان عليه {time}. والنسخة التي سبقت هذه الخطوة محفوظة: {path},"terminal, undo"
 cli.undo.line,{id}  {version},{id}  {version},"terminal, undo --list: the name of the file in our folder, and what the window says about this version"
-cli.remove.done,Removed: the entry in the right-click menu and the settings. Kept: {path},حُذف المدخل من قائمة الزر الأيمن مع الإعدادات. وبقي المجلد: {path},"terminal, remove"
-cli.remove.all,Removed: the entry in the right-click menu and the settings.,حُذف المدخل من قائمة الزر الأيمن مع الإعدادات.,"terminal, remove, when nothing else is there"
+cli.remove.done,Removed: the entry in the right-click menu and the settings. Kept: {path},حُذف الأمر من قائمة الزر الأيمن مع الإعدادات. وبقي المجلد: {path},"terminal, remove"
+cli.remove.all,Removed: the entry in the right-click menu and the settings.,حُذف الأمر من قائمة الزر الأيمن مع الإعدادات.,"terminal, remove, when nothing else is there"
 cli.remove.none,There was nothing to remove.,لم يكن هناك ما يُزال.,"terminal, remove"
 cli.error,{exe}: {reason},{exe}: {reason},"terminal, every error; the reason is one of the texts above"
 cli.usage,Unknown command. Help: {exe} --help,أمر غير معروف. المساعدة: {exe} --help,terminal

@@ -39,13 +39,21 @@ pub enum About {
 
 /// The questions without an answer, in the order in which they are asked and stand in the list: the one of the engine.
 pub fn asks(outcome: &Outcome) -> Vec<Ask<'_>> {
-    outcome.questions.iter().flat_map(asks_of).collect()
+    let questions = outcome.questions.iter();
+    questions.flat_map(|one| asks_of(one, false)).collect()
 }
 
-fn asks_of(question: &Question) -> Vec<Ask<'_>> {
-    let open = question.items.iter().filter(|item| item.reply.is_none());
+/// The ones that she has answered, in the same order.
+pub fn decided(outcome: &Outcome) -> Vec<Ask<'_>> {
+    let questions = outcome.questions.iter();
+    questions.flat_map(|one| asks_of(one, true)).collect()
+}
+
+fn asks_of(question: &Question, is_answered: bool) -> Vec<Ask<'_>> {
+    let items = question.items.iter();
+    let wanted = items.filter(|item| item.reply.is_some() == is_answered);
     let (together, each): (Vec<&Item>, Vec<&Item>) =
-        open.partition(|item| has_moved_as_one(question.kind, item));
+        wanted.partition(|item| has_moved_as_one(question.kind, item));
     let mut together = together.into_iter();
     let whole = together.next().map(|first| Ask {
         question,
@@ -82,6 +90,16 @@ fn about(kind: Kind) -> About {
 impl<'a> Ask<'a> {
     pub fn items(&self) -> impl Iterator<Item = &'a Item> {
         once(self.first).chain(self.others.iter().copied())
+    }
+
+    /// Her answer keeps something out of the CSV that Excel shows. Nobody misses an empty row.
+    pub fn holds_back(&self) -> bool {
+        match &self.first.reply {
+            Some(Reply::Text(_)) => true,
+            Some(Reply::Choice(Choice::Keep | Choice::Empty)) => true,
+            Some(Reply::Choice(Choice::Out)) => !self.is_about_an_empty_row(),
+            _ => false,
+        }
     }
 
     /// Its text would only be a row of separators.
@@ -191,6 +209,29 @@ pub fn page(
 /// The word for this question in the last column of the list. The window gives a cell its direction, so there are no signs around a value.
 pub fn note(w: Words, facts: &Facts<'_>, ask: &Ask<'_>) -> String {
     unframed(&Said { w, facts, ask }.note())
+}
+
+/// What she has answered, in the words of the button that she has pressed. The window gives a cell its direction.
+pub fn answered(w: Words, facts: &Facts<'_>, ask: &Ask<'_>) -> String {
+    let said = Said { w, facts, ask };
+    let (words, _) = match &ask.first.reply {
+        Some(Reply::Choice(choice)) => said.answer(*choice),
+        // "keep" was about another value than the one that was opened: see `reply`
+        Some(Reply::Text(text)) if said.before().as_deref() == Some(text) => said.keep(),
+        Some(Reply::Text(text)) => (w.t("a.new", &[("new", &shown(text))]), String::new()),
+        None => Default::default(),
+    };
+    unframed(&words)
+}
+
+/// The next question behind this one that the box "the same for the others" is not about.
+pub fn behind_the_like(facts: &Facts<'_>, asks: &[Ask<'_>], at: usize) -> usize {
+    let Some(ask) = asks.get(at) else {
+        return at + 1;
+    };
+    let mut behind = asks.iter().enumerate().skip(at + 1);
+    let other = behind.find(|(_, other)| !ask.is_like(other, facts));
+    other.map_or(asks.len(), |(at, _)| at)
 }
 
 /// What a click on an answer says to the engine: one answer for each cell and each row. Empty: the person types it again in Excel, and the question stays open.

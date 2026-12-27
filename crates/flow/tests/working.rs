@@ -262,7 +262,7 @@ fn what_is_not_written_is_asked_about_when_excel_closes() {
     let mut office = shop_with_a_new_price();
     office.window.press(id::HARMLESS);
     office.closes_excel();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
     assert_eq!(office.window.acts, [Act::Appear]);
     office.writes();
     assert_eq!(office.name(), "written");
@@ -282,7 +282,8 @@ fn the_bytes_are_looked_at_once_more_when_excel_closes() {
     let busy = office.window.session.busy(&Event::Closed);
     assert_eq!(busy.map(|page| page.name), Some("comparing"));
     office.closes_excel();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
+    office.window.press(id::HARMLESS);
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
 
@@ -313,7 +314,7 @@ fn the_bytes_are_looked_at_once_more_when_she_closes_both() {
     office.pc.close(WORKBOOK);
     assert_eq!(busy(&office), Some("comparing"));
     office.window.close();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
 
     // and also when one more window lies over it
     let mut office = shop_with_a_new_price();
@@ -375,7 +376,7 @@ fn the_question_about_closing_goes_with_excel() {
     office.window.press(id::HARMLESS);
     office.window.close();
     office.closes_excel();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
 
     // nobody can look into the workbook just now, and that is what the window has to say
     let mut office = shop();
@@ -528,7 +529,7 @@ fn not_now_counts_also_with_the_box_ticked() {
     office.window.tick();
     office.window.press(id::HARMLESS);
     office.closes_excel();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
     assert_eq!(office.text(CSV), SHOP);
 }
 
@@ -553,7 +554,7 @@ fn what_was_taken_back_is_not_written_again_by_itself() {
     office.window.press(id::UNDO);
     office.writes();
     office.closes_excel();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
     assert_eq!(office.text(CSV), SHOP);
 }
 

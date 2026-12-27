@@ -244,7 +244,10 @@ pub struct AddedRow {
     pub cells: Vec<String>,
     /// Empty rows that stand together are one entry.
     pub count: usize,
+    /// Why it deserves a second look, each reason once.
     pub look: Vec<LookAt>,
+    /// The same with every column in which it is so. A reason that is not there is about the whole row.
+    pub strange: Vec<(Col, LookAt)>,
 }
 
 #[derive(Clone, PartialEq, Debug)]

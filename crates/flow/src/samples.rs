@@ -292,6 +292,9 @@ fn list(w: Words, name: &'static str, parts: &[String], rows: Vec<Row>, writes: 
         w.t("form.lines", &[("kind", &isolated("LF"))]),
     ];
     let form = form.join(&w.t("form.join", &[]));
+    let first = rows.iter().filter(|row| row.kind == RowKind::Look).count();
+    let look = (first > 0).then(|| w.t("changed.first.aloud", &[("n", &first.to_string())]));
+    let aloud: Vec<String> = parts.iter().cloned().chain(look).collect();
     Page {
         name,
         width: if notes || name == "changed-300" {
@@ -301,7 +304,7 @@ fn list(w: Words, name: &'static str, parts: &[String], rows: Vec<Row>, writes: 
         },
         title: w.titled(FILE),
         headline: w.head(FILE, parts),
-        aloud: Some(w.head_aloud(parts)),
+        aloud: Some(w.head_aloud(&aloud)),
         lines: vec![w.s("changed.body", &[])],
         list: Some(List {
             columns: titles
@@ -476,7 +479,11 @@ fn columns(w: Words) -> Page {
     stock.cells.push(Cell::ours(w.t("changed.restored", &[])));
     let rows = vec![Row::new(RowKind::Summary, new), price, stock];
     let parts = [w.n("part.cells", 2), w.n("part.columns", 1)];
-    list(w, "columns", &parts, rows, 3)
+    let mut page = list(w, "columns", &parts, rows, 3);
+    // she has said that the column goes in
+    let answers = w.link("changed.decided", &[("n", "1")], id::ANSWERS);
+    page.small.insert(1, answers);
+    page
 }
 
 fn back(w: Words) -> Page {
@@ -668,7 +675,10 @@ fn conflict(w: Words) -> Page {
             Answer {
                 id: id::ANSWER,
                 text: w.t("conflict.second", &[]),
-                note: w.t("conflict.second.note", &[("newfile", &isolated(&second))]),
+                note: w.t(
+                    "conflict.second.note.apart",
+                    &[("newfile", &isolated(&second))],
+                ),
             },
             answer(
                 w,

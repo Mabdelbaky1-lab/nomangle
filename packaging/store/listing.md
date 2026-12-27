@@ -29,10 +29,10 @@ Edit a CSV in Excel. Only your changes go into the file.
 
 With its usual settings, Excel changes a CSV the moment it opens it: the code 0104 becomes 104, the barcode 2000000001041 becomes 2E+12, the size 1-2 becomes a date. Press save, and all of that is in your file.
 
-NoMangle opens the file in your own Excel with every value as it is. You work and save as always. Then a list shows what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
+A CSV is the plain list that a shop, a bank or an accounting program exports. NoMangle opens it in your own Excel with every value as it is. You work and save as always. Then a list shows what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
 
 HOW TO START
-Right-click a CSV file and choose "Edit with NoMangle". Or open NoMangle and press "Try it with a sample": that is the price list of an invented shop, and none of your files is touched.
+Open NoMangle and press "Try it with a sample": that is the price list of an invented shop, and none of your files is touched. From then on, right-click any CSV file and choose "Edit with NoMangle". If the entry is not there yet, sign out of Windows once.
 
 WHAT YOU GET
 - Every change before it is written. What looks wrong comes first: a price that is 100 times as high, a cell that is empty now, a code that exists twice.
@@ -62,7 +62,7 @@ The last 20 versions of each file, and the very first one, to bring back
 Shows what Excel alone would have changed in your file
 Sort and filter in Excel without a new order in the CSV
 Remembers the width of the columns, which a CSV cannot store
-Reads and writes the alphabet of the file, also the old Arabic one of Windows
+Reads and writes the encoding of the file, also the old Arabic one of Windows
 Works offline: no account, no advertising, no statistics
 A command for the terminal: nomangle check FILE.csv
 ```
@@ -71,7 +71,7 @@ A command for the terminal: nomangle check FILE.csv
 
 ```text
 csv editor
-csv excel
+csv spreadsheet
 leading zeros
 barcode csv
 product list
@@ -111,10 +111,10 @@ NoMangle is an ordinary desktop program. It reads and writes the CSV files that 
 
 بإعداداته المعتادة، يغيّر إكسل ملف CSV بمجرد فتحه: الرمز 0104 يصبح 104، والباركود 2000000001041 يصبح 2E+12، والمقاس 1-2 يصبح تاريخًا، وقد تتحوّل الحروف العربية إلى رموز غريبة. ثم تضغط «حفظ»، فيدخل ذلك كله إلى ملفك.
 
-أما NoMangle فيفتح الملف في إكسل الموجود على جهازك، وكل قيمة فيه كما هي. تعمل وتحفظ كالمعتاد، ثم تظهر لك قائمة بما غيّرته، ولا يُحفظ في ملف CSV إلا ما في هذه القائمة. وما عدا ذلك يبقى كما هو، حرفًا بحرف.
+ملف CSV هو القائمة البسيطة التي يصدّرها متجرك أو برنامج المحاسبة أو البنك. ويفتحه NoMangle في إكسل الموجود على جهازك، وكل قيمة فيه كما هي. تعمل وتحفظ كالمعتاد، ثم تظهر لك قائمة بما غيّرته، ولا يُحفظ في ملف CSV إلا ما في هذه القائمة. وما عدا ذلك يبقى كما هو، حرفًا بحرف.
 
 كيف تبدأ
-انقر بالزر الأيمن على ملف CSV واختر «تعديل باستخدام NoMangle». أو افتح NoMangle واضغط «تجربة على ملف جاهز»: قائمة أسعار لمتجر غير حقيقي، ولا تُمس ملفاتك.
+افتح NoMangle واضغط «تجربة على ملف جاهز»: قائمة أسعار لمتجر غير حقيقي، ولا تُمس ملفاتك. وبعدها انقر بالزر الأيمن على أي ملف CSV واختر «تعديل باستخدام NoMangle». وإن لم يظهر الأمر بعد، فسجّل الخروج من ويندوز مرة واحدة ثم عد.
 
 ماذا يقدّم لك
 - كل تغيير أمامك قبل حفظه، وفي أول القائمة ما يبدو خطأً: سعر تضاعف 100 مرة، أو خلية أصبحت فارغة، أو رمز مكرر.
@@ -127,7 +127,7 @@ NoMangle is an ordinary desktop program. It reads and writes the CSV files that 
 لا يتصل بالإنترنت: لا حساب، ولا إعلانات، ولا إحصاءات. ولا يضيف شيئًا إلى إكسل، ولا يغيّر البرنامج الذي يفتح ملفات CSV بالنقر المزدوج، ولا يبقى يعمل بعد أن تنتهي.
 
 ما لا يستطيعه
-لا يحمل ملف CSV إلا القيم، فتبقى الألوان والمعادلات والورقة الثانية في ملف إكسل. ولا يُفتح ملف فيه أكثر من 1,048,576 صفًا أو يزيد حجمه على 256 ميغابايت. ويضيف NoMangle خطوة قصيرة إلى عملك، ولا يجعل إكسل أسرع.
+لا يحمل ملف CSV إلا القيم، فتبقى الألوان والمعادلات والورقة الثانية في ملف إكسل. ولا يُفتح ملف فيه أكثر من 1,048,576 صفًا أو يزيد حجمه على 256 ميجابايت. ويضيف NoMangle خطوة قصيرة إلى عملك، ولا يجعل إكسل أسرع.
 
 برنامج NoMangle مجاني ومفتوح المصدر (رخصة MIT). ساعدت أدوات الذكاء الاصطناعي في العمل. تجد الشيفرة المصدرية والاختبارات والقواعد التي يقرّر بها هنا: https://github.com/Mabdelbaky1-lab/nomangle
 
@@ -154,7 +154,7 @@ NoMangle is an ordinary desktop program. It reads and writes the CSV files that 
 ```text
 ملف CSV
 تعديل CSV
-إكسل
+جدول بيانات
 الأصفار
 باركود
 قائمة أسعار

@@ -13,6 +13,18 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 - **“The check before writing found a difference” does not come any more** when only rows that you had added change their places.
 - **An answer about a formula counts only for the result that you saw.** With another result you are asked again.
 
+**In the windows**
+
+- **You can change an answer that you gave before.** Below the list stands how many answers count, and a link shows them. And when an answer keeps something out of the CSV, the window says so, and not “nothing changed”.
+- **“Not now” does not hide the list any more.** The window beside Excel says what is not in the CSV yet and brings the list back. When you close Excel, the list comes, and not only its numbers.
+- **With “Always write this file without asking” the window says that every save goes into the CSV at once.** Before, it promised the opposite. There you can take the tick out too.
+- **After a writing with open questions a button leads to them.**
+- **Save once more after a writing, and you read “nothing new”.** Before, it sounded as if your work was lost.
+- **When a second file is saved because somebody else changed the CSV, the window says what is missing in it.** And a version that you brought back yourself is not called the work of another person.
+- **“Look at these first” names the column** for a new row, and a screen reader says that something stands there.
+- **Without Excel or LibreOffice the first window says so**, not only after you chose a file.
+- **A box in a question counts for that answer only**, and it says that each cell gets its own value.
+
 **Around the files**
 
 - **“Delete the copies of this file” and “Remove” come to their end.** For a file that you had opened twice both stopped half way, and old Excel files stayed on the PC.
@@ -30,7 +42,7 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 
 The first version, for Windows 10 and 11. It needs Excel or LibreOffice on the PC.
 
-- **A CSV opens in Excel with every value as it is.** Zeros in front, long numbers, codes that look like dates, quotation marks, line ends and the alphabet all stay.
+- **A CSV opens in Excel with every value as it is.** Zeros in front, long numbers, codes that look like dates, quotation marks, line ends and the encoding all stay.
 - **Only your changes are written.** A list shows each one with its old and its new value, before anything goes into the file. What looks wrong stands on top.
 - **It asks when something is not clear**, for example when Excel made a date of a number. Until you answer, the file keeps its old value.
 - **Sort as you like.** The file keeps its order, or takes the new one when you want that.

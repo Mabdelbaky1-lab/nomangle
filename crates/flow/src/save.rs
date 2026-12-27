@@ -14,7 +14,7 @@ use crate::asking::{self, Ask, asks};
 use crate::compared::{Compared, Differences};
 use crate::facts::{Facts, OnDisk};
 use crate::folder::Rows;
-use crate::listing::{Listing, order_line};
+use crate::listing::{self, Listing, order_line};
 use crate::numbers::Did;
 use crate::order::{Moved, RowOrder, has_the_same_rows};
 use crate::page::{Page, Text};
@@ -55,6 +55,8 @@ pub struct Save {
     answers: Vec<Answer>,
     /// She has asked for the rows as they stand in Excel.
     wants_new_order: bool,
+    /// The CSV on the disk is the one that was opened.
+    is_as_opened: bool,
     found: Found,
 }
 
@@ -112,6 +114,7 @@ impl Save {
         if !files.rows.fit(&table, &note) {
             return Err(Refused::CsvChanged);
         }
+        let is_as_opened = files.rows.sha256 == note.sha256;
         let disk = Known {
             table,
             sources: files.rows.lines(),
@@ -144,6 +147,7 @@ impl Save {
             disk,
             answers,
             wants_new_order: false,
+            is_as_opened,
             found,
         })
     }
@@ -162,6 +166,17 @@ impl Save {
     /// So many questions have no answer yet.
     pub fn open(&self) -> usize {
         self.listing().news.asks
+    }
+
+    /// The CSV on the disk is the one that was opened: nothing was written since, or it was brought back.
+    pub fn is_as_opened(&self) -> bool {
+        self.is_as_opened
+    }
+
+    /// So many of her answers keep something out of the CSV that Excel shows.
+    pub fn held(&self) -> usize {
+        let answered = asking::decided(&self.found.outcome).into_iter();
+        answered.filter(Ask::holds_back).count()
     }
 
     /// The sentence about the order of the rows, when Excel shows another one than the file has.
@@ -217,9 +232,14 @@ impl Save {
         let Place { at, done, same } = place;
         let given = self.with_facts(|facts, asks| asking::answers(facts, asks, at, pressed, same));
         if given.is_empty() {
-            // she will type it again in Excel, so this one stays open
+            // she will type it again in Excel, so this one stays open. With the box also all that are like it
+            let next = |facts: &Facts<'_>, asks: &[Ask<'_>]| match same {
+                true => asking::behind_the_like(facts, asks, at),
+                false => at + 1,
+            };
             return Ok(Place {
-                at: at + 1,
+                at: self.with_facts(next),
+                same: false,
                 ..place
             });
         }
@@ -236,6 +256,33 @@ impl Save {
             done: done + before.len() - open,
             same: false,
         })
+    }
+
+    /// The questions that she has answered. `selected`: a line of this page.
+    pub fn decided(&self, selected: Option<usize>) -> Page {
+        let answered = asking::decided(&self.found.outcome);
+        self.with_facts(|facts, _| listing::decided(self.w, facts, &answered, selected))
+    }
+
+    /// The question in this line is open again. -> its place among the open ones. An error changes nothing.
+    pub fn ask_again(&mut self, line: usize) -> Result<Option<Place>, Refused> {
+        let answered = asking::decided(&self.found.outcome);
+        let Some(ask) = answered.get(line) else {
+            return Ok(None);
+        };
+        let about = About::of(ask);
+        let rows: HashSet<Option<usize>> = ask.items().map(|item| item.row).collect();
+        let is_about_it = |answer: &Answer| {
+            (answer.kind, answer.column) == (about.kind, about.column) && rows.contains(&answer.row)
+        };
+        let answers = self.answers.iter();
+        let others = answers.filter(|answer| !is_about_it(answer)).cloned();
+        self.find_again(others.collect(), self.wants_new_order)?;
+        let at = self.questions().iter().position(|one| *one == about);
+        Ok(at.map(|at| Place {
+            at,
+            ..Place::default()
+        }))
     }
 
     /// "Write the rows in the new order", and back. An error changes nothing.

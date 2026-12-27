@@ -40,6 +40,8 @@ pub mod id {
     pub const DAMAGE: u16 = LINK + 2; // what Excel alone would change
     pub const PLAIN_LOOK: u16 = LINK + 3; // forget how the columns looked last time
     pub const ALPHABETS: u16 = LINK + 4; // all of them, not only the likely ones
+    pub const ANSWERS: u16 = LINK + 5; // what she has answered before, and how to answer it once more
+    pub const UNWRITTEN: u16 = LINK + 6; // the list that she has put away with "Not now"
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -318,19 +320,21 @@ impl Page {
         all.any(|offered| offered == id)
     }
 
-    /// What a screen reader says when the page appears.
+    /// What a screen reader says when the page appears. The box of a question stands behind its answers, and whoever has pressed one hears of it too late.
     pub fn said(&self) -> String {
-        let mut out = self.aloud.as_ref().unwrap_or(&self.headline).clone();
-        for line in &self.lines {
-            out.push_str("\r\n");
-            out.push_str(&line.text);
-        }
-        out
+        let first = self.aloud.as_ref().unwrap_or(&self.headline);
+        let lines = self.lines.iter().map(|line| line.text.clone());
+        let of_a_question = |_: &&Tick| self.form == Form::Question;
+        let tick = self.tick.as_ref().filter(of_a_question);
+        let tick = tick.map(|tick| tick.text.replace('&', ""));
+        let all = [first.clone()].into_iter().chain(lines).chain(tick);
+        all.collect::<Vec<String>>().join("\r\n")
     }
 }
 
 /// Pages that no drawing shows. Each of them has the form of one that is drawn.
-pub const NOT_DRAWN: [&str; 5] = [
+pub const NOT_DRAWN: [&str; 6] = [
+    "decided",   // as `changed-3`: the questions that she has answered
     "opening",   // as `waiting`: a large file is read, or Excel does not answer yet
     "comparing", // as `waiting`: Excel has saved, and there are many rows
     "undone",    // as `written`

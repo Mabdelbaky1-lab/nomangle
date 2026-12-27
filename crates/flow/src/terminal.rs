@@ -170,7 +170,7 @@ impl<W: World> Terminal<'_, W> {
             Ok(Csv::Table(table)) => Ok(Some(table)),
             Ok(Csv::Letters { .. }) => Ok(None),
             Err(why) => {
-                let mut lines = why.said(self.w);
+                let mut lines = why.said(self.w, &name_of(path));
                 lines.extend(
                     why.line()
                         .map(|(line, text)| format!("{line}  {}", isolated(text))),
@@ -232,7 +232,7 @@ impl<W: World> Terminal<'_, W> {
     /// The folder of this CSV, for this program alone until its end, and in it a writing that broke off is finished.
     fn take(&self, path: &Path) -> Result<Folder, No> {
         if path.to_str().is_none() {
-            return Err(NotOpened::NoName.said(self.w).into());
+            return Err(NotOpened::NoName.said(self.w, "").into());
         }
         let mut folder = copies::take(self.world, self.w, path)?;
         let loaded = folder.load(self.world);

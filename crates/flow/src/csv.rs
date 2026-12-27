@@ -47,14 +47,14 @@ impl From<Refused> for NotOpened {
 }
 
 impl NotOpened {
-    /// A sentence for the reason, and one for what helps.
-    pub fn said(&self, w: Words) -> Vec<String> {
+    /// A sentence for the reason, and one for what helps. `file`: the name of the file.
+    pub fn said(&self, w: Words, file: &str) -> Vec<String> {
         match self {
             NotOpened::NoName => vec![w.t("no.name", &[])],
             NotOpened::Windows { trouble, holder } => {
                 vec![reasons::not_read(w, *trouble, holder.as_deref())]
             }
-            NotOpened::Refused { reason, .. } => reasons::not_opened(w, reason),
+            NotOpened::Refused { reason, .. } => reasons::not_opened(w, file, reason),
         }
     }
 

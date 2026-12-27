@@ -316,8 +316,8 @@ fn check_does_not_guess_an_alphabet() {
     let (said, code) = only_said(&pc, check());
     assert_eq!(
         said,
-        "nomangle: products.csv does not say in which alphabet it was written. \
-         Open it with “nomangle products.csv” and choose the alphabet there."
+        "nomangle: products.csv does not say in which encoding it was written. \
+         Open it with “nomangle products.csv” and choose the encoding there."
     );
     assert_eq!(code, 2);
 

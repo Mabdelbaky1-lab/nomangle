@@ -7,7 +7,7 @@ use nomangle_core::Stop;
 use crate::copies::{self, NotBack};
 use crate::folder::{Finished, Folder, Stopped};
 use crate::home::Home;
-use crate::names::name_of;
+use crate::names::{name_of, sha256};
 use crate::numbers::Did;
 use crate::pages::{AfterWriting, Rescue, Second, Version};
 use crate::reasons;
@@ -34,10 +34,12 @@ impl SecondFile {
         }
     }
 
-    pub(super) fn said(&self) -> Second<'_> {
+    /// `is_apart`: somebody else has changed the CSV.
+    pub(super) fn said(&self, is_apart: bool) -> Second<'_> {
         Second {
             name: &self.name,
             ours: self.ours,
+            is_apart,
         }
     }
 }
@@ -56,7 +58,7 @@ impl Work {
             did,
         };
         let Err(why) = self.folder.write(world, &finished) else {
-            return self.has_written(world, did, open, false);
+            return self.has_written(world, did, open, None);
         };
         if let Below::List(save)
         | Below::Stuck(Stuck {
@@ -68,12 +70,19 @@ impl Work {
         Step::Show(vec![])
     }
 
-    /// The CSV on the disk is ours now, with these bytes. `is_new`: it is a second file, and nothing stood there before.
-    fn has_written<W: World>(&mut self, world: &W, did: Did, open: usize, is_new: bool) -> Step {
+    /// The CSV on the disk is ours now, with these bytes. `second`: it is a second file, and nothing stood there before. True: somebody else has changed the first one.
+    fn has_written<W: World>(
+        &mut self,
+        world: &W,
+        did: Did,
+        open: usize,
+        second: Option<bool>,
+    ) -> Step {
         Home(world).log(Logged::Written);
         self.folder.note_written(world, open == 0);
         self.csv = world.stamp(&self.folder.card.csv).ok();
         self.facts.changed = false;
+        self.facts.unwritten = None;
         self.facts.read_only = self.csv.is_some_and(|stamp| stamp.read_only);
         let in_excel = self.is_in_excel(world);
         self.below = Below::Written(AfterWriting {
@@ -81,7 +90,8 @@ impl Work {
             open,
             by_itself: false,
             in_excel,
-            is_new,
+            is_new: second.is_some(),
+            is_apart: second == Some(true),
         });
         Step::Show(if in_excel {
             vec![Act::BackToExcel]
@@ -106,11 +116,14 @@ impl Work {
         let csv = &self.folder.card.csv;
         let second = || SecondFile::of(world, w, &self.folder);
         if why.stop == Stop::CsvChanged {
-            self.facts.changed = true;
+            let stands_there = world.read(csv).map(|data| sha256(&data));
+            let is_own = stands_there.is_ok_and(|sha256| self.folder.is_ours(&sha256));
+            self.facts.changed = !is_own;
             let at = world.stamp(csv).map(|stamp| stamp.changed);
             self.below = Below::Conflict {
                 save,
                 at: at.unwrap_or_else(|_| world.now()),
+                is_own,
                 second: second(),
             };
             return;
@@ -153,6 +166,7 @@ impl Work {
             return self.stay(vec![w.without_link("changed.back", &[]).text]);
         };
         let (did, open) = (new.did, save.open());
+        let is_apart = matches!(self.below, Below::Conflict { is_own: false, .. });
         let finished = Finished {
             data: new.data,
             rows: &new.rows,
@@ -161,7 +175,7 @@ impl Work {
         match Home(world).second(&mut self.folder, w, &finished) {
             Ok(second) => {
                 self.folder = second;
-                self.has_written(world, did, open, true)
+                self.has_written(world, did, open, Some(is_apart))
             }
             Err(why) => self.stay(reasons::own_folder(w, &why)),
         }
@@ -210,6 +224,7 @@ impl Work {
     fn is_back<W: World>(&mut self, world: &W, at: Moment) -> Step {
         self.csv = world.stamp(&self.folder.card.csv).ok();
         self.facts.changed = false;
+        self.facts.unwritten = None;
         self.shows_next = true;
         self.below = Below::Undone {
             at,

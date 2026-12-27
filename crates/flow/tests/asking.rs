@@ -350,7 +350,8 @@ fn the_same_answer_is_only_for_the_same_question() {
             page.tick.map(|tick| tick.text)
         })
         .collect();
-    let one = Some("Same answer for the others in this column (1)".to_owned());
+    let one =
+        Some("Do the same for the others in this column (1), each with its own value".to_owned());
     assert_eq!(boxes, [one.clone(), None, one, None]);
 
     let form = Reply::Choice(Choice::Form);
@@ -543,7 +544,7 @@ fn a_letter_that_the_file_cannot_hold_is_named() {
     let page = page_of(&made, EN);
     assert_eq!(
         unframed(&page.headline),
-        "The alphabet of the file has no ż"
+        "The encoding of the file has no ż"
     );
     assert!(said(&page)[3].contains("Windows-1252"), "{page:?}");
 }

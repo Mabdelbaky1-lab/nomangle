@@ -127,7 +127,7 @@ fn without_a_program_for_xlsx_nothing_begins() {
     let pc = pc_with(SHOP);
     pc.set(|settings| settings.program = None);
     let mut window = open(&pc);
-    let said = "Windows knows no program for Excel files (.xlsx) on this PC. NoMangle needs one.";
+    let said = "This PC has no program for Excel files (.xlsx). NoMangle needs Microsoft Excel or LibreOffice (free).";
     assert_eq!(window.lines(), [said, "The file was not touched."]);
     assert!(!window.has(id::MAIN), "trying again does not install one");
     window.close();
@@ -579,7 +579,7 @@ fn when_excel_cannot_be_started_windows_says_why() {
     let mut window = open(&pc);
     window.on(Event::NotOpened(1155));
     assert_eq!(window.headline(), "products.csv was not opened");
-    let said = "Windows knows no program for Excel files (.xlsx) on this PC. NoMangle needs one.";
+    let said = "This PC has no program for Excel files (.xlsx). NoMangle needs Microsoft Excel or LibreOffice (free).";
     assert_eq!(window.lines()[0], said);
     window.press(id::MAIN);
     assert_eq!(window.page.name, "waiting");
@@ -648,7 +648,7 @@ fn a_workbook_that_she_opens_by_hand_is_open() {
 #[test]
 fn excel_can_be_late_with_its_no() {
     let safe = "The file was not touched.";
-    let why = "Windows knows no program for Excel files (.xlsx) on this PC. NoMangle needs one.";
+    let why = "This PC has no program for Excel files (.xlsx). NoMangle needs Microsoft Excel or LibreOffice (free).";
     let goes_on = "You can go on in Excel.";
     let written = |pc: &Pc| {
         let mut window = open(pc);

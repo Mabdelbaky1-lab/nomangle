@@ -10,6 +10,7 @@ use nomangle_core::{Damage, FileHarm, Harm, HarmAt, Stop};
 use crate::excerpt::Reading;
 use crate::folder::Stopped;
 use crate::harm;
+use crate::listing::News;
 use crate::numbers::{About, Did};
 use crate::page::{
     Answer, Button, Cell, Choice, Column, ColumnKind, Excerpt, Form, List, Page, Row, RowKind,
@@ -117,7 +118,10 @@ pub fn first(w: Words, stands: Stands, entry: bool, program: Option<&str>) -> Pa
         title: w.app(),
         sign: Sign::Ours,
         headline: w.t("home.head", &[]),
-        lines: vec![w.s("home.body", &[])],
+        lines: [w.s("home.body", &[])]
+            .into_iter()
+            .chain(no_program(w, program.is_some()))
+            .collect(),
         answers: vec![
             answer(w, id::OPEN, "home.open", Some("home.open.note")),
             answer(w, id::SAMPLE, "home.sample", Some("home.sample.note")),
@@ -132,6 +136,11 @@ pub fn first(w: Words, stands: Stands, entry: bool, program: Option<&str>) -> Pa
     }
 }
 
+/// Without Excel or another program for its files nothing works here, and nobody shall learn that only when a file is chosen.
+fn no_program(w: Words, has_one: bool) -> Option<Text> {
+    (!has_one).then(|| w.s("home.noexcel", &[]).toned(Tone::Warning))
+}
+
 /// One CSV that was opened with NoMangle.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Recent {
@@ -142,8 +151,8 @@ pub struct Recent {
     pub always: bool,
 }
 
-/// Every later start. `files`: the newest first, at least one.
-pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
+/// Every later start. `files`: the newest first, at least one. `has_program`: Windows knows one for .xlsx.
+pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment, has_program: bool) -> Page {
     let column = |key, share| Column::new(w.t(key, &[]), share, ColumnKind::Plain);
     let chosen = files.get(selected);
     Page {
@@ -151,7 +160,10 @@ pub fn home(w: Words, files: &[Recent], selected: usize, now: Moment) -> Page {
         width: 620,
         title: w.app(),
         headline: w.t("home.recent.head", &[]),
-        lines: vec![w.s("home.recent.body", &[])],
+        lines: [w.s("home.recent.body", &[])]
+            .into_iter()
+            .chain(no_program(w, has_program))
+            .collect(),
         list: Some(List {
             columns: vec![
                 column("home.recent.file", 32),
@@ -267,10 +279,23 @@ pub struct Waiting {
     pub changed: bool,
     /// The workbook from before cannot be compared with anything any more, because one of our own files is damaged. It lies in `workbooks\`.
     pub kept: bool,
+    /// "Always write this file without asking". `None`: it was never ticked, so there is no box either.
+    pub always: Option<bool>,
+    /// She has put this list away with "Not now".
+    pub unwritten: Option<News>,
 }
 
 pub fn waiting(w: Words, file: &str, facts: &Waiting) -> Page {
-    let mut lines = vec![w.s("wait.body", &[])];
+    let body = match facts.always {
+        Some(true) => "wait.body.always",
+        _ => "wait.body",
+    };
+    let mut lines = vec![w.s(body, &[])];
+    if let Some(news) = &facts.unwritten {
+        let parts = w.joined(&news.parts(w));
+        let line = w.link("wait.unwritten", &[("parts", &parts)], id::UNWRITTEN);
+        lines.push(line.toned(Tone::Warning));
+    }
     if facts.marked {
         lines.push(w.s("wait.marked", &[]));
     }
@@ -300,19 +325,38 @@ pub fn waiting(w: Words, file: &str, facts: &Waiting) -> Page {
         name: "waiting",
         headline: w.t("wait.head", &[("file", &isolated(file))]),
         lines,
+        tick: facts.always.map(|on| always(w, on)),
         ..beside_excel(w, file)
     }
 }
 
-/// Saved, and the CSV on the disk has these bytes already. `order`: the rows stand in another order in Excel, and the file keeps its own.
-pub fn same(w: Words, file: &str, order: Option<Text>) -> Page {
-    let body = w.s("same.body", &[]);
+/// Saved, and nothing is to be written.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Same {
+    /// The rows stand in another order in Excel, and the file keeps its own.
+    pub order: Option<Text>,
+    /// The CSV is not the one that was opened: something was written before.
+    pub is_new: bool,
+    /// So many answers keep something out of the CSV that Excel shows.
+    pub held: usize,
+}
+
+pub fn same(w: Words, file: &str, facts: Same) -> Page {
+    let is_as_opened = !facts.is_new && facts.held == 0;
+    let (part, body) = match facts.held {
+        _ if is_as_opened => ("same.part", w.s("same.body", &[])),
+        0 => ("same.new", w.s("same.new.body", &[])),
+        held => {
+            let n = number(held);
+            ("same.new", w.link("same.held", &[("n", &n)], id::ANSWERS))
+        }
+    };
     Page {
         name: "same",
         width: 560,
         title: w.titled(file),
-        headline: w.head(file, &[w.t("same.part", &[])]),
-        lines: [body].into_iter().chain(order).collect(),
+        headline: w.head(file, &[w.t(part, &[])]),
+        lines: [body].into_iter().chain(facts.order).collect(),
         buttons: vec![button(w, id::MINIMISE, "b.hide")],
         main: Some(id::MINIMISE),
         close: id::HARMLESS,
@@ -332,6 +376,8 @@ pub struct AfterWriting {
     pub in_excel: bool,
     /// Nothing stood there before: it is a second file.
     pub is_new: bool,
+    /// And somebody else had changed the first one, so each of the two misses something.
+    pub is_apart: bool,
 }
 
 /// The new CSV stands on the disk and was read again. `is_always`: the box "Always write this file without asking" is ticked.
@@ -341,22 +387,29 @@ pub fn written(w: Words, file: &str, after: &AfterWriting, is_always: bool) -> P
         Did::Order => w.t("written.part.order", &[]),
         Did::Back => w.t("home.recent.back", &[]),
     };
-    let body = match after.is_new {
-        true => "written.new",
-        false => "written.body",
+    let body = match (after.is_new, after.is_apart) {
+        (true, true) => "written.new.apart",
+        (true, false) => "written.new",
+        (false, _) => "written.body",
     };
     let asks = || w.s("written.asks", &[("n", &number(after.open))]);
     let mut lines = vec![w.s(body, &[])];
     lines.extend((after.open > 0).then(asks));
     lines.extend(after.in_excel.then(|| w.s("written.goon", &[])));
     let undo = button(w, id::UNDO, "b.undo").when(!after.is_new);
+    let page = after_writing(w, file, undo);
+    // what is open is easily forgotten, and nothing else here leads to it
+    let answer = || Button::new(id::DECIDE, w.n("changed.answer", after.open));
+    let answer = (after.open > 0).then(answer);
     Page {
         name: "written",
         sign: Sign::Done,
         headline: w.head(file, &[part]),
         lines,
         tick: after.by_itself.then(|| always(w, is_always)),
-        ..after_writing(w, file, undo)
+        main: answer.as_ref().map(|button| button.id).or(page.main),
+        buttons: answer.into_iter().chain(page.buttons).collect(),
+        ..page
     }
 }
 
@@ -553,13 +606,16 @@ pub struct Second<'a> {
     pub name: &'a str,
     /// It goes into our folder, because the one of the CSV is not there any more.
     pub ours: bool,
+    /// Somebody else has changed the CSV, and the second file will not have that.
+    pub is_apart: bool,
 }
 
 impl Second<'_> {
     fn answer(self, w: Words) -> Answer {
-        let note = match self.ours {
-            false => "conflict.second.note",
-            true => "conflict.second.ours",
+        let note = match (self.ours, self.is_apart) {
+            (false, false) => "conflict.second.note",
+            (false, true) => "conflict.second.note.apart",
+            (true, _) => "conflict.second.ours",
         };
         Answer {
             id: id::ANSWER,
@@ -605,14 +661,26 @@ pub fn cannot_write(
     }
 }
 
-/// Another person or program has changed the CSV at this time. Nothing was written.
+/// The CSV is not the one that this workbook knows, and nothing was written. Another person or program has changed it at this time, or she has brought back a version
+/// that is older than the workbook: then `second` is not apart from anything.
 pub fn conflict(w: Words, file: &str, at: Moment, now: Moment, second: Second<'_>) -> Page {
-    let body = match at.day_number() == now.day_number() {
-        true => w.s("conflict.body", &[("clock", &isolated(&at.clock()))]),
-        false => w.s("conflict.body.day", &[("time", &w.time_inside(at, now))]),
+    let is_today = at.day_number() == now.day_number();
+    let (head, body) = match (second.is_apart, is_today) {
+        (false, _) => ("conflict.own.head", w.s("conflict.own.body", &[])),
+        (true, true) => {
+            let clock = isolated(&at.clock());
+            ("conflict.head", w.s("conflict.body", &[("clock", &clock)]))
+        }
+        (true, false) => {
+            let time = w.time_inside(at, now);
+            (
+                "conflict.head",
+                w.s("conflict.body.day", &[("time", &time)]),
+            )
+        }
     };
     Page {
-        headline: w.t("conflict.head", &[("file", &isolated(file))]),
+        headline: w.t(head, &[("file", &isolated(file))]),
         lines: vec![body],
         answers: vec![
             second.answer(w),
@@ -778,7 +846,7 @@ pub fn pc(w: Words, folder: &str, bytes: Option<u64>, entry: bool, stands: Stand
 }
 
 /// `versions`: how big the earlier versions are, `None` when there are none. `keep`: the box.
-pub fn remove(w: Words, versions: Option<u64>, keep: bool, stands: Stands) -> Page {
+pub fn remove(w: Words, versions: Option<u64>, keep: bool) -> Page {
     let box_of = |bytes: u64| Tick {
         id: id::TICK,
         text: w.t("remove.keep", &[("size", &isolated(&size(bytes)))]),
@@ -787,7 +855,7 @@ pub fn remove(w: Words, versions: Option<u64>, keep: bool, stands: Stands) -> Pa
     };
     Page {
         headline: w.t("remove.head", &[]),
-        lines: vec![w.s(by_origin(stands, "remove.body", "remove.body.store"), &[])],
+        lines: vec![w.s("remove.body", &[])],
         tick: versions.map(box_of),
         buttons: vec![button(w, id::MAIN, "remove.do"), harmless(w, "b.cancel")],
         main: Some(id::MAIN),

@@ -100,15 +100,19 @@ impl Start {
             }
             None => {
                 let files: Vec<Recent> = self.files.iter().map(Folder::recent).collect();
-                pages::home(w, &files, self.selected, world.now())
+                pages::home(
+                    w,
+                    &files,
+                    self.selected,
+                    world.now(),
+                    world.program().is_some(),
+                )
             }
             Some(Above::Pc { bytes }) => {
                 let folder = world.home().to_string_lossy().into_owned();
                 pages::pc(w, &folder, *bytes, world.has_menu_entry(), world.stands())
             }
-            Some(Above::Remove { versions, keep }) => {
-                pages::remove(w, *versions, *keep, world.stands())
-            }
+            Some(Above::Remove { versions, keep }) => pages::remove(w, *versions, *keep),
             Some(Above::Removed) => {
                 pages::removed(w, &world.exe().to_string_lossy(), world.stands())
             }

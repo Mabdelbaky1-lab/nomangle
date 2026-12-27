@@ -2,7 +2,7 @@
 
     python3 tests/words.py
 
-The name, the one sentence that says what it does, every button that a page or a form names, and the commands.
+The name, the one sentence that says what it does (also in the package for the Store), every button that a page or a form names, and the commands.
 """
 import csv
 import json
@@ -31,6 +31,10 @@ def on_the_button(text):
     return re.sub('&(.)', r'\1', text)
 
 
+def the_sentence(language):
+    return re.search('<data name="Description"[^>]*><value>(.*)</value>', read('packaging/store/Strings/%s/Resources.resw' % language)).group(1)
+
+
 def commands(page):
     """Every command of ours that stands on a page as code, without what a terminal does with its output"""
     return {(a or b).split(' | ')[0] for a, b in re.findall(r'`(nomangle [^`]*)`|<code dir="ltr">(nomangle [^<]*)</code>', page)}
@@ -49,6 +53,8 @@ def main():
         ('Scoop, name in the Start menu', scoop['shortcuts'][0][1], name),
         ('WinGet, sentence', re.search(r'^ShortDescription: (.*)$', winget, re.M).group(1), english),
         ('WinGet, name', re.search(r'^PackageName: (.*)$', winget, re.M).group(1), name),
+        ('the package for the Store, English', the_sentence('en-us'), english),
+        ('the package for the Store, Arabic', the_sentence('ar'), arabic),
         ('README.md', english in read('README.md'), True),
         ('README.ar.md', arabic in read('README.ar.md'), True),
         ('README.md, commands', commands(read('README.md')), typed),

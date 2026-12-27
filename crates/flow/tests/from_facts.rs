@@ -8,20 +8,20 @@ mod made;
 
 use std::path::Path;
 
-use made::{Made, keep_or};
+use made::{Made, item, keep_or};
 use nomangle_core::{
     Alphabet, Choice, Col, ColumnSummary, Damage, FileHarm, Harm, HarmAt, Item, Kind, LookAt,
-    Refused, Step, Stop,
+    Refused, Reply, Step, Stop,
 };
 use nomangle_flow::asking::{self, asks};
 use nomangle_flow::excerpt::{self, Reading};
 use nomangle_flow::folder::Stopped;
 use nomangle_flow::home::NotRemoved;
-use nomangle_flow::listing::Listing;
+use nomangle_flow::listing::{self, Listing};
 use nomangle_flow::numbers::{Did, Numbers};
 use nomangle_flow::own::NotKept;
 use nomangle_flow::page::{Button, NAMES, NOT_DRAWN, Page, id};
-use nomangle_flow::pages::{self, AfterWriting, Recent, Rescue, Second, Version, Waiting};
+use nomangle_flow::pages::{self, AfterWriting, Recent, Rescue, Same, Second, Version, Waiting};
 use nomangle_flow::texts::Words;
 use nomangle_flow::world::{Lang, Moment, Stands, Trouble};
 use nomangle_flow::{reasons, samples};
@@ -59,6 +59,7 @@ fn wrote(did: Did) -> AfterWriting {
         by_itself: false,
         in_excel: true,
         is_new: false,
+        is_apart: false,
     }
 }
 
@@ -76,7 +77,7 @@ fn made(name: &str, w: Words) -> Page {
             };
             pages::waiting(w, FILE, &facts)
         }
-        "same" => pages::same(w, FILE, None),
+        "same" => pages::same(w, FILE, Same::default()),
         "written" => pages::written(w, FILE, &wrote(cells(3)), false),
         "alphabet" => {
             let read = |line: &str, number| Reading {
@@ -93,7 +94,11 @@ fn made(name: &str, w: Words) -> Page {
         "again" => pages::again(w, FILE, at("2026-12-24T16:48:10"), now()),
         "conflict" => {
             let name = pick(w, "staff (my changes).csv", "الموظفون (تعديلاتي).csv");
-            let second = Second { name, ours: false };
+            let second = Second {
+                name,
+                ours: false,
+                is_apart: true,
+            };
             pages::conflict(w, staff, at("2026-12-25T14:36:59"), now(), second)
         }
         "undo" => {
@@ -116,11 +121,11 @@ fn made(name: &str, w: Words) -> Page {
             orders += "1041,\"Olive soap 100 g\",4.50,2\n1042,\"Clay cup, small,12.00,3\n";
             orders += "1043,Copper tray 30 cm,22.00,1\n1044,x,1.00,1\n";
             let excerpt = excerpt::open_quote(&orders, 1042);
-            let why = reasons::not_opened(w, &refused);
+            let why = reasons::not_opened(w, FILE, &refused);
             pages::cannot_open(w, "orders.csv", why, excerpt, false)
         }
         "cannot-rows" => {
-            let why = reasons::not_opened(w, &Refused::TooManyRows(1_312_540));
+            let why = reasons::not_opened(w, FILE, &Refused::TooManyRows(1_312_540));
             pages::cannot_open(w, "sensors-2026.csv", why, vec![], false)
         }
         "cannot-locked" => {
@@ -135,7 +140,7 @@ fn made(name: &str, w: Words) -> Page {
             let folder = "C:\\Users\\Sara\\NoMangle";
             pages::pc(w, folder, Some(38 << 20), true, Stands::Firm)
         }
-        "remove" => pages::remove(w, Some(38 << 20), true, Stands::Firm),
+        "remove" => pages::remove(w, Some(38 << 20), true),
         "ask" => question(w, &unclear(w)),
         "ask-alone" => question(w, &alone(w)),
         "changed-3" => list(w, &changed_3(w)),
@@ -384,6 +389,16 @@ fn unclear(w: Words) -> Made {
     made
 }
 
+/// She has said whether this new column goes into the CSV.
+fn column(title: &str, said: Choice) -> Item {
+    Item {
+        row: None,
+        old_row: None,
+        reply: Some(Reply::Choice(said)),
+        ..item(1, Some(""), title, &[(Choice::Out, ""), (Choice::In, "")])
+    }
+}
+
 fn sorted(w: Words) -> Made {
     let mint = pick(w, "Dried mint 50 g", "نعناع مجفف 50 جم");
     let mut made = products(w, &[coffee(w), (17, mint, PRICE, "3.25")]);
@@ -405,7 +420,9 @@ fn columns(w: Words) -> Made {
     let mut made = products(w, &[coffee(w), cup(w, "24")]);
     let (brown, white) = (pick(w, "brown", "بني"), pick(w, "white", "أبيض"));
     let colours = [(5, brown), (7, white), (9, brown)];
-    made.add_column(7, pick(w, "Colour", "اللون"), &colours);
+    let title = pick(w, "Colour", "اللون");
+    made.add_column(7, title, &colours);
+    made.decide(Kind::Column, Some(Col::New(7)), column(title, Choice::In));
     made.change(5, PRICE, "14.00");
     made.change_back(9, STOCK, "0");
     made
@@ -452,7 +469,7 @@ fn home(w: Words, staff: &str) -> Page {
         ),
         file("countries.csv", None, false),
     ];
-    pages::home(w, &files, 0, now())
+    pages::home(w, &files, 0, now(), true)
 }
 
 fn damage(w: Words) -> Page {
@@ -518,7 +535,25 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
     let second = |ours| Second {
         name: "products (my changes) 2.csv",
         ours,
+        is_apart: false,
     };
+    let apart = Second {
+        is_apart: true,
+        ..second(false)
+    };
+    let mut two = products(w, &[coffee(w), cup(w, "24")]);
+    two.change(5, PRICE, "14.00");
+    two.change(9, STOCK, "0");
+    let two = two.look(|facts| Listing::new(w, facts, &[], false)).news;
+    let mut answered = products(w, &[coffee(w), cup(w, "24")]);
+    answered.decide(
+        Kind::Date,
+        Some(PRICE),
+        Item {
+            reply: Some(Reply::Choice(Choice::Keep)),
+            ..keep_or(5, "13.50", Choice::Form, "2026-05-13")
+        },
+    );
     let waiting = Waiting {
         damage: 1,
         look: Some(0),
@@ -526,6 +561,8 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         read_only: true,
         changed: true,
         kept: true,
+        always: Some(true),
+        unwritten: Some(two),
     };
     let write = Button::new(id::MAIN, w.n("changed.write", 0)).when(false);
     let harm = |harm, before: &str| {
@@ -577,7 +614,14 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "only the order",
-            pages::same(w, FILE, Some(w.link("changed.moved", &[], id::ORDER))),
+            pages::same(
+                w,
+                FILE,
+                Same {
+                    order: Some(w.link("changed.moved", &[], id::ORDER)),
+                    ..Same::default()
+                },
+            ),
         ),
         (
             "a question is open",
@@ -591,6 +635,46 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
                 },
                 true,
             ),
+        ),
+        (
+            "two files, and none has everything",
+            pages::written(
+                w,
+                FILE,
+                &AfterWriting {
+                    is_new: true,
+                    is_apart: true,
+                    ..wrote(cells(1))
+                },
+                false,
+            ),
+        ),
+        (
+            "nothing new after a writing",
+            pages::same(
+                w,
+                FILE,
+                Same {
+                    is_new: true,
+                    ..Same::default()
+                },
+            ),
+        ),
+        (
+            "nothing new but an answer",
+            pages::same(
+                w,
+                FILE,
+                Same {
+                    held: 1,
+                    ..Same::default()
+                },
+            ),
+        ),
+        (
+            "decided",
+            answered
+                .look(|facts| listing::decided(w, facts, &asking::decided(facts.outcome), None)),
         ),
         (
             "brought back",
@@ -623,6 +707,10 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "changed three days ago",
+            pages::conflict(w, FILE, then, now(), apart),
+        ),
+        (
+            "she has brought back an older version",
             pages::conflict(w, FILE, then, now(), second(false)),
         ),
         (
@@ -684,7 +772,7 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
                 Stands::Temporary,
             ),
         ),
-        ("no versions", pages::remove(w, None, true, Stands::Firm)),
+        ("no versions", pages::remove(w, None, true)),
         ("opening", pages::opening(w, FILE, false)),
         ("Excel is silent", pages::opening(w, FILE, true)),
         ("comparing", pages::comparing(w, FILE)),
@@ -720,10 +808,6 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
             ),
         ),
         (
-            "from the Store, remove",
-            pages::remove(w, Some(38 << 20), true, Stands::Store),
-        ),
-        (
             "from the Store, removed",
             pages::removed(
                 w,
@@ -733,7 +817,7 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "still open",
-            pages::with_reason(pages::remove(w, None, true, Stands::Firm), &still_open),
+            pages::with_reason(pages::remove(w, None, true), &still_open),
         ),
     ]
 }
@@ -766,7 +850,7 @@ fn what_cannot_be_done_is_grey_or_not_there() {
         last: None,
         always: false,
     };
-    assert!(!has(&pages::home(w, &[never], 0, now()), id::UNDO));
+    assert!(!has(&pages::home(w, &[never], 0, now(), true), id::UNDO));
     // no folder yet: nothing to show
     assert!(!has(
         &pages::pc(w, "x", None, true, Stands::Firm),
@@ -801,6 +885,6 @@ fn the_blue_button_never_deletes_for_good() {
     let w = Words(Lang::En);
     assert_eq!(pages::forget(w, FILE, 1, &[]).main, Some(id::HARMLESS));
     // the box that keeps the earlier versions is ticked
-    let remove = pages::remove(w, Some(1), true, Stands::Firm);
+    let remove = pages::remove(w, Some(1), true);
     assert_eq!(remove.tick.map(|tick| tick.on), Some(true));
 }

@@ -778,6 +778,8 @@ A person must see in ten seconds whether the list says what was done. So the lis
 | 7 | Order | `sorted by price, highest first. The file keeps its old order`, or how many rows stand in another place |
 | 8 | Notes and warnings | 10.6 |
 
+In the window the decided ones stand behind a link below the list ("Your answers: 3"), with what the CSV has, what Excel shows and what was answered. Each one can be asked again there. That is so too when nothing else is new: as long as an answer keeps something out of the CSV, the window never says "nothing changed".
+
 ### 11.2 How a row is called
 
 Never only by its number, because the number changes with every sorting. Two columns are looked for:
@@ -804,7 +806,7 @@ Both are shown when they are two different columns: `order 100002 (Example Two),
 | `break` | a line break came in |
 | `hidden` | the row or the column is hidden in Excel, so nobody saw the change |
 
-These are no questions. They are written like the others. New rows have the reasons `twice`, `length`, `year` and `edge` too.
+These are no questions. They are written like the others. New rows have the reasons `twice`, `length`, `year` and `edge` too, and the window names the column of each: "Supplier phone: longer or shorter than the others here".
 
 ### 11.4 With 5 and with 5,000 changes
 

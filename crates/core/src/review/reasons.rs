@@ -77,12 +77,13 @@ impl<'a> Reasons<'a> {
         look
     }
 
-    fn of_new_row(&self, line: &Line, is_double: bool) -> Vec<LookAt> {
+    fn of_new_row(&self, line: &Line, is_double: bool) -> (Vec<LookAt>, Vec<(Col, LookAt)>) {
         let mut look = if is_double {
             vec![LookAt::Twice]
         } else {
             vec![]
         };
+        let mut strange = vec![];
         for (column, text) in line.origins.iter().zip(&line.texts) {
             if text.is_empty() {
                 continue;
@@ -92,9 +93,10 @@ impl<'a> Reasons<'a> {
                 if !look.contains(&reason) {
                     look.push(reason);
                 }
+                strange.push((*column, reason));
             }
         }
-        look
+        (look, strange)
     }
 
     fn is_double_name(&self, column: Col, text: &str) -> bool {
@@ -168,7 +170,7 @@ impl Review {
         let mut new = outcome.lines.iter().filter(|line| line.source.is_none());
         for (added, is_double) in outcome.added.iter_mut().zip(doubles) {
             if let Some(line) = new.nth(added.count.saturating_sub(1)) {
-                added.look = reasons.of_new_row(line, is_double);
+                (added.look, added.strange) = reasons.of_new_row(line, is_double);
             }
         }
     }

@@ -40,7 +40,9 @@ fn while_it_waits(office: &mut Office) -> Vec<String> {
     office.types(&[(3, 3, price("4.25"))]);
     office.window.press(id::HARMLESS);
     assert_eq!(office.name(), "waiting");
-    office.window.lines()
+    let hers = "Not in the CSV yet: ";
+    let lines = office.window.lines().into_iter();
+    lines.filter(|line| !line.starts_with(hers)).collect()
 }
 
 // ---- somebody else has written the CSV
@@ -451,7 +453,8 @@ fn closing_a_reason_loses_nothing() {
     assert_eq!(office.window.acts, [Act::BackToExcel]);
     assert!(office.says("The CSV is write-protected"));
     office.closes_excel();
-    assert_eq!(office.name(), "close-unwritten");
+    assert_eq!(office.name(), "changed-3");
+    office.window.press(id::HARMLESS);
     office.window.press(id::HARMLESS);
     assert_eq!(office.window.end, Some(4));
 

@@ -1,6 +1,7 @@
 //! When the window may go. It never goes in silence while something in the workbook does not stand in the CSV.
 
 use crate::folder::Old;
+use crate::listing::News;
 use crate::session::Act;
 use crate::texts::Words;
 use crate::world::World;
@@ -15,6 +16,7 @@ impl Work {
         match &self.below {
             Below::List(_) if !in_excel => self.ask(Above::CloseUnwritten),
             Below::List(_) | Below::Stuck(_) | Below::Conflict { .. } if in_excel => {
+                self.facts.unwritten = self.unwritten();
                 self.below = Below::Waiting;
                 self.look_at_the_csv(world); // what was in the way stands in this window too
                 Step::Show(vec![Act::BackToExcel])
@@ -26,6 +28,16 @@ impl Work {
             _ if in_excel => self.ask(Above::CloseEarly),
             _ => self.leave(world, w),
         }
+    }
+
+    /// What is not in the CSV yet. The window goes on saying it while she works in Excel, or a wrong price among 300 would be out of sight and out of mind.
+    fn unwritten(&self) -> Option<News> {
+        let save = match &self.below {
+            Below::List(save) | Below::Conflict { save, .. } => save,
+            Below::Stuck(stuck) if !stuck.is_there => stuck.save.as_ref()?,
+            _ => return None,
+        };
+        Some(save.listing().news)
     }
 
     /// Nobody holds the workbook for three seconds.
@@ -85,7 +97,7 @@ impl Work {
         self.compare(world, w, &workbook);
         match &self.below {
             Below::Waiting | Below::Same { .. } => self.end(world, 0),
-            Below::List(save) if save.new_csv().is_some() => self.ask(Above::CloseUnwritten),
+            // the whole list and not only its numbers: she has perhaps never seen it
             _ => Step::Show(vec![]),
         }
     }

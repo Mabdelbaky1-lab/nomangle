@@ -8,7 +8,7 @@
 
 With its usual settings, Excel changes a CSV the moment it opens it: the code `0104` becomes `104`, the barcode `2000000001041` becomes `2E+12`, the size `1-2` becomes a date. Press save, and all of that is in your file.
 
-NoMangle opens the file in your own Excel with every value as it is. You work and save as always. Then a list shows what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
+A CSV is the plain list that a shop, a bank or an accounting program exports. NoMangle opens it in your own Excel with every value as it is. You work and save as always. Then a list shows what you changed, and only that goes back into the CSV. Everything else stays the same, byte for byte.
 
 **It never** writes without a copy of the old file, never guesses when something is not clear, and never goes online. [The whole list](#what-it-never-does)
 
@@ -43,7 +43,7 @@ The files: [with NoMangle](compare/with-nomangle.csv), [with Excel alone](compar
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/changed-300-en-dark.png"><img src="docs/pictures/changed-300-en-light.png" width="720" alt="The window lists 300 changed prices. On top, under Look at these first: a price that is 100 times as high, one that is empty now, one that is 0 now."></picture></p>
 
-What looks wrong comes first: a price that is 100 times as high, a cell that is empty now, a code that exists twice, a change in a hidden row. One line sums up the rest: 298 prices up, most by 5 percent. Nothing goes into the CSV before you say so. For a file you trust, you can switch this window off. It still comes when something is not clear.
+What looks wrong comes first: a price that is 100 times as high, a cell that is empty now, a code that exists twice, a change in a hidden row. One line sums up the rest: 298 prices up, most by 5 percent. Nothing goes into the CSV before you say so. For a file you trust, you can switch this window off. It still comes when something is not clear or looks wrong.
 
 ### Questions instead of guesses
 
@@ -73,7 +73,7 @@ It is not only shops. A [study from 2016](https://doi.org/10.1186/s13059-016-104
 
 ### English and Arabic
 
-Every window, in both languages and in the right direction. A sheet with Arabic titles starts on the right. Files in the old Arabic alphabet of Windows are read, and written back in the same alphabet.
+Every window, in both languages and in the right direction. A sheet with Arabic titles starts on the right. Files in the old Arabic encoding of Windows are read, and written back in the same encoding.
 
 ## How it works
 
@@ -102,16 +102,16 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 - It never asks for administrator rights.
 - It never keeps running when your work is done.
 
-[A test](tests/windows/exe.py) reads which functions of Windows the finished `nomangle.exe` uses. If one of them is for the network, or for reaching into other programs, there is no release.
+[A test](tests/windows/exe.py) reads which functions of Windows the finished `nomangle.exe` uses, and in the version from the Microsoft Store also the library behind the right-click menu. If one of them is for the network, or for reaching into other programs, there is no release.
 
 ## What it cannot do
 
 - An Excel sheet ends after 1,048,576 rows and 16,384 columns, and a cell after 32,767 characters or 253 line breaks. A CSV with more than that is not opened, and neither is one of more than 256 MB or 30 million values.
 - A CSV holds only values. Colours, a second sheet and formulas stay in the Excel file; the CSV gets the result of a formula.
-- A file with a broken quotation mark, or with two alphabets mixed, is not opened. You see the line, so that you can correct it.
+- A file with a broken quotation mark, or with two encodings mixed, is not opened. You see the line, so that you can correct it.
 - Two rare kinds of files are not replaced, because something would get lost without a word: a CSV with permissions of its own in a network folder, and a CSV with a second name (a hard link). NoMangle says so and offers to save your version as a second file.
 - It adds a short step to your work, and it does not make Excel faster.
-- Some mistakes no program can see, because Excel keeps only what it made of your typing. In a price with two decimals `12:00` becomes 0.50 and `5%` becomes 0.05. A new `0123` in a column of plain numbers loses its zero. And 15.30 in the place of 13.50 looks like any other price. Each of them stands in the list before anything is written. [More of these](docs/RULES.md#what-nobody-can-know)
+- Some mistakes no program can see, because Excel keeps only what it made of your typing. In a price with two decimals `12:00` becomes 0.50 and `5%` becomes 0.05. A new `0123` in a column of plain numbers loses its zero. And 15.30 in the place of 13.50 looks like any other price. Each of them stands in the list before anything is written, unless you have switched the list off for this file. [More of these](docs/RULES.md#what-nobody-can-know)
 - Version 1 is for Windows.
 
 ## Tested with
@@ -140,7 +140,7 @@ How the program is tested:
 |---|---|---|
 | Excel, double click | a quick look | saving writes the whole file new. In Microsoft 365 and Excel 2024 you can [switch off some of the conversions](https://support.microsoft.com/en-us/excel/set-automatic-data-conversions); quotation marks still go |
 | Excel, **Data**, **From Text/CSV** | reading: each column can be text | saving as CSV writes the whole file new |
-| LibreOffice Calc | free; asks for alphabet, separator and [the type of each column](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html) | you choose again for each file, and saving writes the whole file new |
+| LibreOffice Calc | free; asks for encoding, separator and [the type of each column](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html) | you choose again for each file, and saving writes the whole file new |
 | Google Sheets | working together | the file leaves your PC, and the download is a new file |
 | An extension for VS Code, for example [CSV](https://marketplace.visualstudio.com/items?itemName=ReprEng.csv), which says that it keeps quotation marks and line ends | programmers | it is not Excel |
 | Repair afterwards, for example [csvscar](https://github.com/hassaanop-commits/csvscar) or [Unmangle](https://github.com/Vineet-Tripathi21/Unmangle) | a file that is already damaged | digits that are gone are not in the file any more |
@@ -208,10 +208,11 @@ cargo build --release --bin nomangle
 |---|---|
 | [`crates/core`](crates/core) | reads the CSV and the Excel file, finds the changes, decides and writes. Nothing from Windows, no `unsafe`. Its tests also run on Linux and macOS |
 | [`crates/flow`](crates/flow) | which window comes when, and what it says in both languages |
-| [`crates/app`](crates/app) | the windows, and everything that only Windows can do. The only part with `unsafe`, in small blocks, each with its reason |
+| [`crates/app`](crates/app) | the windows, and everything that only Windows can do |
+| [`crates/menu`](crates/menu), [`packaging/store`](packaging/store) | the entry in the right-click menu for the package from the Microsoft Store, and that package |
 | [`vectors`](vectors), [`reference`](reference) | the test files, and the rules as Python programs |
 
-The rules, step by step: [docs/core.md](docs/core.md). All tests with their commands: [CONTRIBUTING.md](CONTRIBUTING.md).
+Only `crates/app` and `crates/menu` have `unsafe`, in small blocks, each with its reason. The rules, step by step: [docs/core.md](docs/core.md). All tests with their commands: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Something went wrong?
 
@@ -220,5 +221,7 @@ NoMangle wrote something wrong into your CSV? **Please [tell us](https://github.
 A hole in security belongs [here](SECURITY.md), not into a public form.
 
 ## Licence
+
+Made by [Mohamed Abdelbaky](https://github.com/Mabdelbaky1-lab), a computer engineer in Riyadh.
 
 [MIT](LICENSE). AI tools helped in the process.

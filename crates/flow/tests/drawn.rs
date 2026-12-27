@@ -283,6 +283,7 @@ fn three_changes(lang: Lang, seen: &mut Seen) {
     let mut office = changed();
     office.window.press(id::HARMLESS);
     office.closes_excel();
+    office.window.press(id::HARMLESS);
     seen.insert("close-unwritten", office.window.page.clone());
 
     let mut office = changed();
@@ -314,6 +315,7 @@ fn three_changes(lang: Lang, seen: &mut Seen) {
     office.saves(workbook);
     office.window.press(id::HARMLESS);
     office.closes_excel();
+    office.window.press(id::HARMLESS);
     office.window.press(id::HARMLESS);
     pc.clock("2026-12-25T08:00:00");
     seen.insert("again", Window::open(pc.start(), CSV, None).page);

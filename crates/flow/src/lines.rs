@@ -49,6 +49,17 @@ pub fn entries(w: Words, facts: &Facts<'_>, hers: &Hers<'_>, asks: &[Ask<'_>]) -
     all
 }
 
+/// The questions that were answered: the row, its name, the column, what is in the file, what Excel shows, and what she has said.
+pub fn decided(w: Words, facts: &Facts<'_>, answered: &[Ask<'_>]) -> Vec<[Cell; 6]> {
+    let lines = Lines::new(w, facts);
+    let line = |ask: &Ask<'_>| {
+        let [row, name, column, old, new, _] = lines.question(0, ask).cells;
+        let said = Cell::shown(&asking::answered(w, facts, ask));
+        [row, name, column, old, new, said]
+    };
+    answered.iter().map(line).collect()
+}
+
 /// Where a line stands in its group: by the number of its row.
 type Place = usize;
 
@@ -58,8 +69,8 @@ struct Lines<'b> {
     /// The cells of the opened CSV that are different now. Every other change goes back to it.
     changed: HashSet<(usize, Col)>,
     changed_rows: HashSet<usize>,
-    /// The reasons for a second look at a new row, by its number in the sheet.
-    looks: HashMap<usize, &'b [LookAt]>,
+    /// The new rows with their reasons for a second look, by their numbers in the sheet.
+    new_rows: HashMap<usize, &'b AddedRow>,
     /// New rows that go to the end of the file, although another row stands above them in the sheet: by their numbers there.
     at_the_end: HashSet<usize>,
 }
@@ -82,7 +93,7 @@ impl<'b> Lines<'b> {
                 .map(|change| (change.old_row, change.column))
                 .collect(),
             changed_rows: changed.iter().map(|change| change.old_row).collect(),
-            looks: added.map(|row| (row.row, &*row.look)).collect(),
+            new_rows: added.map(|row| (row.row, row)).collect(),
             at_the_end: at_the_end(facts),
         }
     }
@@ -104,8 +115,11 @@ impl<'b> Lines<'b> {
 
     /// A row that the file does not have: a new one, or an old one that is back.
     fn added(&self, line: &Line) -> (Place, Entry) {
-        let look = line.row.and_then(|row| self.looks.get(&row));
-        let (group, kind, mut note) = self.reasons(look.copied().unwrap_or_default());
+        let row = line.row.and_then(|row| self.new_rows.get(&row));
+        let (group, kind, mut note) = match row {
+            Some(row) => self.reasons_of_a_row(row),
+            None => self.reasons(&[]),
+        };
         if line
             .source
             .is_some_and(|row| !self.changed_rows.contains(&row))
@@ -180,10 +194,26 @@ impl<'b> Lines<'b> {
 
     /// Why a line deserves a second look, and in which group it stands for that.
     fn reasons(&self, look: &[LookAt]) -> (Group, RowKind, Cell) {
-        if look.is_empty() {
+        self.said(look.iter().map(|look| self.reason(*look)).collect())
+    }
+
+    /// A new row has many values. Which one of them is it?
+    fn reasons_of_a_row(&self, row: &AddedRow) -> (Group, RowKind, Cell) {
+        let is_about_a_column = |look: &&LookAt| row.strange.iter().any(|(_, one)| one == *look);
+        let whole = row.look.iter().filter(|look| !is_about_a_column(look));
+        let whole = whole.map(|look| self.reason(*look));
+        let single = row.strange.iter().map(|(column, look)| {
+            let title = self.facts.known.title(*column);
+            let values = [("col", &*title), ("parts", &*self.reason(*look))];
+            self.w.t("changed.sum", &values)
+        });
+        self.said(whole.chain(single).collect())
+    }
+
+    fn said(&self, reasons: Vec<String>) -> (Group, RowKind, Cell) {
+        if reasons.is_empty() {
             return (Group::Rest, RowKind::Plain, nothing());
         }
-        let reasons: Vec<String> = look.iter().map(|look| self.reason(*look)).collect();
         let note = self.w.joined_by("form.join", &reasons);
         (Group::First, RowKind::Look, Cell::ours(note))
     }
