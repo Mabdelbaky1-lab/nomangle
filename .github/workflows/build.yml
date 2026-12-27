@@ -77,6 +77,9 @@ jobs:
       - name: The same rules as Python programs
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: python3 -I reference/test_reference.py
+      - name: The Python programs still make exactly these test files
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: python3 -I tests/vectors.py
       - name: The same rules as a third program, in JavaScript
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
@@ -94,6 +97,7 @@ jobs:
           python3 -I tests/page_numbers.py || failed=1
           python3 -I tests/examples.py || failed=1
           python3 -I tests/licences.py || failed=1
+          python3 -I packaging/store/check_listing.py || failed=1
           exit $failed
       - name: Security notices, licences, no crate for the network
         if: ${{ !cancelled() && runner.os == 'Linux' }}

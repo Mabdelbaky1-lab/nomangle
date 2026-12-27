@@ -1091,7 +1091,8 @@ In the order in which the window shows them. The suggested answer is only a sugg
 
 ## 15. Every attack
 
-258 attacks: a CSV, something that a person does in Excel, and what must come out. The expected result was written by hand before the program ran. `reference/cases.py` holds them, and they are the test file `8-attacks.jsonl.gz`, together with 59 whole files that were written by hand too.
+258 attacks: a CSV, something that a person does in Excel, and what must come out. The expected result, *written*, *same*, *refused* or the kind of the question, was written by hand before the program ran, and so were the new files of the 59 whole ones. For 23 attacks the new text of the cell was written by hand too (`TEXTS` in `cases.py`).
+The other new texts in the test file come from the Python program, and the two others have to agree with them. `reference/cases.py` holds them, and they are the test file `8-attacks.jsonl.gz`, together with 59 whole files that were written by hand too.
 
 *Written* means: without a question, and the change stands in the list. *Same*: the file does not change. Where a question is asked, its kind stands behind it, and chapter 9 has the rule.
 
@@ -1465,7 +1466,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 | `books.py 5000 7 books.gz` | random work and random answers in whole workbooks, for the third program (18.3). With `--damaged`: small damage inside the XML | 5,000 and 5,000: the third program says the same about each one |
 | `second_save.py 6000 1` | random days of work, each with up to five saves: does the list say everything that is new, and does nothing that is written go back by itself (10.8)? | 79,893 results, 0 wrong |
 | `test_reference.py` | everything together, in a minute | 30 tests, all right |
-| `make_vectors.py` | writes the test files 0 to 18 | the same bytes each time |
+| `make_vectors.py` | writes the test files 0 to 18. `tests/vectors.py` makes them in another folder and compares, so the Python program cannot drift away from the files | the same bytes each time |
 
 `nomangle.py` does the rules from the command line: `open`, `back` and `check`. It is there for tests and makes no backup.
 

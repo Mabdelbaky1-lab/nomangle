@@ -787,6 +787,20 @@ def exact(e):
     return run(Case('', e.name, e.csv, e.edit, '', '', {}, dict({'answers': None}, **e.options)))[1].csv
 
 
+# What must stand in the CSV after some of the attacks, written by hand and not by the program. Each of them changes one cell. The words "written" alone would
+# not notice a day too much or a zero too few
+TEXTS = {
+    'a price': '13.50', 'a price in cents there': '605.00', 'a high price among prices of this size': '46500.00', 'noon, the cell keeps its form': '0.50', 'a percentage, the cell keeps its form': '0.05',
+    'a currency': '5.00', '00123': '123.00', 'thousands separators': '1234.50', 'spaces around it': '13.50', 'emptied': '', 'zero': '0.00', 'below zero': '-5.00', 'a new price typed as text': '5.00',
+    'a real date': '2027-01-05', 'a real date that the cell shows in the Hijri calendar': '2027-01-05', 'dates counted from 1904': '2027-01-05', 'the strict form': '2027-01-05', 'numbers with 15 digits': '0.30',
+    'numbers with a power': '0.30', 'TRUE among true and false': 'true', 'a whole number where 1.5, 2.25 and 3 stand': '6', 'a decimal there': '6.5', 'a whole number where 1.50, 2 and 3.25 stand': '6'}
+
+
+def text_of(result):
+    """-> the new text of the only changed cell"""
+    return result.changed[0]['new'] if not isinstance(result, core.Refused) and len(result.changed) == 1 else None
+
+
 def verdict(result):
     if isinstance(result, core.Refused):
         return 'refused ' + result.code
@@ -808,6 +822,9 @@ if __name__ == '__main__':
         if got != c.verdict:
             wrong += 1
             print('%s, %s: %s. Expected: %s' % (c.group, c.name, got, c.verdict))
+        if c.name in TEXTS and text_of(run(c)[1]) != TEXTS[c.name]:
+            wrong += 1
+            print('%s, %s: %r. Expected: %r' % (c.group, c.name, text_of(run(c)[1]), TEXTS[c.name]))
     for e in EXACT:
         got = exact(e)
         if got != e.new:

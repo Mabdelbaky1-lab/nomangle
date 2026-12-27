@@ -137,7 +137,11 @@ class Reference(unittest.TestCase):
 
     def test_every_attack_has_its_verdict(self):
         for c in cases.CASES:
-            self.assertEqual(cases.verdict(cases.run(c)[1]), c.verdict, c.name)
+            result = cases.run(c)[1]
+            self.assertEqual(cases.verdict(result), c.verdict, c.name)
+            if c.name in cases.TEXTS:
+                self.assertEqual(cases.text_of(result), cases.TEXTS[c.name], c.name)
+        self.assertLessEqual(set(cases.TEXTS), {c.name for c in cases.CASES})
 
     def test_two_things_wrong_at_once(self):
         self.assertEqual(two_doubts.checked()[1], 0)
