@@ -14,6 +14,7 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 - **A list with semicolons and prices like 1204,50 opens in the right columns**, also when some rows are shorter than the others.
 - **`List.csv` and `list.csv` are two files where Windows says so**, for example in a folder of Linux on the same PC. Before, the first one that you had opened came again.
 - **A short row stays short when its new field is left empty.** Beside a new column that was written already, this answer could end in “Please report it”.
+- **In a file saved as “Strict Open XML”, “Keep” is offered for a row with dates only when it is surely the old row.** A date counted like an error there, and those do not speak against a row.
 - **A year as a title stays 2025** in Excel, and is not shown as 2025.00.
 - **An answer about a formula counts only for the result that you saw.** With another result you are asked again.
 

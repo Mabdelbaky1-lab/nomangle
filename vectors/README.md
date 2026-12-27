@@ -15,7 +15,7 @@ They were made by a first version of the rules in Python, always with the same b
 | `3-cells.json` | 55 | field to cell: number or text, why, the form of each cell, files without titles, right to left, names of sheets, the note |
 | `4-numbers.json` | 1,182 | the small functions: number to text and back, rounding, days, forms of cells, texts in XML |
 | `5-decide.json` | 3,384 in 67 blocks | what a changed cell becomes: 31 kinds of columns against 51 kinds of cells |
-| `6-rows.json` | 492 | which new row is which old row: sorted, deleted, added, equal rows. The last 57 are small lists, one for each decision of the search |
+| `6-rows.json` | 493 | which new row is which old row: sorted, deleted, added, equal rows. The last 58 are small lists, one for each decision of the search |
 | `7-reader.json` | 133 | workbooks that no Excel writes: broken XML, bombs, cells in the wrong place. Read right or refused, never guessed |
 | `8-attacks.jsonl.gz` | 318 | every way we found to get a wrong value into the CSV without a word: the workbook, the question or the text that must come out, and why |
 | `9-real-excel.json`, `real-excel/` | 28 | **what the real Excel saved** (Microsoft Excel 16.118.1 for Mac, 24 December 2026): 16 workbooks of five CSV files, each with the CSV and the changes that must come out |

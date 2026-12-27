@@ -389,7 +389,8 @@ def rows():
               ('the name and one more cell changed: a new row', base, base[:2] + [[9.0, 'B', 1.0]] + base[3:]),
               ('two errors, and the last cell is the same: a guess', base, base[:2] + [[('e', '#REF!'), 'B', ('e', '#N/A')]] + base[3:]),
               ('two errors, and the last cell is another one: a new row', base, base[:2] + [[('e', '#REF!'), 'X', ('e', '#N/A')]] + base[3:]),
-              ('nothing but errors: a new row', base, base[:2] + [[('e', '#REF!')] * 3] + base[3:]), ('the name and two errors: sure', base, base[:2] + [[2.0, ('e', '#REF!'), ('e', '#N/A')]] + base[3:])]
+              ('nothing but errors: a new row', base, base[:2] + [[('e', '#REF!')] * 3] + base[3:]), ('the name and two errors: sure', base, base[:2] + [[2.0, ('e', '#REF!'), ('e', '#N/A')]] + base[3:]),
+              ('the name and two days in the strict form: a day is no error, so this is a guess', base, base[:2] + [[2.0, ('d', '2026-12-24'), ('d', '2026-12-25')]] + base[3:])]
     bill = [['kind', 'what', 'amount'], ['invoice', 'One', None], ['line', 'Pen', 2.0], ['invoice', 'Two', None], ['line', 'Pen', 2.0], ['invoice', 'Three', None], ['line', 'Bag', 7.0]]
     other = bill[:4] + [['line', 'Pen', 3.0]] + bill[5:]                               # equal rows, and no column that names them: the place of a row has a meaning
     rise = [['item', 'price']] + [['Pen', float(n)] for n in (1, 2, 3, 4, 5, 6)]

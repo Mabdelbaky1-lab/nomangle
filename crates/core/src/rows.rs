@@ -25,6 +25,8 @@ pub enum Key<'a> {
     Text(Cow<'a, str>),
     Bool(bool),
     Error(Option<Cow<'a, str>>),
+    /// A date in the strict form of the workbook.
+    Day(Cow<'a, str>),
 }
 
 /// The rows of a table. A value is made when somebody asks for it: two lists of a million rows with
@@ -152,7 +154,7 @@ impl Rank {
             Key::Number(bits) => Rank::Number(f64::from_bits(bits)),
             Key::Text(text) => Rank::Text(text.to_lowercase()),
             // the old rows come out of a CSV, and there none of these exists
-            Key::Bool(_) | Key::Error(_) => Rank::Other,
+            Key::Bool(_) | Key::Error(_) | Key::Day(_) => Rank::Other,
         }
     }
 }

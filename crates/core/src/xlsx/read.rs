@@ -106,9 +106,8 @@ impl<'a> From<Option<&'a Cell>> for Key<'a> {
             Some(Value::Number(number)) => Key::number(*number),
             Some(Value::Text(text)) => Key::Text((&**text).into()),
             Some(Value::Bool(value)) => Key::Bool(*value),
-            // no error begins with a digit, so a day is never taken for one
             Some(Value::Error(text)) => Key::Error(text.as_deref().map(Into::into)),
-            Some(Value::Date(day)) => Key::Error(Some((&**day).into())),
+            Some(Value::Date(day)) => Key::Day((&**day).into()),
         }
     }
 }

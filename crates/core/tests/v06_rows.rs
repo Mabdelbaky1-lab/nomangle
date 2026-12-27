@@ -10,6 +10,7 @@ fn key(value: &Value) -> Key<'_> {
         Value::Null => Key::Empty,
         Value::Number(number) => Key::Number(number.as_f64().unwrap().to_bits()),
         Value::String(text) => Key::Text(text.into()),
+        Value::Array(day) if day[0] == "d" => Key::Day(day[1].as_str().unwrap().into()),
         Value::Array(error) => Key::Error(error[1].as_str().map(Into::into)),
         other => panic!("not a cell: {other}"),
     }
@@ -41,7 +42,7 @@ fn file_6_which_row_is_which() {
         assert_eq!(got, want, "{}", case["name"]);
     }
     println!("file 6: {} cases", cases.len());
-    assert!(cases.len() >= 492);
+    assert!(cases.len() >= 493);
 }
 
 fn table<'a>(rows: &[&[&'a str]]) -> Vec<Vec<Key<'a>>> {
