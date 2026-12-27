@@ -7,10 +7,11 @@ use nomangle_flow::samples;
 use nomangle_flow::world::Lang;
 
 fn all() -> impl Iterator<Item = (String, Page)> {
-    NAMES.iter().flat_map(|name| {
+    NAMES.iter().chain(&samples::MORE).flat_map(|name| {
         Lang::ALL.map(|lang| {
-            let page = samples::page(name, lang).unwrap_or_else(|| panic!("no page called {name}"));
-            assert_eq!(page.name, *name);
+            let page = samples::page(name, lang).or_else(|| samples::more(name, lang));
+            let page = page.unwrap_or_else(|| panic!("no page called {name}"));
+            assert!(name.starts_with(page.name), "{name}: {}", page.name);
             (format!("{name}, {}", lang.name()), page)
         })
     })

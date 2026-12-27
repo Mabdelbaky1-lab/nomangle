@@ -87,6 +87,19 @@ pub fn unframed(sentence: &str) -> String {
         .fold(sentence.to_owned(), |said, sign| said.replace(sign, ""))
 }
 
+/// The same for a cell in which words of ours and a value stand together. The window puts one frame around the whole cell, so the value keeps the sign that
+/// holds its beginning: without that Windows turns `-0.50` into 0.50- in an Arabic cell.
+pub fn in_a_cell(sentence: &str) -> String {
+    let frames = ["\u{202a}", "\u{202b}", END];
+    let ends = Lang::ALL.map(end_in);
+    let said = ends
+        .into_iter()
+        .fold(sentence.to_owned(), |said, end| said.replace(end, ""));
+    frames
+        .into_iter()
+        .fold(said, |said, frame| said.replace(frame, ""))
+}
+
 /// The first letter decides. A value without any runs like a number. The letters in `<U+200F>` are ours and say nothing about the value.
 fn runs_from_the_right(shown: &str) -> bool {
     let without_ours = shown.split("<U+").enumerate().map(|(at, part)| {

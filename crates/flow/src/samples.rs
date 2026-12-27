@@ -5,12 +5,15 @@
 
 use std::ops::Range;
 
+use crate::listing::News;
+use crate::numbers::{Did, Numbers};
 use crate::page::{
     Answer, Button, Cell, Choice, Column, ColumnKind, Excerpt, Form, List, Page, Row, RowKind,
     Sign, Text, Tick, Tone, id,
 };
-use crate::texts::{Words, counted, counted_key, isolated, number, size};
-use crate::world::Lang;
+use crate::pages::{self, AfterWriting, Same, Waiting};
+use crate::texts::{Words, counted, counted_key, in_a_cell, isolated, number, size};
+use crate::world::{Lang, Stands};
 
 /// One of `page::NAMES`. `None`: there is no drawing with this name.
 pub fn page(name: &str, lang: Lang) -> Option<Page> {
@@ -43,6 +46,68 @@ pub fn page(name: &str, lang: Lang) -> Option<Page> {
         "damage" => damage(w),
         "pc" => pc(w),
         "remove" => remove(w),
+        _ => return None,
+    })
+}
+
+/// Windows and states that came after the drawings. The functions of the program itself make most of them, so they show how it is and no goal.
+pub const MORE: [&str; 5] = [
+    "decided",
+    "waiting-more",
+    "written-asks",
+    "same-new",
+    "first-store",
+];
+
+/// One of [`MORE`].
+pub fn more(name: &str, lang: Lang) -> Option<Page> {
+    let w = Words(lang);
+    let numbers = |cells| Numbers {
+        cells,
+        ..Numbers::default()
+    };
+    Some(match name {
+        "decided" => decided(w),
+        "waiting-more" => pages::waiting(
+            w,
+            FILE,
+            &Waiting {
+                damage: 1284,
+                look: Some(0),
+                changed: true,
+                always: Some(true),
+                unwritten: Some(News {
+                    numbers: numbers(2),
+                    moved: None,
+                    asks: 1,
+                    is_right: true,
+                }),
+                ..Waiting::default()
+            },
+        ),
+        "written-asks" => pages::written(
+            w,
+            FILE,
+            &AfterWriting {
+                did: Did::Changes(numbers(10)),
+                open: 3,
+                by_itself: false,
+                in_excel: true,
+                is_new: false,
+                is_apart: false,
+            },
+            false,
+        ),
+        "same-new" => pages::same(
+            w,
+            FILE,
+            Same {
+                order: None,
+                is_new: true,
+                held: 1,
+            },
+        ),
+        "first-store" => pages::with_another_entry(w, pages::first(w, Stands::Store, true, None)),
         _ => return None,
     })
 }
@@ -440,6 +505,38 @@ fn asks_first(w: Words, page: &mut Page, asks: usize) {
     let answer = Button::new(id::DECIDE, w.n("changed.answer", asks));
     page.buttons.insert(0, answer);
     page.main = Some(id::DECIDE);
+}
+
+/// The two answers that keep something out of the CSV, with what Excel shows there.
+fn decided(w: Words) -> Page {
+    let rows = [
+        (12, tea(w), "14.00", "2026-05-14"),
+        (31, coffee(w), "60.00", "6000.00"),
+    ];
+    let rows = rows.map(|(at, name, old, new)| {
+        let mut row = plain_change(w, at, [name, price(w)], [old, new]);
+        let keep = w.t("a.keep", &[("old", &isolated(old))]);
+        row.cells.push(Cell::ours(in_a_cell(&keep)));
+        row
+    });
+    let mut page = list(w, "decided", &[], rows.into(), 0);
+    if let Some(list) = &mut page.list {
+        list.columns[4].title = w.t("decided.excel", &[]);
+        list.columns[5].title = w.t("decided.answer", &[]);
+        list.selected = Some(0);
+    }
+    Page {
+        headline: w.t("decided.head", &[("file", &isolated(FILE))]),
+        aloud: None,
+        lines: vec![w.s("decided.body", &[])],
+        small: vec![],
+        tick: None,
+        buttons: vec![
+            Button::new(id::MAIN, w.t("decided.again", &[])),
+            harmless(w, "b.close"),
+        ],
+        ..page
+    }
 }
 
 fn sorted(w: Words) -> Page {

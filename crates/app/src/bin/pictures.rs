@@ -100,7 +100,7 @@ mod on_windows {
         match name {
             "hard" => Some(samples::hard(lang)),
             "hard-list" => samples::page("home", lang).map(with_hard_names),
-            _ => samples::page(name, lang),
+            _ => samples::page(name, lang).or_else(|| samples::more(name, lang)),
         }
     }
 
@@ -128,7 +128,7 @@ mod on_windows {
     }
 
     fn all_names() -> impl Iterator<Item = &'static str> {
-        NAMES.into_iter().chain(HARD)
+        NAMES.into_iter().chain(samples::MORE).chain(HARD)
     }
 
     /// With the fonts of this Windows, and without showing anything.

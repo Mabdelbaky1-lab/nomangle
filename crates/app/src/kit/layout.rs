@@ -967,8 +967,9 @@ mod tests {
     }
 
     fn every_page() -> impl Iterator<Item = (String, Page)> {
-        let named = NAMES.into_iter().flat_map(|name| {
-            let page = move |lang| samples::page(name, lang).expect("a page");
+        let named = NAMES.into_iter().chain(samples::MORE).flat_map(|name| {
+            let page = move |lang| samples::page(name, lang).or_else(|| samples::more(name, lang));
+            let page = move |lang| page(lang).expect("a page");
             Lang::ALL.map(|lang| (format!("{name}, {}", lang.name()), page(lang)))
         });
         named.chain(Lang::ALL.map(|lang| (format!("hard, {}", lang.name()), samples::hard(lang))))

@@ -54,7 +54,7 @@ pub fn decided(w: Words, facts: &Facts<'_>, answered: &[Ask<'_>]) -> Vec<[Cell; 
     let lines = Lines::new(w, facts);
     let line = |ask: &Ask<'_>| {
         let [row, name, column, old, new, _] = lines.question(0, ask).cells;
-        let said = Cell::shown(&asking::answered(w, facts, ask));
+        let said = Cell::ours(asking::answered(w, facts, ask));
         [row, name, column, old, new, said]
     };
     answered.iter().map(line).collect()

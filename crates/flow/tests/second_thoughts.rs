@@ -61,7 +61,8 @@ fn an_answer_that_keeps_something_out_of_the_csv_is_told_and_can_be_changed() {
     office.window.press(id::ANSWERS);
     assert_eq!(office.name(), "decided");
     let line = "2 | Olive oil | price | 3.00 | 2026-05-03 | Keep 3.00";
-    assert_eq!(office.list(), [line]);
+    let shown = office.list().concat().replace('\u{200e}', "");
+    assert_eq!(shown, line);
     office.window.press(id::HARMLESS);
     assert_eq!(office.name(), "same");
 

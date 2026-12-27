@@ -16,7 +16,7 @@ use nomangle_core::{
 use crate::facts::Facts;
 use crate::page::{Answer, Button, Form, Page, Sign, Text, Tick, Tone, id};
 use crate::shape::alphabet_name;
-use crate::texts::{Words, isolated, number, shown, unframed};
+use crate::texts::{Words, in_a_cell, isolated, number, shown, unframed};
 
 /// What one answer is for.
 #[derive(Clone, PartialEq, Debug)]
@@ -221,7 +221,7 @@ pub fn answered(w: Words, facts: &Facts<'_>, ask: &Ask<'_>) -> String {
         Some(Reply::Text(text)) => (w.t("a.new", &[("new", &shown(text))]), String::new()),
         None => Default::default(),
     };
-    unframed(&words)
+    in_a_cell(&words)
 }
 
 /// The next question behind this one that the box "the same for the others" is not about.
