@@ -1,5 +1,5 @@
-# Questions about Windows that no page answers. Started by hand on the first day, before there is a program: it needs only Python.
-# The answers stand on the page of the run. After that this file is needed only when a new Windows comes.
+# Questions about Windows that no page answers. It needs only Python and not our program, and the answers stand on the page of the run.
+# Started by hand when a new Windows comes: a different answer there means that `files.rs` or `watch.rs` has to be looked at again.
 name: probe
 
 on: workflow_dispatch

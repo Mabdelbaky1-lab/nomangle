@@ -5,7 +5,9 @@ mod fake;
 use std::path::PathBuf;
 
 use nomangle_flow::home::Home;
-use nomangle_flow::world::World;
+use nomangle_flow::names;
+use nomangle_flow::texts::Words;
+use nomangle_flow::world::{Lang, World};
 
 use fake::{DOCUMENTS, Pc};
 
@@ -41,4 +43,21 @@ fn two_files_that_differ_in_capitals_stay_two_files() {
     // and when none of them is there, the letters are enough, as everywhere
     pc.delete(&small);
     assert!(Home(&two).find(&small).unwrap().is_some());
+}
+
+/// Windows does not always let us look whether a name is free. Then every one counts as taken, and the window must not think for ever.
+#[test]
+fn a_search_for_a_free_name_has_an_end() {
+    let pc = Pc::new();
+    let folder = PathBuf::from(DOCUMENTS);
+    let csv = folder.join("list.csv");
+    let w = Words(Lang::En);
+    for number in 1..=1000 {
+        pc.write(folder.join(names::second(w, &csv, number)), "a\r\n");
+    }
+    let world = pc.start();
+    let (path, _) = Home(&world).second_name(&csv, w);
+    assert_eq!(path, folder.join(names::second(w, &csv, 1)));
+    let looked = |pc: &Pc| pc.list(DOCUMENTS).len();
+    assert_eq!(looked(&pc), 1000, "nothing was made");
 }

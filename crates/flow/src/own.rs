@@ -114,14 +114,23 @@ impl<W: World> Own<'_, W> {
         from: &Path,
         name: impl Fn(usize) -> Option<PathBuf>,
     ) -> Result<PathBuf, NotKept> {
-        let mut number = 1;
-        loop {
+        for number in 1..=MOST_NAMES {
             if let Some(to) = name(number)
                 && self.move_to(from, &to)?
             {
                 return Ok(to);
             }
-            number += 1;
+        }
+        Err(self.no_free_name(from))
+    }
+
+    pub fn no_free_name(&self, path: &Path) -> NotKept {
+        const ALREADY_EXISTS: i32 = 183;
+        NotKept {
+            trouble: self
+                .0
+                .trouble(&io::Error::from_raw_os_error(ALREADY_EXISTS), path),
+            path: path.into(),
         }
     }
 
@@ -132,6 +141,9 @@ impl<W: World> Own<'_, W> {
         })
     }
 }
+
+/// So many names are tried. When Windows does not let us look, every name counts as taken, and without an end the window would never answer again.
+pub(crate) const MOST_NAMES: usize = 1000;
 
 /// `file.json` and `.tmp`: `file.json.tmp`
 pub(crate) fn with_end(path: &Path, end: &str) -> PathBuf {

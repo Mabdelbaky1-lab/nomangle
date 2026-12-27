@@ -14,7 +14,7 @@ use nomangle_core::Note;
 
 use crate::folder::{ANSWERS, Finished, Folder, NOTE, ORIGINAL, Old, Stopped, Workbook, Written};
 use crate::names::{self, name_of, sha256};
-use crate::own::{NotKept, Own, with_end};
+use crate::own::{MOST_NAMES, NotKept, Own, with_end};
 use crate::shared::{self, Logged};
 use crate::texts::Words;
 use crate::world::{Trouble, World};
@@ -161,17 +161,17 @@ impl<W: World> Home<'_, W> {
 
     fn new_folder(&self, csv: &Path) -> Result<Folder, NotKept> {
         let files = self.path(FILES);
-        let mut number = 1;
-        loop {
+        for number in 1..=MOST_NAMES {
             let path = files.join(names::folder(csv, number));
             match Folder::read(self.0, &path)? {
                 // it could not be read a moment ago
                 Some(folder) if self.is_for(&folder, csv) => return Ok(folder),
-                Some(_) => number += 1,
+                Some(_) => {}
                 // without `file.json` it is a start that broke off, and that one is made again
                 None => return Ok(Folder::new(path, csv, self.0.now())),
             }
         }
+        Err(Own(self.0).no_free_name(&files))
     }
 
     // ---- opening
@@ -230,14 +230,14 @@ impl<W: World> Home<'_, W> {
         let others = others.filter(|other| other.path != folder.path);
         let theirs = others.filter_map(|other| other.card.workbook);
         let taken: HashSet<String> = theirs.map(|book| book.name.to_lowercase()).collect();
-        let mut number = 1;
-        loop {
-            let name = names::workbook(&folder.card.csv, number, &self.0.home());
-            if !taken.contains(&name.to_lowercase()) && !self.0.there(&self.path(&name)) {
-                return Ok(name);
-            }
-            number += 1;
-        }
+        let home = self.0.home();
+        let mut names =
+            (1..=MOST_NAMES).map(|number| names::workbook(&folder.card.csv, number, &home));
+        let is_free = |name: &String| {
+            !taken.contains(&name.to_lowercase()) && !self.0.there(&self.path(name))
+        };
+        let free = names.find(is_free);
+        free.ok_or_else(|| Own(self.0).no_free_name(&home))
     }
 
     /// True: somebody has saved in it, so it lies in `workbooks\` now.
@@ -339,14 +339,11 @@ impl<W: World> Home<'_, W> {
         let is_there = |folder: &&Path| self.0.names(folder).is_ok() && !self.0.is_private(folder);
         let beside = csv.parent().filter(is_there);
         let folder = beside.map_or_else(|| self.0.home(), Path::to_path_buf);
-        let mut number = 1;
-        loop {
-            let path = folder.join(names::second(w, csv, number));
-            if !self.0.there(&path) && is_new(&known, &path) {
-                return (path, beside.is_none());
-            }
-            number += 1;
-        }
+        let mut names = (1..=MOST_NAMES).map(|number| folder.join(names::second(w, csv, number)));
+        let is_free = |path: &PathBuf| !self.0.there(path) && is_new(&known, path);
+        let free = names.find(is_free);
+        let path = free.unwrap_or_else(|| folder.join(names::second(w, csv, 1)));
+        (path, beside.is_none())
     }
 
     fn place_second(&self, csv: &Path, w: Words, data: &[u8]) -> Result<PathBuf, NotKept> {
