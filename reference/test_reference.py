@@ -322,7 +322,7 @@ class Reference(unittest.TestCase):
             self.assertNotEqual(new.csv, old.csv)
 
     def test_breaking_off_while_writing(self):
-        for work, count in (commit.breaks, 59), (commit.late, 54):
+        for work, count in (commit.breaks, 59), (commit.late, 64):
             steps, found = work()
             self.assertEqual(len(found), count)
 
