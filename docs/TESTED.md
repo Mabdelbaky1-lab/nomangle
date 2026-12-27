@@ -12,6 +12,7 @@ Only what was really done stands here, with the version and the day.
 | 26 December 2026 | the first of these two | the finished program with [three open files that nobody touches for half an hour](../tests/windows/long_wait.py): one without a change, one with a list, one with an open question | each answered at once afterwards, and every CSV was right. NoMangle needed 4.5 MB of memory at most, and 1.5 seconds of the processor in that half hour |
 | 26 December 2026 | the same two | all 790 tests of the source code | all right |
 | 25 December 2026 | the same two | how Windows puts a new file in the place of an old one, with a [small script](../tests/windows/probe.py) and without NoMangle | the file keeps its rights, its date of birth and the mark of a download. In a network folder the rights can get lost, so NoMangle compares them there before it writes |
+| 27 December 2026 | Windows Server 2025 (build 26100) and 2022 (build 20348) | the package for the Microsoft Store, [installed, used and uninstalled](../tests/windows/store.py): the entry in the right-click menu, two files at once, both languages | all right, and nothing was left in Windows afterwards. On the first of the two, the Windows App Certification Kit had one remark, and that one is optional: NoMangle starts another program. It is Excel |
 
 What Excel for Mac saved is one of the [test files](../vectors/README.md) now, and the finished program passes all of them.
 
