@@ -4,6 +4,7 @@
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Controls::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
@@ -130,6 +131,44 @@ fn glyph(dc: HDC, button: HWND, place: Area, is_round: bool, state: &State) {
         let theme = OpenThemeData(Some(button), w!("Button"));
         let _ = DrawThemeBackground(theme, dc, part.0, checked + now, &draw::rect(place), None);
         let _ = CloseThemeData(theme);
+    }
+}
+
+/// Does Enter press this one now? Windows has given it the look, see `marks_the_main_button`. A grey button is no goal for anybody.
+pub fn is_the_goal(button: HWND) -> bool {
+    // SAFETY: both only ask
+    let (style, is_enabled) = unsafe {
+        let style = GetWindowLongPtrW(button, GWL_STYLE) as i32;
+        (style & BS_TYPEMASK, IsWindowEnabled(button).as_bool())
+    };
+    is_enabled && style == BS_DEFPUSHBUTTON
+}
+
+/// A blue frame on top of the button that Windows has drawn. In dark windows its own frame is only a little lighter than that of the others.
+pub fn draw_goal(look: &Look, dc: HDC, button: HWND) {
+    let (edge, line, corner) = (look.scale.px(1), look.scale.px(2), look.scale.px(8));
+    let area = client_area(button);
+    // SAFETY: a pen of ours, which is given back after the page has got its own things again
+    unsafe {
+        let pen = CreatePen(PS_INSIDEFRAME, line, draw::colour(look.colours.accent));
+        let before = [
+            SelectObject(dc, pen.into()),
+            SelectObject(dc, GetStockObject(HOLLOW_BRUSH)),
+        ];
+        let (right, bottom) = (area.end() - edge, area.bottom() - edge);
+        let _ = RoundRect(
+            dc,
+            area.x + edge,
+            area.y + edge,
+            right,
+            bottom,
+            corner,
+            corner,
+        );
+        for thing in before {
+            SelectObject(dc, thing);
+        }
+        let _ = DeleteObject(pen.into());
     }
 }
 

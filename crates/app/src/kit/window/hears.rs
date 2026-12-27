@@ -11,7 +11,7 @@ use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use super::{HALF_A_SECOND, Window};
+use super::{HALF_A_SECOND, Theme, Window};
 use crate::clipboard;
 use crate::kit::buttons::{self, Words};
 use crate::kit::controls::{self, typed};
@@ -133,14 +133,31 @@ impl Window {
     }
 
     fn draw_a_button(&self, draw: &NMCUSTOMDRAW) -> Option<isize> {
-        if draw.dwDrawStage != CDDS_PREPAINT {
+        let look = self.look();
+        let is_before = draw.dwDrawStage == CDDS_PREPAINT;
+        let is_afterwards = draw.dwDrawStage == CDDS_POSTPAINT;
+        if !is_before && !is_afterwards {
             return None;
         }
-        let (look, page, controls) = (self.look(), self.page(), self.controls.borrow());
+        let (page, controls) = (self.page(), self.controls.borrow());
         let control = controls
             .iter()
             .find(|control| control.handle == draw.hdr.hwndFrom)?;
         let (dc, button, part) = (draw.hdc, control.handle, control.wanted.part);
+        if control.wanted.kind == Kind::Button {
+            // Windows draws these. With high contrast and in light windows everybody sees which one Enter takes
+            if look.theme != Theme::Dark || !buttons::is_the_goal(button) {
+                return None;
+            }
+            if is_before {
+                return Some(CDRF_NOTIFYPOSTPAINT as isize);
+            }
+            buttons::draw_goal(&look, dc, button);
+            return Some(0);
+        }
+        if is_afterwards {
+            return None;
+        }
         match part {
             Part::Answer(at) => {
                 let answer = page.answers.get(at)?;
