@@ -210,7 +210,7 @@ jobs:
           retention-days: 7
       - name: The package, installed as from the Store
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: python tests/windows/store.py target/store/NoMangle.msix --pictures pictures ${{ inputs.only == 'store' && '--microsoft' || '' }}
+        run: python tests/windows/store.py target/store/NoMangle.msix --built target/release --pictures pictures ${{ inputs.only == 'store' && '--microsoft' || '' }}
 
       - name: LibreOffice of the last time
         id: kept

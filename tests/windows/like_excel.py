@@ -256,6 +256,8 @@ def play(exe, csv, folder, order, ending, real, running, seen=None):
     nm.next('written', 0)
     wanted = before.replace(b',13.50,910', b',14.00,910').replace(b',Example Shop Ltd,', b',Example Shop LLC,')
     assert wanted != before and file.read_bytes() == wanted, 'the CSV is not what it must be'
+    copies = sorted((folder / 'home').glob('files/*/backup-*.csv'))
+    assert copies and all('ZoneId=3' in open(str(copy) + ':Zone.Identifier').read() for copy in copies), 'an earlier version has lost the download mark'
 
     editor.save(edit(first, {}))                                                    # the person takes both changes back, after they were written
     assert nm.next('changes', 2)['changed'] == '2', 'the list must compare with the CSV that stands there now'

@@ -1,7 +1,7 @@
 """The package for the Microsoft Store, installed on a real Windows: the program in a terminal and in its window, "Edit with NoMangle" in the right-click
-menu, and what is left when Windows has taken it away again.
+menu, a CSV in every kind of folder, a newer version in the middle of the work, and what is left when Windows has taken it away again.
 
-    python tests/windows/store.py target/store/NoMangle.msix
+    python tests/windows/store.py target/store/NoMangle.msix --built target/release
 
 Only for a machine of its own. Windows installs only packages with a signature, so this script makes one with a name for tests and tells Windows to
 trust it. For that it needs the rights of an administrator. And a program that Windows starts works in the folder of the person: there must be none yet.
@@ -23,8 +23,10 @@ from xml.etree import ElementTree
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import win                                                                          # noqa: E402
+from bad_moments import ANSWER                                                      # noqa: E402
 from first_start import AFTER, BEFORE, PRICE, csv_belongs_to_excel, double_click, entries, like_the_explorer    # noqa: E402
 from like_excel import MENU_ENTRY, OPENED, SAMPLE, WHAT_CHANGES, WRITE, Editor, NoMangle, edit, register    # noqa: E402
+from whole_way import said                                                          # noqa: E402
 
 sys.path.insert(0, str(HERE.parents[1] / 'packaging' / 'store'))
 import make_package                                                                 # noqa: E402
@@ -239,6 +241,102 @@ def the_sample(running):
     return sample
 
 
+def every_folder(running):
+    """A CSV below AppData: Windows keeps a new file there where only the package sees it. Either the CSV holds the new price for everybody, and this script is
+    no part of the package, or the program says that it has written nothing, and the second file stands where everybody finds it"""
+    before, after = BEFORE['en'].read_bytes(), AFTER['en'].read_bytes()
+    places = {'Local': os.environ['LOCALAPPDATA'], 'Roaming': os.environ['APPDATA'], 'Temp': os.environ['TEMP'], 'Documents': pathlib.Path.home() / 'Documents'}
+    for name, place in places.items():
+        folder = pathlib.Path(place) / 'NoMangle test'
+        folder.mkdir(parents=True)
+        try:
+            csv = folder / ('list %s.csv' % name)
+            csv.write_bytes(before)
+            nm = Packaged(by_its_name(csv, '--lang', 'en'))
+            running.append(nm.program.stop)
+            count = {state: len(nm.states(state)) for state in ('changes', 'written', 'stopped')}
+            excel = Editor(nm.workbook(), 'delete')
+            excel.open()
+            running.append(excel.let_go)
+            excel.save(edit(excel.path.read_bytes(), {PRICE: 14}))
+            nm.next('changes', count['changes'])
+            win.press(nm.window(), WRITE)
+            win.wait('it is written, or refused', 30, lambda: any(len(nm.states(state)) > count[state] for state in ('written', 'stopped')))
+            time.sleep(1)
+            beside = sorted(path.name for path in folder.iterdir() if path != csv)
+            if len(nm.states('written')) > count['written']:
+                print('  %-9s written' % name)
+                assert csv.read_bytes() == after, '%s: the program says "written", and everybody else sees the old file' % csv
+            else:
+                print('  %-9s refused: %s' % (name, nm.states('stopped')[-1]))
+                assert name != 'Documents', 'Documents are for everybody'
+                assert csv.read_bytes() == before, '%s: refused, and changed all the same' % csv
+                seen = win.reader(nm.program.pid)
+                assert said('no.private', 'en').split('{')[0].strip() in seen, 'the window does not say why: %s' % seen
+                win.press(nm.window(), ANSWER)                                      # "Save my version as a second file"
+                nm.next('written', count['written'])
+                second = HOME / ('list %s (my changes).csv' % name)
+                assert second.read_bytes() == after, 'the second file is not what it must be'
+                second.unlink()
+            assert not beside, 'files stay behind next to the CSV: %s' % beside
+            excel.close()
+            assert nm.program.end(40) == 0
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    hidden = [str(path) for path in (ALIAS.parents[2] / 'Packages').glob(NAME + '_*/LocalCache/**/list *.csv')]
+    assert not hidden, 'only the package sees these: %s' % hidden
+
+
+def beside_the_exe(running):
+    """Somebody had the .exe from GitHub before. Its entry is still there, and the first window says how to take it away"""
+    import winreg
+    keys = [r'Software\Classes\SystemFileAssociations' + end for end in (r'\.csv\shell\NoMangle\command', r'\.csv\shell\NoMangle', r'\.csv\shell', r'\.csv', '')]
+    line = said('home.twice', 'en').split('}')[1].split('.')[0]                     # what stands behind the name
+    for is_there in (True, False):
+        if is_there:
+            winreg.SetValue(winreg.HKEY_CURRENT_USER, keys[0], winreg.REG_SZ, r'"C:\Tools\nomangle.exe" "%1"')
+        else:
+            for key in keys:
+                with contextlib.suppress(OSError):                                  # what somebody else has put there keeps its key
+                    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+        nm = Packaged(by_its_name('--lang', 'en'))
+        running.append(nm.program.stop)
+        nm.window()
+        time.sleep(1)
+        seen = win.reader(nm.program.pid)
+        assert (line in seen) == is_there, 'the entry of the .exe is %s, and the window says: %s' % ('there' if is_there else 'gone', seen)
+        win.close(nm.window())
+        assert nm.program.end(20) == 0
+
+
+def an_update(newer, csv, running):
+    """A newer version comes while a CSV is open. The program waits for the person, or Windows ends it and starts it again: in any case somebody looks at the
+    workbook when she saves the next time"""
+    nm = Packaged(by_its_name(csv, '--lang', 'en'))
+    running.append(nm.program.stop)
+    excel = Editor(nm.workbook(), 'delete')
+    excel.open()
+    running.append(excel.let_go)
+    time.sleep(65)                                                                  # Windows starts only a program again that has run for a minute
+    before, count = nm.program.pid, len(nm.states('changes'))
+    told = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', "Add-AppxPackage -Path '%s' -ForceApplicationShutdown" % newer],
+                          capture_output=True, timeout=240)
+    print('  Add-AppxPackage: %d %s' % (told.returncode, told.stderr.decode('utf-8', 'replace').strip()[:300]))
+    ours = win.wait('somebody looks at the workbook', 90, lambda: next((w for w in our_windows() if csv.name in win.text(w)), None))
+    nm.program = win.program_of(ours)
+    running.append(nm.program.stop)
+    print('  %s' % ('it has waited' if nm.program.pid == before else 'Windows has started it again'))
+    time.sleep(3)
+    excel.save(edit(excel.path.read_bytes(), {'B2': 14}))
+    nm.next('changes', count, 60)
+    count = len(nm.states('written'))
+    win.press(nm.window(), WRITE)
+    nm.next('written', count)
+    assert csv.read_bytes() == b'code,price\r\n0104,14.00\r\n', csv.read_bytes()
+    excel.close()
+    assert nm.program.end(40) == 0
+
+
 def the_menu(csv, folder, full_name, running):
     double_click(csv)                                                               # still the program of this PC
     nm = Packaged(lambda: menu(csv, COMMAND['en']))
@@ -319,7 +417,7 @@ def outside():
     return found
 
 
-def test(signed, folder, pictures, running):
+def test(signed, newer, folder, pictures, running):
     csv = folder / 'my list.csv'
     csv.write_bytes(b'code,price\r\n0104,13.50\r\n')
     is_shown(csv, None)
@@ -365,6 +463,14 @@ def test(signed, folder, pictures, running):
         code, told = terminal('undo', sample, '--lang', 'en')
         assert code == 0 and sample.read_bytes() == BEFORE['en'].read_bytes(), 'the earlier version cannot be brought back: ' + told
         double_click(csv)
+
+        say('a CSV in every folder')
+        every_folder(running)
+        say('the .exe from GitHub was there before')
+        beside_the_exe(running)
+        if newer:
+            say('a newer version comes while a CSV is open')
+            an_update(newer, csv, running)
     say('Windows has taken it away')
     assert not ALIAS.exists() and not outside()
     is_shown(csv, None)
@@ -372,10 +478,25 @@ def test(signed, folder, pictures, running):
     assert not left, 'still there: %s' % left
 
 
+def newer_one(built, folder):
+    """built: the folder with the program. -> the same package with a higher number, signed too. Without `built` there is none"""
+    if not built:
+        return contextlib.nullcontext()
+    package = folder / 'newer.msix'
+    usual = make_package.version
+    make_package.version = lambda: re.sub(r'\d+$', lambda last: str(int(last[0]) + 1), usual())
+    try:
+        make_package.make(built.resolve(), package, json.loads((HERE.parents[1] / 'packaging' / 'store' / 'identity.test.json').read_text('utf-8')))
+    finally:
+        make_package.version = usual
+    return trusted(package, folder)
+
+
 def main():
     words = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     words.add_argument('package', type=pathlib.Path)
     words.add_argument('--pictures', type=pathlib.Path, default=pathlib.Path('pictures'))
+    words.add_argument('--built', type=pathlib.Path, help='the folder with the program: then a newer version is made of it, and installed while a CSV is open')
     words.add_argument('--microsoft', action='store_true', help='let the Windows App Certification Kit look at the package too, 10 minutes more')
     given, running = words.parse_args(), []
     assert not HOME.exists(), 'there is a folder %s already: this test is only for a machine of its own' % HOME
@@ -384,8 +505,10 @@ def main():
     register(True)
     try:
         with csv_belongs_to_excel():
-            with trusted(given.package.resolve(), folder) as signed:
-                test(signed, folder, given.pictures.resolve(), running)
+            later = folder / 'later'
+            later.mkdir()
+            with trusted(given.package.resolve(), folder) as signed, newer_one(given.built, later) as newer:
+                test(signed, newer, folder, given.pictures.resolve(), running)
                 if given.microsoft:
                     say("Microsoft's own check")
                     print('\n'.join(microsofts_check(signed, folder / 'microsoft.xml')) or '  nothing to complain about')

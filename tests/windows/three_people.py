@@ -2,8 +2,8 @@
 
     python tests/windows/three_people.py target/release/nomangle.exe --pictures pictures
 
-    ten prices       somebody gets a price list from a shop system and changes ten prices. The next day the old ones are wanted again, and the
-                     program is not wanted any more
+    ten prices       somebody gets a price list from a shop system and changes ten prices. The next day the old ones are wanted again. The copies
+                     of the list are deleted, and the program is not wanted any more
     sorting          somebody sorts the list, writes three prices, takes one of them back and writes again
     others           another program writes the CSV while somebody works on it, twice. The second time she closes everything and comes back later
 
@@ -26,7 +26,7 @@ from first_start import entries                                                 
 from like_excel import LATER, OPEN, WRITE, NoMangle, terminal                        # noqa: E402
 from whole_way import look, office, one_by_one, said                                # noqa: E402
 
-UNDO, VERSION = 15, 200                                                             # our button, and the first version that can come back
+UNDO, FORGET, VERSION = 15, 27, 200                                                 # our button and our link, and the first version that can come back
 FILE_NAME = 1148                                                                    # the field for the name in the file dialog of Windows, `cmb13`
 PRODUCTS, PRICE, STOCK = 240, 4, 5                                                  # so many rows, and the places of two columns
 NAMES = {'en': ('Notebook, ruled', 'Pencil ""HB""', 'Folder', 'Glue stick'), 'ar': ('دفتر مسطر', 'قلم رصاص ""HB""', 'ملف أوراق', 'صمغ')}
@@ -188,6 +188,19 @@ def ten_prices(person):
     person.sees('again', ANSWER)
     person.presses(ANSWER + 1)                                                      # "Start again from the CSV"
     person.works(['close'])
+    person.ends()
+    ours, = (person.home / 'files').iterdir()
+    assert (ours / 'workbooks').is_dir(), 'the old Excel file was not put away, so the next step tries nothing'
+    person.starts()                                                                 # she does not want the copies any more
+    person.sees('home-again', UNDO)
+    person.presses(FORGET)
+    win.wait('the question comes', 20, lambda: person.nm.shows(WRITE) and not person.nm.shows(UNDO))
+    time.sleep(1)
+    person.sees('forget')
+    person.presses(WRITE)                                                           # "Delete the copies"
+    win.wait('the first window is back, because there is no file any more', 20, lambda: person.nm.shows(OPEN) and not person.nm.shows(UNDO))
+    assert not ours.exists(), 'still there: %s' % sorted(path.name for path in ours.rglob('*'))
+    win.close(person.nm.window())
     person.ends()
     code, told = removes()
     assert code == 0 and not entries(), '"remove" has left something: %s' % told

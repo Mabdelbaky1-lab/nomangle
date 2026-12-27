@@ -978,6 +978,11 @@ Errors 5, 32, 33, 1175, 1176 and 1224 are tried again every 100 ms for 3 seconds
 **A network folder where a person may change files but not their rights** answers the swap with error 5. Windows would do it when it is told to ignore the rights, but then rights that only this CSV has would be lost without a word. So the list of rights of the CSV is compared with that of the new file beside it. Both are the same: nothing can be lost, and the swap is done like that.
 They are different: nothing is swapped, and the window offers to save a second file.
 
+**A folder that Windows keeps private.** The program from the Microsoft Store is a package. A file that a package makes below `AppData` goes to a place that only this package sees, and Windows deletes it together with the package. The CSV would be right for NoMangle, and for every other program it would be the old one. So the package asks Windows where the
+new file beside the CSV really lies (`GetFinalPathNameByHandle`), before the swap. When that is another folder, the new file is taken away again, nothing is swapped, and a second file goes into the folder of NoMangle.
+
+**Large and small letters.** For Windows `List.csv` and `list.csv` are one file nearly everywhere, and NoMangle compares paths like that. Linux makes folders on the same PC in which they are two. Then both are there, or only one of them, and that cannot be when they are one: so the disk decides, and each of them gets its own folder and its own lock.
+
 **While Excel saves.** The workbook is read with all three permissions for other programs (read, write, delete). On a local disk Excel can then replace it at any moment, also while it is read.
 
 **How it is tested:** the disk is a trait, so a test disk can break off before, in the middle of, or after each of its 17 steps, give an error there, lose the file in the swap, or let another program write in the last moment. `commit.py` does this for all 59 + 64 cases, and for every one of them it breaks the *next start* at every

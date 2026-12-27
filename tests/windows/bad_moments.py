@@ -15,6 +15,7 @@ import gzip
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -410,6 +411,102 @@ def without_its_workbook(day):
     return 'ok, with a list and without one'
 
 
+def held_after_the_swap(exe, csv, folder, running):
+    """The new CSV has its place, and in the same moment another program takes it and lets nobody read it for longer than the program waits. The file is
+    right, so nobody may say that it is another one, and nothing may be taken back"""
+    ends = collections.Counter()
+    for number in range(6):
+        day = Day(exe, csv, folder / str(number), running)
+        day.start()
+        day.open()
+        day.save(G2=14)
+        day.sees('changes')
+        new, held = with_these(day.before, {'G2': 14}), []
+
+        def hold():
+            end = time.monotonic() + 10
+            while not held and time.monotonic() < end:
+                with contextlib.suppress(OSError):
+                    if day.file.read_bytes() == new:                                # nobody else can open it from here on: no FILE_SHARE_...
+                        handle = win.kernel.CreateFileW(str(day.file), 0x80000000, 0, None, 3, 0x80, None)
+                        if handle not in (None, 2 ** 64 - 1, 2 ** 32 - 1):
+                            held.append(handle)
+
+        other = threading.Thread(target=hold)
+        other.start()
+        day.press(WRITE)
+        other.join()
+        assert held, 'the test has never got the file'
+        try:
+            end = win.wait('the program says how it ended', 30, lambda: day.nm.states('written') + day.nm.states('stopped'))[-1]
+            ends[end.get('why', 'written')] += 1
+            assert end.get('why', 'written') in ('written', 'not-read-again'), 'the CSV is right, and the program says %s' % end
+            time.sleep(1)
+        finally:
+            win.kernel.CloseHandle(held[0])
+        if end['state'] == 'stopped':
+            day.sees('stopped')
+            day.press(WRITE)                                                        # "Try again"
+        day.sees('written')
+        day.must_hold(G2=14)
+        day.close()
+    return 'ok, %s' % ', '.join('%d x %s' % (count, end) for end, count in ends.most_common())
+
+
+def moved_after_a_failure(exe, csv, folder, running):
+    """A writing did not work, she closes everything and moves the CSV into another folder. The next start, with another CSV, must not bring it back"""
+    day = Day(exe, csv, folder / 'one', running, folder / 'home')
+    day.start()
+    day.open()
+    day.save(G2=14)
+    day.sees('changes')
+    with in_use(day.file):
+        day.press(WRITE)
+        assert day.sees('stopped')['why'] == 'csv-in-use'
+    day.excel.close()
+    time.sleep(3)
+    day.nm.refuse()
+    assert day.nm.program.end(30) == 4, 'her price is not written, and the program must say so with its number'
+    archive = folder / 'archive'
+    archive.mkdir()
+    day.file.rename(archive / day.file.name)
+    other = Day(exe, csv, folder / 'two', running, day.home, 'other.csv')
+    other.start()
+    other.open(win.wait('the other workbook opens', 30, lambda: next((path for path in other.nm.opened() if path.name.startswith('other')), None)))
+    time.sleep(3)
+    assert not day.file.exists(), 'the CSV is back at its old place, with its old content'
+    other.close()
+    assert (archive / day.file.name).read_bytes() == csv
+    return 'ok, it stays where she has put it'
+
+
+def with_other_capitals(exe, csv, folder, running):
+    """Two files whose names differ in one capital letter only, in a folder that knows the difference. Each start opens its own one"""
+    place = folder / 'exact'
+    place.mkdir(parents=True)
+    told = subprocess.run(['fsutil', 'file', 'setCaseSensitiveInfo', str(place), 'enable'], capture_output=True)
+    if told.returncode:
+        return 'NOT TESTED: this Windows makes no such folder: %s' % (told.stdout + told.stderr).decode('utf-8', 'replace').strip()
+    names = 'List.csv', 'list.csv'
+    days = [Day(exe, with_these(csv, {'C3': 'Example Shop %d' % number}), place, running, folder / 'home', name) for number, name in enumerate(names)]
+    for number, day in enumerate(days):
+        day.start()
+        day.seen = collections.Counter(line['state'] for line in day.nm.states())      # both write into one log
+        path = day.nm.workbook()
+        texts = zipfile.ZipFile(path).read('xl/sharedStrings.xml').decode('utf-8')
+        assert 'Example Shop %d' % number in texts, '%s was asked for, and another file has opened' % day.file.name
+        day.open(path)
+        day.save(G2=20 + number)
+        day.sees('changes')
+        day.press(WRITE)
+        day.sees('written')
+        day.excel.close()
+        assert day.nm.program.end(40) == 0
+    for number, day in enumerate(days):
+        day.must_hold(G2=20 + number)
+    return 'ok, two files'
+
+
 # ---------------------------------------------------------------- the PC goes off
 
 def power_cut(day, excel_stays=False):
@@ -667,6 +764,9 @@ def rounds(exe):
         'six files with one name in the same moment': many(with_one_name, short),
         'three files dropped at once': many(dropped_together, short),
         'the workbook is deleted': one(without_its_workbook),
+        'another program takes the new CSV at once': many(held_after_the_swap, short),
+        'the CSV is moved after a writing that failed': many(moved_after_a_failure, short),
+        'two names that differ in a capital letter': many(with_other_capitals, short),
         'a virus scanner looks at the workbook': many(with_a_scanner, short),
         'Excel is open only for a moment': many(only_for_a_moment, short),
     }

@@ -193,6 +193,38 @@ def way(exe, csv, folder, language, pictures, running):
     assert not left, 'files stay behind next to the CSV: %s' % left
 
 
+def new_row(exe, folder, running):
+    """A product is added between two others and written. Then she sorts by price, changes one and writes again: the new product must still stand where she
+    has put it. And after sorting alone there is nothing to write and nothing to report"""
+    folder.mkdir(parents=True)
+    file = folder / 'five products.csv'
+    lines = ['code,name,price'] + ['01%02d,Product %d,%d0.00' % (number, number, number) for number in range(1, 6)]
+    file.write_bytes(('\r\n'.join(lines) + '\r\n').encode())
+    nm = NoMangle(exe, file, folder / 'home', 'en')
+    running.append(nm.program.stop)
+    office(['open', file.stem], ['insert-row', 4], ['type', 'A4', '0199'], ['type', 'B4', 'Product 99'], ['type', 'C4', '25'], ['save'])
+    told = nm.next('changes', 0, 60)
+    assert (told['changed'], told['added'], told['unclear']) == ('0', '1', '0'), told
+    win.press(nm.window(), WRITE)
+    nm.next('written', 0)
+    lines.insert(3, '0199,Product 99,25.00')
+    assert file.read_bytes() == ('\r\n'.join(lines) + '\r\n').encode(), 'the new row is not where it must be:\n%s' % file.read_text()
+
+    office(['open', file.stem], ['sort', 'A2:C7', 2, False], ['save'])              # the most expensive one stands on top now
+    nm.next('nothing', 0, 60)
+    assert not nm.states('stopped'), 'sorting alone has stopped it: %s' % nm.states('stopped')
+    office(['open', file.stem], ['type', 'C2', '55'], ['save'])
+    told = nm.next('changes', 1, 60)
+    assert (told['changed'], told['added'], told['removed'], told['unclear']) == ('1', '0', '0', '0'), told
+    win.press(nm.window(), WRITE)
+    nm.next('written', 1)
+    lines[6] = '0105,Product 5,55.00'
+    assert file.read_bytes() == ('\r\n'.join(lines) + '\r\n').encode(), 'a row has changed its place:\n%s' % file.read_text()
+    office(['open', file.stem], ['close'])
+    code = nm.program.end(60)
+    assert code == 0, 'the program ended with %d' % code
+
+
 def front_page(exe, folder, language, pictures, running):
     """Somebody has typed two new values into the sample and saved, and our window comes. Then she writes them"""
     folder.mkdir(parents=True)
@@ -226,6 +258,7 @@ def main():
     exe, both = given.exe.resolve(), ('en', 'ar')
     ways = {'the whole way, %s' % language: functools.partial(way, exe, given.csv.resolve(), place / language, language, given.pictures)
             for language in both}
+    ways['a row that was added in the middle'] = functools.partial(new_row, exe, place / 'new row')
     fronts = {'the picture of the front page, %s' % language: functools.partial(front_page, exe, top / language, language, given.pictures)
               for language in both}
     try:
