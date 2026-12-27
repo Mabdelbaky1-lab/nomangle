@@ -338,6 +338,7 @@ def register(on):
 def main():
     if sys.argv[1:2] == ['--opened']:                                               # Windows starts this instead of Excel
         part = OPENED / ('%d %d.part' % (time.time_ns(), os.getpid()))
+        part.with_suffix('.package').write_text(win.package_of(-1) or '', 'utf-8')     # store.py asks for it
         part.write_text(sys.argv[2], 'utf-8')
         part.rename(part.with_suffix('.txt'))
         return 0

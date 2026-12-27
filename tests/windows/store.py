@@ -34,7 +34,6 @@ HOME = pathlib.Path.home() / 'NoMangle'
 ALIAS = pathlib.Path(os.environ.get('LOCALAPPDATA', '.')) / 'Microsoft' / 'WindowsApps' / 'nomangle.exe'
 ENTRY, EXPLORER_COMMAND = '66d4063f-ce25-4011-ac7d-605310161310', 'a08ce4d0-fa25-44ab-b57c-c7b1c323e0b9'
 COMMAND = {'en': 'Edit with NoMangle', 'ar': 'تعديل باستخدام NoMangle'}
-NO_PACKAGE = 15700
 # As a click with the right mouse button: a new program each time, because one that runs already may remember old answers of Windows
 MENU = """import json, pathlib, subprocess, sys
 file, answer, click = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
@@ -101,16 +100,6 @@ def microsofts_check(signed, report):
         if result != 'PASS':
             found.append('%s: %s %s' % (result, test.get('NAME'), words[:900]))
     return found
-
-
-def package_of(program):
-    """-> the full name of the package that a running program belongs to, or None"""
-    letters, name = win.ctypes.c_uint32(300), win.ctypes.create_unicode_buffer(300)
-    ask = win.kernel.GetPackageFullName
-    ask.argtypes, ask.restype = (win.H, win.P, win.wintypes.LPWSTR), win.ctypes.c_long
-    answer = ask(program.handle, win.ctypes.byref(letters), name)
-    assert answer in (0, NO_PACKAGE), 'GetPackageFullName: %d' % answer
-    return name.value if answer == 0 else None
 
 
 # ---------------------------------------------------------------- the entry in the menu
@@ -210,7 +199,7 @@ def looked_at_and_left(nm):
 def the_window(pictures, csv, full_name, running):
     nm = Packaged(by_its_name('--lang', 'en'))
     running.append(nm.program.stop)
-    assert package_of(nm.program) == full_name, 'the program does not know that it is a package'
+    assert win.package_of(nm.program.handle) == full_name, 'the program does not know that it is a package'
     window = nm.window()
     time.sleep(1)
     win.picture(window, str(pictures / 'store-first.png'))
@@ -254,7 +243,7 @@ def the_menu(csv, folder, full_name, running):
     double_click(csv)                                                               # still the program of this PC
     nm = Packaged(lambda: menu(csv, COMMAND['en']))
     running.append(nm.program.stop)
-    assert package_of(nm.program) == full_name
+    assert win.package_of(nm.program.handle) == full_name
     assert looked_at_and_left(nm).name == csv.name + '.xlsx'
     double_click(csv)
 
@@ -267,7 +256,7 @@ def the_menu(csv, folder, full_name, running):
     paths = sorted(pathlib.Path(win.read(note).decode('utf-8')) for note in new)
     assert sorted(path.name for path in paths) == sorted(file.name + '.xlsx' for file in both), paths
     programs = [win.program_of(w) for w in our_windows()]
-    assert len(programs) == 2 and all(package_of(one) == full_name for one in programs), 'the second window does not belong to the package'
+    assert len(programs) == 2 and all(win.package_of(one.handle) == full_name for one in programs), 'the second window does not belong to the package'
     editors = [Editor(path, 'delete') for path in paths]
     for excel in editors:
         excel.open()
@@ -299,11 +288,12 @@ def explorer_shows(csv, picture):
         if not win.user.FindWindowW('Shell_TrayWnd', None):
             subprocess.Popen(['explorer.exe'])
             time.sleep(8)
-        subprocess.Popen('explorer.exe /select,"%s"' % csv)
+        subprocess.Popen(['explorer.exe', str(csv.parent)])
         time.sleep(8)
-        for up in (0, 2):
-            win.user.keybd_event(0x5D, 0, up, 0)                                    # the menu key, down and up
-        time.sleep(5)
+        for key in (0x24, 0x20, 0x5D):                                              # Home, Space: the first file is marked. Then the menu key
+            for up in (0, 2):
+                win.user.keybd_event(key, 0, up, 0)
+            time.sleep(3)
         win.screen(str(picture))
         for up in (0, 2):
             win.user.keybd_event(0x1B, 0, up, 0)                                    # Esc
@@ -344,6 +334,9 @@ def test(signed, folder, pictures, running):
         sample = the_sample(running)
         say('files opened with the entry')
         the_menu(csv, folder, full_name, running)
+        # Inside of our package Excel would keep its settings where only we can see them, and lose them together with us
+        packages = {win.read(note).decode('utf-8') for note in OPENED.glob('*.package')}
+        assert packages == {''}, 'Excel does not start as it always does, but as a part of %s' % packages
         say('the entry speaks the language of the person')
         the_language(csv)
         assert not outside(), 'other programs see %s' % outside()

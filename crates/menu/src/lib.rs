@@ -169,6 +169,7 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
 mod tests {
     use std::fs;
 
+    use nomangle_app::files;
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 
     use super::*;
@@ -193,6 +194,10 @@ mod tests {
             let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None).unwrap();
             SHCreateShellItemArrayFromShellItem(&item).unwrap()
         }
+    }
+
+    fn resolved(path: &std::path::Path) -> PathBuf {
+        files::resolved(path).unwrap()
     }
 
     fn told(text: Result<PWSTR>) -> String {
@@ -223,7 +228,9 @@ mod tests {
             marked(&csv.to_string_lossy()),
             marked("shell:MyComputerFolder"),
         );
-        assert_eq!(files_in(&file), std::slice::from_ref(&csv));
+        // Windows can write the folder for temporary files in a short way
+        let found: Vec<_> = files_in(&file).iter().map(|path| resolved(path)).collect();
+        assert_eq!(found, [resolved(&csv)]);
         assert!(files_in(&this_pc).is_empty());
         // SAFETY: a call into this library
         let state = |marked: &IShellItemArray| unsafe { entry.GetState(marked, false) }.unwrap();

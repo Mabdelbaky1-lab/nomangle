@@ -157,6 +157,15 @@ def start(command, extra=None, folder=None):
     return Program(H(made[0]), made[2] & 0xFFFFFFFF)
 
 
+def package_of(handle):
+    """-> the full name of the package that a running program belongs to, or None. -1: the program that asks"""
+    letters, name = D(300), ctypes.create_unicode_buffer(300)
+    kernel.GetPackageFullName.argtypes, kernel.GetPackageFullName.restype = (H, P, wintypes.LPWSTR), ctypes.c_long
+    answer = kernel.GetPackageFullName(H(handle) if isinstance(handle, int) else handle, ctypes.byref(letters), name)
+    assert answer in (0, 15700), 'GetPackageFullName: %d' % answer                  # 15700: it belongs to none
+    return name.value if answer == 0 else None
+
+
 # ---------------------------------------------------------------- windows and buttons
 
 def large_screen():
