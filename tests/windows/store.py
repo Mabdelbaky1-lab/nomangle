@@ -289,11 +289,16 @@ def explorer_shows(csv, picture):
             subprocess.Popen(['explorer.exe'])
             time.sleep(8)
         subprocess.Popen(['explorer.exe', str(csv.parent)])
-        time.sleep(8)
-        for key in (0x24, 0x20, 0x5D):                                              # Home, Space: the first file is marked. Then the menu key
-            for up in (0, 2):
-                win.user.keybd_event(key, 0, up, 0)
-            time.sleep(3)
+        window = win.wait('the folder opens', 30, lambda: next((w for w in win.windows() if win.kind(w) == 'CabinetWClass'), None))
+        time.sleep(6)
+        place = win.wintypes.RECT()
+        win.user.GetWindowRect(window, win.ctypes.byref(place))
+        win.user.SetCursorPos(place.left + 220, place.top + 179)                    # on the name of the first file
+        for button in (0x8, 0x10):                                                  # the right one, down and up
+            win.user.mouse_event(button, 0, 0, 0, 0)
+        time.sleep(4)
+        win.mouse_away()
+        time.sleep(1)
         win.screen(str(picture))
         for up in (0, 2):
             win.user.keybd_event(0x1B, 0, up, 0)                                    # Esc
