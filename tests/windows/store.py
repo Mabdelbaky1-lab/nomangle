@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 import uuid
+from xml.etree import ElementTree
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -58,8 +59,8 @@ def powershell(script):
 
 
 @contextlib.contextmanager
-def installed(package, folder):
-    """-> the full name of the package, as long as it is installed"""
+def trusted(package, folder):
+    """-> the package with a signature that this Windows trusts, as long as the test needs it"""
     signed, name = folder / 'signed.msix', folder / 'name.cer'
     shutil.copy2(package, signed)
     mark = powershell(
@@ -68,11 +69,38 @@ def installed(package, folder):
         "Import-Certificate -FilePath '%s' -CertStoreLocation 'Cert:\\LocalMachine\\TrustedPeople' | Out-Null; $c.Thumbprint" % (PUBLISHER, name, name)).split()[-1]
     try:
         make_package.run('signtool', 'sign', '/fd', 'SHA256', '/sha1', mark, '/s', 'My', signed)
+        yield signed
+    finally:
+        powershell("Remove-Item 'Cert:\\CurrentUser\\My\\%s', 'Cert:\\LocalMachine\\TrustedPeople\\%s'" % (mark, mark))
+
+
+@contextlib.contextmanager
+def installed(signed):
+    """-> the full name of the package, as long as it is installed"""
+    try:
         powershell("Add-AppxPackage -Path '%s'" % signed)
         yield powershell("(Get-AppxPackage -Name %s).PackageFullName" % NAME)
     finally:
         powershell("Get-AppxPackage -Name %s | Remove-AppxPackage" % NAME)
-        powershell("Remove-Item 'Cert:\\CurrentUser\\My\\%s', 'Cert:\\LocalMachine\\TrustedPeople\\%s'" % (mark, mark))
+
+
+def microsofts_check(signed, report):
+    """The Windows App Certification Kit: most of what the Store looks at later. -> what it does not like"""
+    kit = pathlib.Path(r'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe')
+    if not kit.exists():
+        return ['appcert.exe is not on this PC']
+    subprocess.run([str(kit), 'reset'], capture_output=True, timeout=120)
+    done = subprocess.run([str(kit), 'test', '-appxpackagepath', str(signed), '-reportoutputpath', str(report)], capture_output=True, timeout=1500)
+    if not report.exists():
+        return ['no report: ' + (done.stdout + done.stderr).decode('utf-8', 'replace')[-600:]]
+    found = []
+    for test in ElementTree.parse(str(report)).getroot().iter('TEST'):
+        result = (test.findtext('RESULT') or '').strip()
+        words = ' / '.join(' '.join((message.get('TEXT') or '').split()) for message in test.iter('MESSAGE'))
+        print('  %-8s %s%s' % (result, test.get('NAME'), ', optional' if test.get('OPTIONAL') == 'TRUE' else ''))
+        if result != 'PASS':
+            found.append('%s: %s %s' % (result, test.get('NAME'), words[:900]))
+    return found
 
 
 def package_of(program):
@@ -290,11 +318,11 @@ def outside():
     return found
 
 
-def test(package, folder, pictures, running):
+def test(signed, folder, pictures, running):
     csv = folder / 'my list.csv'
     csv.write_bytes(b'code,price\r\n0104,13.50\r\n')
     is_shown(csv, None)
-    with installed(package, folder) as full_name:
+    with installed(signed) as full_name:
         say('installed: ' + full_name)
         version = re.search(r'\d+\.\d+\.\d+', full_name)[0]
         code, told = terminal('--version')
@@ -344,6 +372,7 @@ def main():
     words = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     words.add_argument('package', type=pathlib.Path)
     words.add_argument('--pictures', type=pathlib.Path, default=pathlib.Path('pictures'))
+    words.add_argument('--microsoft', action='store_true', help='let the Windows App Certification Kit look at the package too, 10 minutes more')
     given, running = words.parse_args(), []
     assert not HOME.exists(), 'there is a folder %s already: this test is only for a machine of its own' % HOME
     given.pictures.mkdir(parents=True, exist_ok=True)
@@ -351,7 +380,11 @@ def main():
     register(True)
     try:
         with csv_belongs_to_excel():
-            test(given.package.resolve(), folder, given.pictures.resolve(), running)
+            with trusted(given.package.resolve(), folder) as signed:
+                test(signed, folder, given.pictures.resolve(), running)
+                if given.microsoft:
+                    say("Microsoft's own check")
+                    print('\n'.join(microsofts_check(signed, folder / 'microsoft.xml')) or '  nothing to complain about')
     except (AssertionError, OSError, subprocess.TimeoutExpired) as reason:
         print('WRONG: %s' % reason)
         win.screen(str(given.pictures / 'store-wrong.png'))

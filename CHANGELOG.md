@@ -2,6 +2,14 @@
 
 What people notice, version by version. The page of a release shows the text of its version, so all links here are whole addresses.
 
+## 1.1.0 (not released yet)
+
+For the Microsoft Store. For everybody who uses `nomangle.exe` from this page nothing changes.
+
+- **NoMangle can be a package for the Store**, which starts without a warning of Windows.
+- **There “Edit with NoMangle” stands in the first menu of Windows 11**, not under “Show more options”.
+- **A page about [privacy](https://github.com/Mabdelbaky1-lab/nomangle/blob/main/PRIVACY.md):** NoMangle collects nothing and sends nothing.
+
 ## 1.0.0 (26 December 2026)
 
 The first version, for Windows 10 and 11. It needs Excel or LibreOffice on the PC.

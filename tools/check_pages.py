@@ -15,14 +15,15 @@ import unicodedata
 from pathlib import Path
 
 PAIRS = (('README.md', 'README.ar.md'), ('docs/RULES.md', 'docs/RULES.ar.md'))
-ALONE = ('SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/TESTED.md', 'docs/core.md')
+ALONE = ('SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'PRIVACY.md', 'docs/TESTED.md', 'docs/core.md')
 FORMS = ('.github/ISSUE_TEMPLATE/wrong-csv.yml', '.github/ISSUE_TEMPLATE/wrong-csv-ar.yml')
 SETTINGS = ('.github/ISSUE_TEMPLATE/config.yml',)
 OURS = 'https://github.com/Mabdelbaky1-lab/nomangle/'
 # A release shows CHANGELOG.md on another page, so there a link to a file needs its whole address
 FILE_OF_OURS = OURS + 'blob/main/'
 # Pages of our own that GitHub makes. Everything else below OURS must be a file here
-MADE_BY_GITHUB = ('releases/latest/download/nomangle.exe', 'security/advisories/new', 'actions/workflows/build.yml/badge.svg')
+MADE_BY_GITHUB = ('releases/latest/download/nomangle.exe', 'security/advisories/new', 'actions/workflows/build.yml/badge.svg',
+                  'issues', 'commits/main/PRIVACY.md')
 NEVER = ('/users/', 'c:\\users')
 AI = ('AI tools helped in the process.', 'ساعدت أدوات الذكاء الاصطناعي في العمل.')
 ARABIC = '[\u0621-\u064a]'

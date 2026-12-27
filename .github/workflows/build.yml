@@ -190,7 +190,7 @@ jobs:
           python packaging/store/make_package.py target/release target/store/NoMangle.msix
       - name: The package, installed as from the Store
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: python tests/windows/store.py target/store/NoMangle.msix --pictures pictures
+        run: python tests/windows/store.py target/store/NoMangle.msix --pictures pictures ${{ inputs.only == 'store' && '--microsoft' || '' }}
 
       - name: LibreOffice of the last time
         id: kept
