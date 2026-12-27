@@ -228,7 +228,18 @@ impl State {
 
     fn file(&self, path: &Path) -> io::Result<&File> {
         let key = self.reach(path)?;
-        self.files.get(&key).map_or_else(|| no(Trouble::Gone), Ok)
+        match self.files.get(&key) {
+            Some(file) => Ok(file),
+            // Windows does not open a folder as if it was a file, and does not delete it like one
+            None if self.folders.contains_key(&key) => no(Trouble::NoRight),
+            None => no(Trouble::Gone),
+        }
+    }
+
+    /// As Windows says it: a folder is there too.
+    fn is_there(&self, path: &Path) -> bool {
+        let is_folder = |key| self.folders.contains_key(&key);
+        self.file(path).is_ok() || self.reach(path).is_ok_and(is_folder)
     }
 
     /// Nobody else has it, and nothing keeps us from changing something in its folder.
@@ -802,7 +813,7 @@ impl Disk for Program {
     }
 
     fn there(&self, path: &Path) -> bool {
-        self.state(|state| state.file(path).is_ok())
+        self.state(|state| state.is_there(path))
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {

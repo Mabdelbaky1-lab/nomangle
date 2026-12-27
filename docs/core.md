@@ -929,17 +929,18 @@ Everything until here happens in memory. This chapter is the only one that chang
 
 | | Step | When it fails |
 |---|---|---|
-| 1 | Read the CSV. It must be `last`. (Is it `next`? Then the last writing was right after all: step 9 for that one, and go on.) The same as the new one: nothing to do. Else tidy up beside it, as at the next start | `csv-changed`; `csv-in-use` (it is there and cannot be read); `csv-gone`. The name for the old file cannot be made free: `cannot-write` |
+| 1 | Read the CSV. It must be `last`. (Is it `next`? Then the last writing was right after all: step 9 for that one, and go on.) The same as the new one: nothing to do. Else tidy up beside it, as at the next start | `csv-changed`; `csv-in-use` (it is there and cannot be read. When the last try has written exactly this: `not-read-again`); `csv-gone`. The name for the old file cannot be made free: `cannot-write` |
 | 2 | Write `backup-0007.csv.tmp`, down to the disk, read it again, compare. Then it gets its name | `no-backup` |
 | 3 | `state.json`: this backup, and `next`. Written the same way: new file, read again, then the name | `no-backup` |
 | 4 | Write `<csv>.nomangle.tmp` beside the CSV, down to the disk, read it again, compare | `cannot-write` |
 | 5 | Read the CSV once more: still the same? | `csv-changed`. It cannot be read: as in step 6 |
 | 6 | **Swap**: the new file gets the name, the old one is called `<csv>.nomangle-old.tmp` | `csv-in-use`, after the old file has its name back. (An error, and the new one is there all the same: go on) |
-| 7 | Read the CSV. Is it the new one? | `check-after` |
-| 8 | Read the old file. Is it what step 5 has seen? If not, another program wrote in the last moment: its file gets the name back | `csv-changed` |
+| 7 | Read the CSV. Is it the new one? | `check-after`. It cannot be read: `not-read-again`, and `next` stays, so the same writing once more, or the next start, finds that all is well |
+| 8 | Read the old file. Is it what step 5 has seen? If not, another program wrote in the last moment: its file gets the name back | `csv-changed`. It cannot be read: `not-read-again` |
 | 9 | Remove the old file. `state.json`: `last` is the new one, `next` is empty | nothing: the CSV is right, and the next start tidies up |
 
-What a break left under the name of a new file (`….tmp`) is removed before that file is written. After `cannot-write`, `csv-changed` and `csv-in-use` both names beside the CSV are free again.
+What a break left under the name of a new file (`….tmp`) is removed before that file is written. After `cannot-write`, `csv-changed` and `csv-in-use` both names beside the CSV are free again,
+and `next` is empty in `state.json`: this writing is over. Else the next start would take it for one that broke off, and a CSV that somebody has moved or deleted in the meantime would stand in its old place again, with its old content. `next` stays only after `csv-lost`, `check-after`, `not-read-again`, after a real break, and when a swap has failed and the CSV cannot be read behind it.
 
 A swap that fails half way (on Windows: error 1177) leaves no file under the name of the CSV. The old file gets its name back **at once**, with its rights and its date. Only when that file is gone too, our copy is written, and it gets the name when it is complete. When neither works: `csv-lost`, with the path of the backup.
 
@@ -974,7 +975,7 @@ They are different: nothing is swapped, and the window offers to save a second f
 
 **While Excel saves.** The workbook is read with all three permissions for other programs (read, write, delete). On a local disk Excel can then replace it at any moment, also while it is read.
 
-**How it is tested:** the disk is a trait, so a test disk can break off before, in the middle of, or after each of its 17 steps, give an error there, lose the file in the swap, or let another program write in the last moment. `commit.py` does this for all 59 + 54 cases, and for every one of them it breaks the *next start* at every
+**How it is tested:** the disk is a trait, so a test disk can break off before, in the middle of, or after each of its 17 steps, give an error there, lose the file in the swap, or let another program write in the last moment. `commit.py` does this for all 59 + 64 cases, and for every one of them it breaks the *next start* at every
 step too. The program must give the same end, the same CSV and the same number of backups (`13-commit.json`).
 
 In the program: [`desk.rs`](../crates/core/src/desk.rs).
@@ -1035,7 +1036,8 @@ The CSV is not touched, and the work is still in the workbook.
 | `no-backup` | The backup could not be made, and without a backup nothing is written. | Is the disk full? |
 | `cannot-write` | The new file could not be written into the folder of the CSV. The CSV is not touched. | Is the folder write-protected, or the disk full? |
 | `csv-lost` | The CSV could not be put back in its place. The complete old file is in the backup. | *Put the old file back* tries it again. The file is in the folder of the backups |
-| `check-after` | The CSV does not hold what was written, or it could not be read again. The backup has the old file. | *Bring back the version from before* (`put_back`) |
+| `check-after` | The CSV does not hold what was written. The backup has the old file. | *Bring back the version from before* (`put_back`) |
+| `not-read-again` | The new CSV has its name, but it could not be read again just now. | *Try again* (`write` with the same bytes) looks once more |
 | `nothing-to-undo` | There is nothing to undo. |  |
 | `backup-changed` | This version was changed or removed after it was kept. It is not brought back. | Choose another version. The changed file is still in the folder |
 
@@ -1451,7 +1453,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 | `cases.py` | the attacks of chapter 15 | 258 attacks, 59 whole files and 24 second saves: 0 different from what was written by hand |
 | `two_doubts.py` | the second round of attacks: two things wrong at once | 98 cases, 0 different |
 | `odd_books.py` | workbooks that no Excel writes: bombs, broken XML, wrong places | 131 workbooks, 0 with another verdict |
-| `commit.py` | breaks off the writing at every step, and the next start too | 59 and 54 cases, 0 wrong |
+| `commit.py` | breaks off the writing at every step, and the next start too | 59 and 64 cases, 0 wrong |
 | `trips.py 20000 7` | random tables and random work, compared with a simple model that does not use the rules | 100,000 trips (the numbers 7 to 11 at the end): one came out differently. It is a table of three rows, two of them equal (chapter 16) |
 | `trips.py --columns 20000 7` | the same, with columns that come, go and move | 20,000 trips, 0 different |
 | `accidents.py 8000 1` | random tables, and values that move without their row or column (9.5, `shifted-row`) | see below |

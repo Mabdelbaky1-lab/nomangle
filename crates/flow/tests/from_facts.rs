@@ -126,7 +126,7 @@ fn made(name: &str, w: Words) -> Page {
         "cannot-locked" => {
             let kept = Path::new("kept.csv");
             let why = not_written(w, Trouble::InUse, Some("Microsoft Excel"), kept);
-            pages::cannot_write(w, FILE, why, true, None)
+            pages::cannot_write(w, FILE, false, why, true, None)
         }
         "lost" => pages::rescue(w, FILE, Rescue::Lost),
         "check-after" => pages::rescue(w, FILE, Rescue::CheckAfter),
@@ -508,6 +508,11 @@ fn every_window_is_the_one_that_was_drawn() {
 
 /// The states that no drawing shows: each window with other facts, and the pages of `NOT_DRAWN`.
 fn others(w: Words) -> Vec<(&'static str, Page)> {
+    let held = Stopped {
+        stop: Stop::NotReadAgain,
+        why: Some(Trouble::InUse),
+    };
+    let not_read_again = reasons::not_written(w, FILE, held, None, Path::new(""));
     let then = at("2026-12-21T09:10:00");
     let kept = Path::new("C:\\Users\\Sara\\NoMangle\\files\\a\\products.csv");
     let second = |ours| Second {
@@ -650,15 +655,19 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ),
         (
             "the folder is gone",
-            pages::cannot_write(w, FILE, locked, true, Some(second(true))),
+            pages::cannot_write(w, FILE, false, locked, true, Some(second(true))),
         ),
         (
             "only a second file helps",
-            pages::cannot_write(w, FILE, own_rights, false, Some(second(false))),
+            pages::cannot_write(w, FILE, false, own_rights, false, Some(second(false))),
+        ),
+        (
+            "cannot-locked",
+            pages::cannot_write(w, FILE, true, not_read_again, true, None),
         ),
         (
             "nothing helps",
-            pages::cannot_write(w, FILE, own_folder, false, None),
+            pages::cannot_write(w, FILE, false, own_folder, false, None),
         ),
         (
             "it depends on the day",

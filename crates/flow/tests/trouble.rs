@@ -646,6 +646,75 @@ fn a_lost_csv_comes_home_at_the_next_start() {
     assert_eq!(window.page.name, "again");
 }
 
+/// Another program had the CSV, so nothing was written, and she has closed the window. What she does with her file from then on is her thing: it does not come back
+/// at its old place, whatever is opened next.
+#[test]
+fn a_csv_that_was_moved_after_a_failed_writing_stays_away() {
+    let archive = "C:/Users/Sara/Documents/archive 2026.csv";
+    let other = "C:/Users/Sara/Documents/prices.csv";
+    for opens in [Some(other), None] {
+        for hold in [Hold::Firm, Hold::Shut] {
+            let mut office = shop_with_a_new_price();
+            office.pc.open(CSV, "Notepad", hold);
+            office.writes();
+            assert_eq!(office.name(), "cannot-locked");
+            office.closes_excel();
+            office.window.close();
+            assert_eq!(office.window.end, Some(4));
+            office.pc.close(CSV);
+            office.pc.rename(CSV, archive);
+            office.pc.write(other, SHOP);
+            office.pc.switch_on();
+            match opens {
+                Some(csv) => drop(Window::open(office.pc.start(), csv, None)),
+                None => drop(Window::start(&office.pc)),
+            }
+            assert_eq!(office.pc.read(CSV), None);
+            assert_eq!(office.text(archive), SHOP);
+        }
+    }
+}
+
+/// The writing has worked, and in the next moment another program holds the new CSV. Nothing is wrong with it, so nobody is told to bring the old one back.
+#[test]
+fn a_csv_that_cannot_be_read_again_is_not_called_wrong() {
+    let mut office = shop_with_a_new_price();
+    office.pc.after("swap products.csv", |pc| {
+        pc.open(CSV, "Backup program", Hold::Shut);
+    });
+    office.writes();
+    let headline = "products.csv: written, but not checked yet";
+    assert_eq!(office.window.headline(), headline);
+    assert!(office.says("Try again, and NoMangle looks once more."));
+    assert_eq!(office.window.page.answers, [], "no second file");
+    office.window.on(Event::Look);
+    office.writes();
+    assert_eq!(office.window.headline(), headline, "it is held still");
+    office.pc.close(CSV);
+    office.writes();
+    assert_eq!((office.name(), office.text(CSV)), ("written", dearer()));
+    office.window.press(id::UNDO);
+    office.writes();
+    assert_eq!((office.name(), office.text(CSV)), ("undone", SHOP.into()));
+
+    // she closes everything instead, and the next start finds that all is well
+    let mut office = shop_with_a_new_price();
+    office.pc.after("swap products.csv", |pc| {
+        pc.open(CSV, "Backup program", Hold::Shut);
+    });
+    office.writes();
+    office.closes_excel();
+    office.window.close();
+    office.pc.switch_on();
+    assert_eq!(office.text(CSV), dearer());
+    let mut window = Window::open(office.pc.start(), CSV, None);
+    if window.page.name == "again" {
+        window.press(id::ANSWER);
+    }
+    assert_eq!(window.page.name, "waiting");
+    assert_eq!(office.text(CSV), dearer());
+}
+
 /// What was read after the writing is not what was written.
 #[test]
 fn a_csv_that_does_not_hold_what_was_written_is_said_loudly() {

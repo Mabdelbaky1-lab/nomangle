@@ -13,6 +13,13 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 - **“The check before writing found a difference” does not come any more** when only rows that you had added change their places.
 - **An answer about a formula counts only for the result that you saw.** With another result you are asked again.
 
+**Around the files**
+
+- **“Delete the copies of this file” and “Remove” come to their end.** For a file that you had opened twice both stopped half way, and old Excel files stayed on the PC.
+- **A CSV that you moved or deleted stays where you put it.** After a writing that did not work it could come back at its old place, with its old content.
+- **When the new CSV cannot be read again for a moment, NoMangle says so** and looks once more. Before, it called the file wrong and offered to take your changes back.
+- **The copies of a file from the internet carry the mark of Windows too**, so Excel opens them with the same care.
+
 **In the Store**
 
 - **NoMangle can be a package for the Store**, which starts without a warning of Windows.

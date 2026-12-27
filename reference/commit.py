@@ -17,7 +17,8 @@ STOPS = {
     'cannot-write': 'The new file could not be written into the folder of the CSV. The CSV is not touched.',
     'csv-in-use': 'Another program has the CSV open. The CSV is not touched.',
     'csv-lost': 'The CSV could not be put back in its place. The complete old file is in the backup.',
-    'check-after': 'The CSV does not hold what was written, or it could not be read again. The backup has the old file.',
+    'check-after': 'The CSV does not hold what was written. The backup has the old file.',
+    'not-read-again': 'The new CSV has its name, but it could not be read again just now.',
     'nothing-to-undo': 'There is nothing to undo.',
     'backup-changed': 'This version was changed or removed after it was kept. It is not brought back.',
 }
@@ -194,8 +195,8 @@ class Desk:
         disk, csv = self.disk, self.csv
         try:                                                        # 1. is it still the file that we know?
             old = disk.read(csv)
-        except OSError:
-            raise Stopped('csv-in-use' if disk.there(csv) else 'csv-gone')
+        except OSError:                                             # the last try has written it, and it is still held
+            raise Stopped('csv-gone' if not disk.there(csv) else 'not-read-again' if self.state['next'] == sha(new) else 'csv-in-use')
         if sha(old) == self.state['next']:                          # the last check-after was too careful: the CSV is right
             self._done()
         if sha(old) != self.state['last']:
@@ -213,29 +214,38 @@ class Desk:
                 kept = kept + [self._keep(old, about)]
             self._save(next=sha(new), backups=kept)
         except OSError:
+            self.state['next'] = None
             raise Stopped('no-backup')
         try:                                                        # 3. the new file, beside the CSV
             self._fresh(csv + NEW, new)
         except OSError:
             self._clear()
+            self._forget()
             raise Stopped('cannot-write')
+        tried = False
         try:                                                        # 4. still nobody else? Then the swap, in one step
             if disk.read(csv) != old:
                 self._clear()
+                self._forget()
                 raise Stopped('csv-changed')
+            tried = True
             disk.swap(csv + NEW, csv, csv + OLD)
         except OSError:                                             # ReplaceFileW can fail half way: then the CSV is called OLD
-            if self._back(new):
+            if self._back(new, tried):
                 self._clear()
                 raise Stopped('csv-in-use')
         try:                                                        # 5. what does the disk say?
             if disk.read(csv) != new:
                 raise Stopped('check-after')
             if disk.there(csv + OLD) and disk.read(csv + OLD) != old:
-                self._return()                                      # another program wrote between step 4 and the swap
+                try:
+                    self._return()                                  # another program wrote between step 4 and the swap
+                except OSError:
+                    raise Stopped('check-after')
+                self._forget()
                 raise Stopped('csv-changed')
-        except OSError:
-            raise Stopped('check-after')
+        except OSError:                                             # nobody knows what stands there. Who writes the same once more gets to know it
+            raise Stopped('not-read-again')
         self._away(csv + OLD)
         self._done()
         return True
@@ -246,13 +256,27 @@ class Desk:
         except OSError:
             return False
 
-    def _back(self, new):
-        """After a swap that failed. -> True: the old CSV is there. False: the new one is there after all"""
+    def _back(self, new, tried):
+        """After a swap that failed. -> True: the old CSV is there. False: the new one is there after all. tried: False when we could not even look before it"""
         try:
             self._home()
-            return self.disk.read(self.csv) != new
+            if self.disk.read(self.csv) == new:
+                return False
         except OSError:
-            raise Stopped('csv-lost')
+            if not self.disk.there(self.csv):
+                raise Stopped('csv-lost')
+            if tried:
+                return True                                         # it is there, and nobody knows which one: the next start looks
+        self._forget()
+        return True
+
+    def _forget(self):
+        """This writing is over, and the CSV is what it was. Else the next start would take it for one that broke off, and bring a CSV back that somebody
+        has moved or deleted in the meantime"""
+        try:
+            self._save(next=None)
+        except OSError:
+            pass
 
     def _return(self):
         """The file of the other program gets its name back, and ours goes"""
@@ -430,6 +454,16 @@ def kept(files, data):
     return data in [files.get('desk/' + b['file']) for b in json.loads(files['desk/state.json'])['backups']]
 
 
+STAYS = 'no-backup', 'cannot-write', 'csv-in-use', 'csv-changed'      # nothing was written, and that is all
+
+
+def moved_away(files):
+    """Nothing was written, and later somebody moves the CSV into another folder, or deletes it. What stands in its place after the next start?"""
+    now = {path: data for path, data in files.items() if path != 'orders.csv'}
+    attempt(lambda: Desk.load(TestDisk(now), 'desk', 'orders.csv'))
+    return word(now.get('orders.csv'))
+
+
 def next_start(files, other):
     """The next start breaks off too, at every step and in every way. The one after that finds a complete file"""
     at = 0
@@ -470,6 +504,9 @@ def breaks():
                 desk.write(AFTER)
                 assert word(again['orders.csv']) == 'new' and not [f for f in again if f.endswith('.tmp')], case
                 assert len(desk.state['backups']) == 1, case        # and that makes no second copy
+            if end in STAYS:
+                case['moved away, after the next start'] = moved_away(files)
+                assert case['moved away, after the next start'] == 'gone', case
             next_start(files, how == 'other')
             desk = Desk.load(TestDisk(files), 'desk', 'orders.csv')
             case['csv after the next start'], case['backups after the next start'] = word(files['orders.csv']), len(desk.state['backups'])
@@ -506,6 +543,9 @@ def late():
             assert case['csv'] != 'half' and (not came or end != 'written'), case
             assert not came or how == 'vanished' or b'other' in (files.get('orders.csv'), files.get('orders.csv' + OLD), files.get('orders.csv' + NEW)) \
                 or kept(files, b'other'), case
+            if end in STAYS:
+                case['moved away, after the next start'] = moved_away(files)
+                assert case['moved away, after the next start'] == 'gone' or 'state.json' in step, case                    # the note itself could not be written
             if how != 'vanished':
                 next_start(files, came)
                 Desk.load(TestDisk(files), 'desk', 'orders.csv')

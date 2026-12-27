@@ -86,6 +86,12 @@ fn play(opened: &Pc, case: &Value, is_late: bool) -> Value {
     let mut got = json!({
         "step": step, "at": pc.steps()[first + step - 1], "break": case["break"], "end": end, "csv": word(pc.read(CSV)),
     });
+    if case.get("moved away, after the next start").is_some() {
+        let pc = pc.copy();
+        pc.delete(CSV);
+        pc.run(|world| Desk::load(&world, Path::new(DESK), Path::new(CSV)).is_ok());
+        got["moved away, after the next start"] = word(pc.read(CSV)).into();
+    }
     if case.get("csv after the next start").is_none() {
         return got;
     }
@@ -109,7 +115,7 @@ fn it_breaks_off_like_file_13() {
     let steps = opened.steps_of(write);
     assert_eq!(json!(steps[first..]), file["steps"]);
 
-    for (cases, is_late, count) in [("cases", false, 59), ("late", true, 54)] {
+    for (cases, is_late, count) in [("cases", false, 59), ("late", true, 64)] {
         let cases = file[cases].as_array().unwrap();
         for case in cases {
             assert_eq!(play(&opened, case, is_late), *case);

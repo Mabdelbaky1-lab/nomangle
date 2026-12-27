@@ -795,7 +795,8 @@ def breaking():
     write('13-commit.json', 'Writing the CSV, broken off at every step on the disk. before, half, after: the power is gone before the step, in the middle of it (half a file), after it. '
           'error: the system says no. lost, gone, vanished: the worst end of a swap, no file has the name of the CSV (the old one has its second name; and the power is gone too; and the second one '
           'was cleaned up). other: another program writes right behind us. In "late" another program writes in the last moment before the swap. The CSV is always the complete old file, the complete '
-          'new one, or what the other program wrote, and that one is never lost. commit.py also breaks off the next start at each of its steps.',
+          'new one, or what the other program wrote, and that one is never lost. "moved away, after the next start": nothing was written, and later somebody moves the CSV away or deletes it: '
+          'it does not come back. commit.py also breaks off the next start at each of its steps.',
           found, steps=steps, late=late, late_steps=late_steps, messages=commit.STOPS)
 
 

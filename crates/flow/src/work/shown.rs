@@ -61,7 +61,7 @@ impl Work {
             Below::Stuck(stuck) => {
                 let second = stuck.second.as_ref().map(SecondFile::said);
                 let again = stuck.again != Again::No;
-                pages::cannot_write(w, &file, stuck.why.clone(), again, second)
+                pages::cannot_write(w, &file, stuck.is_there, stuck.why.clone(), again, second)
             }
             Below::Conflict { at, second, .. } => {
                 pages::conflict(w, &file, *at, now, second.said())

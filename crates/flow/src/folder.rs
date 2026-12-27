@@ -183,6 +183,11 @@ impl Folder {
         Own(world).keep_json(&self.path.join(STATE), &self.state)
     }
 
+    /// The CSV with this sha256 is the one that we know, or the one that we have just written and could not read again.
+    pub(crate) fn is_ours(&self, sha256: &String) -> bool {
+        [&self.state.last, &self.state.next].contains(&&Some(sha256.clone()))
+    }
+
     /// One writing, from its beginning to its end. False: the CSV holds these bytes already.
     pub fn write<W: World>(&mut self, world: &W, finished: &Finished<'_>) -> Result<bool, Stopped> {
         // before the CSV: whatever comes in between, the next start must know which rows the new file has
@@ -223,6 +228,7 @@ impl Folder {
             opened: self.card.opened,
         };
         let disk = Watched::new(world);
+        let before = self.state.last.clone();
         let mut desk = Desk {
             disk: &disk,
             folder: self.path.clone(),
@@ -231,7 +237,12 @@ impl Folder {
         };
         let result = work(&mut desk, about.line());
         self.state = desk.state;
-        let is_new = result.map_err(|stop| disk.why(stop))?;
+        // The window shows people where the copies are, and Excel has to be as careful with them as with the CSV
+        if let Some(copy) = self.newest_copy() {
+            world.pass_mark(&self.card.csv, &copy);
+        }
+        // also when the last try has written it, and only now it could be read again
+        let is_new = result.map_err(|stop| disk.why(stop))? || self.state.last != before;
         if is_new {
             self.card.written = Some(Written { at, did });
             // The CSV is right, and that counts. Without this note the list of the files only shows an older time
@@ -370,6 +381,7 @@ impl Folder {
         let path = folder.join(name_of(&self.card.csv));
         own.keep(&path, data)?;
         own.read_again(&path, data)?;
+        world.pass_mark(&self.card.csv, &path);
         Ok(path)
     }
 
@@ -503,9 +515,10 @@ impl Folder {
             if name == CARD {
                 continue;
             }
-            match world.there(&path) {
-                true => own.remove(&path)?,
-                false => own.remove_folder(&path)?,
+            // for Windows a folder is there too, so only a look into it tells the two apart
+            match world.names(&path) {
+                Ok(_) => own.remove_folder(&path)?,
+                Err(_) => own.remove(&path)?,
             }
         }
         own.remove(&self.path.join(CARD))?;

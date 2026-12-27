@@ -269,7 +269,7 @@ impl<W: World> Terminal<'_, W> {
             why: reasons::not_undone(self.w, folder, why, holder.as_deref(), kept),
             code: match why.stop {
                 // the CSV is not what it was, and not what it should be
-                Stop::CsvLost | Stop::CheckAfter => UNEXPECTED,
+                Stop::CsvLost | Stop::CheckAfter | Stop::NotReadAgain => UNEXPECTED,
                 _ => NOTHING_TOUCHED,
             },
         }

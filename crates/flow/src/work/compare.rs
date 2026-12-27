@@ -145,6 +145,7 @@ impl Work {
         Home(world).log(Logged::Stopped(not.code));
         let safe = w.t("no.write.safe", &[]);
         self.below = Below::Stuck(Stuck {
+            is_there: false,
             why: not.why.into_iter().chain([safe]).collect(),
             again: if not.again { Again::Compare } else { Again::No },
             save: None,

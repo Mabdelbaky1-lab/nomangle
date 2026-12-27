@@ -129,6 +129,8 @@ impl Below {
 }
 
 struct Stuck {
+    /// The new file has its place, and nobody could read it again.
+    is_there: bool,
     why: Why,
     again: Again,
     /// What was to be written.
@@ -502,7 +504,7 @@ impl Work {
         // nobody waits for gigabytes to hear that they are not ours
         let can_be_ours = stamp.size <= Limits::default().csv_bytes;
         let is_ours = match can_be_ours.then(|| world.read(csv)) {
-            Some(Ok(data)) => self.folder.state.last == Some(sha256(&data)),
+            Some(Ok(data)) => self.folder.is_ours(&sha256(&data)),
             Some(Err(_)) => return, // somebody is writing it, so it is looked at again
             None => false,
         };

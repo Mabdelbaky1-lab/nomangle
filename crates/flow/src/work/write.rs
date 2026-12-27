@@ -128,6 +128,7 @@ impl Work {
         );
         let second = can_be_a_second(why).then(second);
         self.below = Below::Stuck(Stuck {
+            is_there: why.stop == Stop::NotReadAgain,
             why: said,
             again: if helps_again(why) {
                 Again::Write
@@ -220,16 +221,18 @@ impl Work {
 
 /// The new CSV cannot take the place of the old one, and that does not pass by itself. Beside it or in our folder there is a place for it.
 fn can_be_a_second(why: Stopped) -> bool {
-    matches!(
-        why.why,
-        Some(
-            Trouble::Gone
-                | Trouble::ReadOnly
-                | Trouble::NoRight
-                | Trouble::OwnRights
-                | Trouble::SecondName
+    let is_there = why.stop == Stop::NotReadAgain;
+    !is_there
+        && matches!(
+            why.why,
+            Some(
+                Trouble::Gone
+                    | Trouble::ReadOnly
+                    | Trouble::NoRight
+                    | Trouble::OwnRights
+                    | Trouble::SecondName
+            )
         )
-    )
 }
 
 /// Somebody can put the file back or take the protection away. Rights of its own and a second name stay.

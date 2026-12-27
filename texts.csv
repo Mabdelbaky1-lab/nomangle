@@ -430,6 +430,9 @@ no.nothing-to-undo,There is no earlier version of {file}.,لا توجد نسخة
 no.check-after.head,{file} does not hold what was written,محتوى الملف {file} ليس ما حُفظ فيه,"the worst case, headline: the check after writing failed"
 no.check-after,"{app} read the file again after writing, and it is different. Another program or the disk can be the reason. The version from before is safe.",أعاد {app} قراءة الملف بعد الحفظ فوجده مختلفًا. قد يكون السبب برنامجًا آخر أو القرص. والنسخة السابقة محفوظة.,the worst case; never followed by no.write.safe
 no.check-after.do,&Bring back the version from before,است&عادة النسخة السابقة,"the worst case, first button"
+no.not-read-again.part,"written, but not checked yet",حُفظ، ولم يُفحص بعد,"headline after a writing, when the new file could not be read again: ""products.csv: written, but not checked yet"""
+no.not-read-again,"The new file has its place, but it could not be read again just now. Another program has it open, or the network is gone.",أخذ الملف الجديد مكانه، لكن تعذّرت قراءته الآن. ربما فتحه برنامج آخر أو انقطع الاتصال بالشبكة.,"after a writing; also in a terminal, after undo"
+no.not-read-again.safe,"Try again, and {app} looks once more. The version from before is kept.",حاول مرة أخرى ليفحصه {app} من جديد. والنسخة السابقة محفوظة.,"last line in this case, instead of no.write.safe"
 no.full,There is not enough space on the disk.,لا توجد مساحة كافية على القرص.,writing was not possible; from Windows
 no.no-backup,"The backup could not be made, and {app} never writes without one.",تعذّر عمل نسخة احتياطية، و{app} لا يحفظ شيئًا بدونها.,writing was not possible
 no.backup-changed,"This earlier version was changed or removed after {app} kept it, so it was not brought back. Choose another one.",تغيّرت هذه النسخة السابقة أو حُذفت بعد أن حفظها {app}، لذلك لم تُستعد. اختر نسخة أخرى.,undo: the file in the folder of the backups is not the one that was kept

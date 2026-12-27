@@ -91,6 +91,8 @@ pub enum Stop {
     CsvInUse,
     CsvLost,
     CheckAfter,
+    /// The swap worked, and then the CSV could not be read. `write` with the same bytes looks once more.
+    NotReadAgain,
     NothingToUndo,
     BackupChanged,
 }
@@ -106,6 +108,7 @@ impl Stop {
             Stop::CsvInUse => "csv-in-use",
             Stop::CsvLost => "csv-lost",
             Stop::CheckAfter => "check-after",
+            Stop::NotReadAgain => "not-read-again",
             Stop::NothingToUndo => "nothing-to-undo",
             Stop::BackupChanged => "backup-changed",
         }
@@ -142,11 +145,17 @@ impl<D: Disk> Desk<D> {
 
     /// The nine steps of 13.1. False: the CSV holds this already, so there was nothing to do.
     pub fn write(&mut self, new: &[u8], about: Option<String>) -> Result<bool, Stop> {
-        let old = self.disk.read(&self.csv);
-        let old = old.map_err(|_| self.in_use_or(Stop::CsvGone))?;
+        let old = self.disk.read(&self.csv).map_err(|_| {
+            // the last try has written it, and it is still held
+            let is_there = self.state.next == Some(fingerprint(new));
+            match is_there && self.disk.there(&self.csv) {
+                true => Stop::NotReadAgain,
+                false => self.in_use_or(Stop::CsvGone),
+            }
+        })?;
         let sha256 = fingerprint(&old);
         if self.state.next.as_ref() == Some(&sha256) {
-            // the last `CheckAfter` was too careful: the CSV is right
+            // it could not be read again the last time, or somebody else's file stood there for a moment: the CSV is right
             self.finish();
         }
         if self.state.last.as_ref() != Some(&sha256) {
@@ -160,12 +169,13 @@ impl<D: Disk> Desk<D> {
             // it must be gone, or nobody knows later which of the two files it is
             return Err(Stop::CannotWrite);
         }
-        self.back_up(&old, sha256, about)
-            .and_then(|()| self.announce(new))
-            .map_err(|_| Stop::NoBackup)?;
+        let backed_up = self.back_up(&old, sha256, about);
+        if backed_up.and_then(|()| self.announce(new)).is_err() {
+            self.state.next = None;
+            return Err(Stop::NoBackup);
+        }
         if self.write_fresh(&self.beside(NEW), new).is_err() {
-            self.tidy();
-            return Err(Stop::CannotWrite);
+            return Err(self.nothing_written(Stop::CannotWrite));
         }
         self.swap(&old, new)?;
         self.check(&old, new)?;
@@ -339,41 +349,46 @@ impl<D: Disk> Desk<D> {
     fn swap(&mut self, old: &[u8], new: &[u8]) -> Result<(), Stop> {
         let (temp, aside) = (self.beside(NEW), self.beside(OLD));
         let swapped = match self.disk.read(&self.csv) {
-            Ok(now) if now != old => {
-                self.tidy();
-                return Err(Stop::CsvChanged);
-            }
-            Ok(_) => self.disk.swap(&temp, &self.csv, &aside),
-            Err(error) => Err(error),
+            Ok(now) if now != old => return Err(self.nothing_written(Stop::CsvChanged)),
+            Ok(_) => Some(self.disk.swap(&temp, &self.csv, &aside)),
+            Err(_) => None,
         };
-        if swapped.is_ok() {
+        if let Some(Ok(())) = swapped {
             return Ok(());
         }
         // it can fail half way, and then no file has the name of the CSV
         match self.bring_home().and_then(|()| self.disk.read(&self.csv)) {
             Ok(now) if now == new => Ok(()), // an error, and the new one is there all the same
             Err(_) if !self.disk.there(&self.csv) => Err(Stop::CsvLost),
-            _ => {
+            // it is there, and nobody knows which one of the two it is: the next start looks
+            Err(_) if swapped.is_some() => {
                 self.tidy();
                 Err(Stop::CsvInUse)
             }
+            _ => Err(self.nothing_written(Stop::CsvInUse)),
         }
+    }
+
+    /// This writing is over, and the CSV is what it was. Without the note the next start would take it for one that broke off, and bring a CSV back that somebody has
+    /// moved or deleted in the meantime.
+    fn nothing_written(&mut self, stop: Stop) -> Stop {
+        self.tidy();
+        self.state.next = None;
+        let _ = self.save();
+        stop
     }
 
     /// Steps 7 and 8: does the CSV hold the new file, and is the file that went the one that we saw?
     fn check(&mut self, old: &[u8], new: &[u8]) -> Result<(), Stop> {
-        let now = self.disk.read(&self.csv);
-        if !now.is_ok_and(|now| now == new) {
+        let read = |path: &Path| self.disk.read(path).map_err(|_| Stop::NotReadAgain);
+        if read(&self.csv)? != new {
             return Err(Stop::CheckAfter);
         }
         let aside = self.beside(OLD);
-        if self.disk.there(&aside) {
-            let went = self.disk.read(&aside).map_err(|_| Stop::CheckAfter)?;
-            if went != old {
-                // another program wrote between step 5 and the swap
-                self.give_back().map_err(|_| Stop::CheckAfter)?;
-                return Err(Stop::CsvChanged);
-            }
+        if self.disk.there(&aside) && read(&aside)? != old {
+            // another program wrote between step 5 and the swap
+            self.give_back().map_err(|_| Stop::CheckAfter)?;
+            return Err(self.nothing_written(Stop::CsvChanged));
         }
         Ok(())
     }

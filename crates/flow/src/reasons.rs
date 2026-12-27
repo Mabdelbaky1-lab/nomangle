@@ -105,6 +105,7 @@ pub fn stopped(
         Stop::CsvChanged => vec![said("no.csv-changed")],
         Stop::CsvLost => vec![named("no.csv-lost.head"), said("no.csv-lost")],
         Stop::CheckAfter => vec![named("no.check-after.head"), said("no.check-after")],
+        Stop::NotReadAgain => vec![said("no.not-read-again")],
         Stop::NothingToUndo => vec![named("no.nothing-to-undo")],
         Stop::BackupChanged => vec![said("no.backup-changed")],
     }
@@ -118,9 +119,10 @@ pub fn not_written(
     holder: Option<&str>,
     kept: &Path,
 ) -> Vec<String> {
-    let safe = match why.stop == Stop::CsvGone || why.why == Some(Trouble::Gone) {
-        true => "no.csv-gone.safe", // nobody knows whether it was touched
-        false => "no.write.safe",
+    let safe = match why.stop {
+        Stop::NotReadAgain => "no.not-read-again.safe",
+        _ if why.stop == Stop::CsvGone || why.why == Some(Trouble::Gone) => "no.csv-gone.safe", // nobody knows whether it was touched
+        _ => "no.write.safe",
     };
     let mut lines = stopped(w, file, why, holder, kept);
     lines.push(w.t(safe, &[]));

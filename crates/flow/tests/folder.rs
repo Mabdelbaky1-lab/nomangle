@@ -1168,6 +1168,45 @@ fn nothing_goes_before_a_lost_csv_is_back() {
     }
 }
 
+/// A folder in our folder: old Excel files, and a finished CSV that had no place. To Windows a folder is there like a file, and it is not deleted like one.
+#[test]
+fn everything_of_a_csv_goes_also_what_lies_in_folders() {
+    let deletes: [fn(Program) -> Result<(), NotRemoved>; 2] = [
+        |world| Home(&world).forget(&take(&world, CSV)?),
+        |world| Home(&world).remove(false).map(drop),
+    ];
+    for delete in deletes {
+        let pc = pc_with_saved_work();
+        pc.run(|world| {
+            let (folder, _) = start_again(&world, CSV).unwrap();
+            folder.keep_finished(&world, TWO).unwrap();
+        });
+        let folder = folder_of(CSV);
+        assert!(pc.has_folder(folder.join("workbooks")) && pc.has_folder(folder.join("finished")));
+        assert_eq!(pc.run(delete).unwrap(), Ok(()));
+        assert!(!pc.has_folder(folder));
+        assert_eq!(pc.read(CSV).unwrap(), ONE);
+    }
+}
+
+/// The window shows where our copies lie, and somebody opens one with a double click. A file from the internet is one there too.
+#[test]
+fn every_copy_of_a_download_is_a_download() {
+    let pc = pc_with_a_csv();
+    pc.mark(CSV, |file| file.from_the_internet = true);
+    pc.run(|world| {
+        let (mut folder, _) = start(&world, CSV).unwrap();
+        write(&world, &mut folder, TWO).unwrap();
+        folder.keep_finished(&world, THREE).unwrap();
+    });
+    let copies = ["backup-0001.csv", "finished/products.csv"];
+    for copy in copies.map(|name| folder_of(CSV).join(name)) {
+        let file = pc.about(&copy);
+        assert!(file.unwrap().from_the_internet, "{}", copy.display());
+    }
+    assert!(pc.about(CSV).unwrap().from_the_internet);
+}
+
 /// Only where a writing broke off somebody looks for the CSV: it can lie on a server that does not answer.
 #[test]
 fn remove_waits_for_no_server() {

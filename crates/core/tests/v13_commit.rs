@@ -341,8 +341,11 @@ fn breaks(late: bool) -> (Vec<String>, Vec<Value>) {
                 json!({"step": at, "at": step, "break": name, "end": end, "csv": disk.csv()});
             if ["cannot-write", "csv-changed", "csv-in-use"].contains(&end) {
                 // what cannot be removed now goes at the next start
-                let is_left = step.starts_with("remove ");
+                let is_left = step.starts_with("remove ") || step.contains("state.json");
                 assert!(is_left || is_tidy(&disk.files()), "{case}");
+            }
+            if ["no-backup", "cannot-write", "csv-in-use", "csv-changed"].contains(&end) {
+                case["moved away, after the next start"] = moved_away(disk.files()).into();
             }
             if late {
                 check_late(&disk, how, &mut case);
@@ -353,6 +356,14 @@ fn breaks(late: bool) -> (Vec<String>, Vec<Value>) {
         }
     }
     (steps, cases)
+}
+
+/// Nothing was written, and later somebody moves the CSV into another folder, or deletes it. What stands in its place after the next start?
+fn moved_away(mut files: Files) -> &'static str {
+    files.remove(Path::new(CSV));
+    let disk = TestDisk::good(files);
+    let _ = load(&disk);
+    disk.csv()
 }
 
 fn check(disk: &TestDisk, how: How, state: State, case: &mut Value) {
@@ -421,7 +432,7 @@ fn check_late(disk: &TestDisk, how: How, case: &mut Value) {
 #[test]
 fn file_13_breaks_at_every_step() {
     let file = common::json("13-commit.json");
-    let parts = [("steps", "cases", 59), ("late_steps", "late", 54)];
+    let parts = [("steps", "cases", 59), ("late_steps", "late", 64)];
     for (late, (steps, cases, count)) in [false, true].into_iter().zip(parts) {
         let (got_steps, got) = breaks(late);
         assert_eq!(json!(got_steps), file[steps]);
@@ -444,6 +455,7 @@ fn file_13_names_every_stop() {
         Stop::CsvInUse,
         Stop::CsvLost,
         Stop::CheckAfter,
+        Stop::NotReadAgain,
         Stop::NothingToUndo,
         Stop::BackupChanged,
     ];

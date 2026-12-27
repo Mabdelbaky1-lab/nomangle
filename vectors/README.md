@@ -22,7 +22,7 @@ They were made by a first version of the rules in Python, always with the same b
 | `10-generated.jsonl.gz` | 12,000 | random texts (5,200) and random work in random tables (6,800), seed 2026. The expected CSV comes from a simple model, not from the rules |
 | `11-changes.json`, `11-many.*` | 7 | the list of changes as a person reads it, with 5 and with 5,000 changes |
 | `12-damage.json` | 98 | what Excel alone would do to a text. **Calculated, not measured yet** |
-| `13-commit.json` | 59 + 54 | writing breaks off at every step on the disk: the CSV is always the complete old or the complete new one |
+| `13-commit.json` | 59 + 64 | writing breaks off at every step on the disk: the CSV is always the complete old or the complete new one |
 | `14-layout.json` | 8 | widths, hidden columns and the fixed part come back in the next workbook |
 | `15-answers.jsonl.gz` | 24 | answers are remembered by what they are about, after the next save and after sorting |
 | `16-books.jsonl.gz` | 150 | random work in whole workbooks, many things at once, with random answers, seed 2026. The expected result is what the reference says, and the second program says the same |

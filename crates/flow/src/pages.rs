@@ -569,10 +569,12 @@ impl Second<'_> {
     }
 }
 
-/// Nothing was written. `why`: the reason first and last what is safe, see `reasons.rs`. `again`: trying once more can help.
+/// Nothing was written. `why`: the reason first and last what is safe, see `reasons.rs`. `again`: trying once more can help. `is_there`: the new file has its place,
+/// and only the look at it afterwards did not work.
 pub fn cannot_write(
     w: Words,
     file: &str,
+    is_there: bool,
     why: Vec<String>,
     again: bool,
     second: Option<Second<'_>>,
@@ -584,7 +586,17 @@ pub fn cannot_write(
         (false, None) => id::HARMLESS,
     };
     Page {
-        headline: w.head(file, &[w.t("no.write", &[])]),
+        headline: w.head(
+            file,
+            &[w.t(
+                if is_there {
+                    "no.not-read-again.part"
+                } else {
+                    "no.write"
+                },
+                &[],
+            )],
+        ),
         lines: plain(why),
         answers: second.map(|second| second.answer(w)).into_iter().collect(),
         buttons: retry.into_iter().chain([harmless(w, "b.close")]).collect(),
