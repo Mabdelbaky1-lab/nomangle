@@ -1010,6 +1010,11 @@ def _rank(value):
     return (2, 0.0, '') if value is None else (0, value, '') if isinstance(value, float) else (1, 0.0, str(value).lower())
 
 
+def _rank_of_text(text):
+    """The same for a text of the CSV as a person reads it: a number is a number, also in a column of texts"""
+    return _rank(None if text == '' else as_number(text)[0] if as_number(text) else text)
+
+
 def _sorted_by(ranks, order):
     """ranks: the old rows, order: their numbers as they stand in the sheet now. -> (column, highest first) of the first column in which they are in
     order now and were not before, or None"""
@@ -1796,6 +1801,7 @@ class Review:
         self.sheet = book.sheet(self.places.part)
         self.layout = layout_of(self.sheet, self.now, table)
         self.warnings, self.notes = [], []
+        self.on_disk = None                                         # the rows of the CSV that stands on the disk now: 10.2 and 10.8. None: the opened one
         self.facts, self.twins = [Facts(table, c) for c in range(table.width)], {}
         self._style()
         self._rows(book.by_hand)
@@ -1834,6 +1840,15 @@ class Review:
         name = self.extra[x][0] if column < 0 else (titles + [''] * column)[column - 1]
         twice = (titles + [title for title, _, _ in self.extra.values()]).count(name) > 1
         return name if _space.sub('', name) and not twice else column_letters(column if x is None else x + 1)
+
+    def names_of_new_columns(self):
+        """A new column is known by its title, the second one with the same title by title, U+0000 and number"""
+        seen, names = collections.Counter(), {}
+        for place in sorted(self.extra):
+            title = self.extra[place][0]
+            seen[title] += 1
+            names[-1 - place] = 'new ' + title + ('\0%d' % seen[title] if seen[title] > 1 else '')
+        return names
 
     def fits(self, text):
         try:
@@ -2074,7 +2089,19 @@ class Review:
 
 # ================================================================ 10. the new CSV, its check, and the list of changes
 
-Line = collections.namedtuple('Line', 'fields texts source y origins')     # origins: old column, or -1 - column now for a new one
+# origins: old column, or -1 - column now for a new one. disk: a row that was added in Excel and written before: its row on the disk
+Line = collections.namedtuple('Line', 'fields texts source y origins disk', defaults=(None,))
+
+
+def named_cells(line, names):
+    """-> {column: text}. Columns count from 1. An empty text and none are the same for a person, so empty ones are left out"""
+    fields = zip(line.origins, line.texts) if line.origins else enumerate(line.texts)
+    cells = sorted(((c, text) for c, text in fields if c is not None and text), key=lambda cell: (cell[0] < 0, abs(cell[0])))
+    return {names[c] if c < 0 else str(c + 1): text for c, text in cells}
+
+
+def _as_key(cells):
+    return tuple(sorted(cells.items()))
 
 
 class Result:
@@ -2088,13 +2115,13 @@ class Result:
         self.changed, self.added, self.removed, self.waiting = [], [], [], []
         self.free, self.aside, self.emptied = set(), set(), set()   # for the check: fields with a text from an answer, rows that are left out or wait, emptied rows
         self.csv, self.warnings, self.notes, lines = None, list(review.warnings), list(review.notes), self._lines()
-        now = [l.source for l in lines if l.source is not None and l.source < review.old_count]
+        places = self._places(lines)
+        lines = [l._replace(disk=place[2]) if place and place[1] else l for l, place in zip(lines, places)]
+        now = [place for place in places if place is not None and place[0] < review.old_count]
         self.moved = len(now) - len(_longest_rise(now))
         self.moved_by = self._sorted_by(lines) if self.moved else None
-        if self.moved and order == 'old':                           # the old rows in their old order, the new ones below them
-            old = sorted((l for l in lines if l.source is not None), key=lambda l: l.source)
-            lines = [l for l in old if l.source < review.old_count] + [l for l in lines if l.source is None] + [
-                l for l in old if l.source >= review.old_count]
+        if order == 'old':
+            lines = self._in_old_order(lines, places)
         ends = [self.table.ends[l.source] if l.source is not None else '' for l in lines]
         ends = [e or review.line_end for e in ends]
         if ends and not (self.table.ends and self.table.ends[-1]) and lines[-1].fields != ['']:
@@ -2106,6 +2133,63 @@ class Result:
             text = self.table.prefix + ''.join(self.table.separator.join(l.fields) + e for l, e in self.lines)
             self.csv = self.table.letters.mark + encode(text, self.table.letters.name)
             self._check()
+
+    def _places(self, lines):
+        """For every row its place in the file, or None when the file does not have it yet. An old row: its number. A row that was added in Excel and
+        written before is known by its contents (10.8): behind the old row below which it stands on the disk. Of equal rows first those that stand below
+        the same old row as there, then the others in their order"""
+        known, above, names = collections.defaultdict(list), -1, self.review.names_of_new_columns()
+        for n, (source, cells, *_) in enumerate(self.review.on_disk or ()):
+            above = source - 1 if source is not None else above
+            if source is None:
+                known[_as_key(cells)].append((above, 1, n))
+        keys = [_as_key(named_cells(l, names)) if known and l.source is None else None for l in lines]
+        places, above = [(l.source, 0, 0) if l.source is not None else None for l in lines], -1
+        for n, line in enumerate(lines):
+            above = above if line.source is None else line.source
+            same = [place for place in known.get(keys[n], ()) if place[0] == above]
+            if same:
+                places[n] = same[0]
+                known[keys[n]].remove(same[0])
+        return [place or known.get(key) and known[key].pop(0) or None for place, key in zip(places, keys)]
+
+    def _in_old_order(self, lines, places):
+        """Every row of the file stays where it stands in the file, and a new one goes directly behind the row below which it stands in the sheet. In a
+        sheet that was sorted, or in which more than half of the rows moved, this row can be any other one. Then it counts only when both have the same value in the column of the sorting, or when
+        the row below the new one still follows it in the file. Else the new row goes to the end. Nothing comes above titles that were sorted away: in the
+        file they are on top"""
+        review, top, end = self.review, (-1, 0, 0), (self.review.old_count - 1, 2, 0)
+        by, count = self.moved_by and self.moved_by['column'] - 1, sum(place is not None and place[0] < review.old_count for place in places)
+        is_sorted = by is not None or self.moved * 2 > count
+        value = lambda line: next((_rank_of_text(text) for text, c in zip(line.texts, line.origins) if c == by and text), None)
+        file = sorted(place for place in places if place)
+        follows = dict(zip([top] + file, file))
+        below, behind = [None] * len(lines), collections.defaultdict(list)
+        for n in range(len(lines) - 1, 0, -1):
+            below[n - 1] = places[n] or below[n]
+        at, above = top, None                                       # the place of the last row of the file, or the end; the row above
+        for line, place, next_one in zip(lines, places, below):
+            if place:
+                at = place
+            elif at == top and review.head == 'moved' or is_sorted and follows.get(at, end) != next_one and not (
+                    by is not None and above and value(line) and value(line) == value(above)):
+                at = end
+            behind[at].append(line)
+            above = line
+        lines = [line for place in sorted(behind) for line in behind[place]]
+        added, last, entries = [], None, {row['row'] + n: row for row in self.added for n in range(row.get('count', 1))}
+        for line in lines:                                          # the list names them as they stand in the file. Empty rows that stand together are one entry
+            if line.source is not None:
+                last = None
+                continue
+            entry = entries[line.y + 1]
+            if last and last[0] is entry and last[1] + added[-1].get('count', 1) == line.y + 1:
+                added[-1]['count'] = added[-1].get('count', 1) + 1
+            else:
+                added.append(collections.OrderedDict([('row', line.y + 1), ('cells', entry['cells']), ('look', [])]))
+                last = entry, line.y + 1
+        self.added = added
+        return lines
 
     def _ask(self, kind, column, row, options, old='', now='', old_row=None):
         """-> (answer, text), or ('open', '') when the person has not decided. column: 1, 2, 3 is a column of the CSV, -4 is a new one in place 4 of
@@ -2177,7 +2261,7 @@ class Result:
             else:
                 self.changed += changed
                 self.added += [entry] if entry else []
-                lines += [line] * row.count
+                lines += [line._replace(y=line.y + n) for n in range(row.count)]
         if together:
             self.waiting += [{'old row': i + 1, 'cells': table.text[i]} for i in sorted(gone)]
             lines, gone = self._put_back(lines, sorted(gone), inside), set()
@@ -2367,8 +2451,7 @@ class Result:
 
     def _sorted_by(self, lines):
         """The column by which the rows are in order now and were not before. For the words only"""
-        value = lambda t: None if t == '' else as_number(t)[0] if as_number(t) else t
-        by = _sorted_by([[_rank(value(t)) for t in row] for row in self.table.text],
+        by = _sorted_by([[_rank_of_text(t) for t in row] for row in self.table.text],
                         [l.source for l in lines if l.source is not None and self.table.head < l.source < self.review.old_count])
         return collections.OrderedDict([('column', by[0] + 1), ('down', by[1])]) if by else None
 
@@ -2479,6 +2562,7 @@ Answered = collections.namedtuple('Answered', 'kind column who answer text')
 def _who(review, kind, column, item):
     """What a question is about, in words that are still true after the next save, when rows and new columns stand elsewhere -> (column, who).
     A new column is known by its title"""
+    at = column
     if column is not None and column < 0:
         column = review.extra[-1 - column][0]
     if kind in ('head', 'column'):
@@ -2487,7 +2571,9 @@ def _who(review, kind, column, item):
         return column, [item['old row'], item['now']]
     y = item['row'] - 1                                             # a new row: everything that stands in it, formulas as formulas
     cells = dict(review.found[y] if y < len(review.found) else {}, **{review.table.width + x: cells[y] for x, cells in review.added.items() if y in cells})
-    return column, [[c, '=' + cell.formula if cell.formula is not None else shown(cell, review.shift)] for c, cell in sorted(cells.items())]
+    asked = None if at is None else at - 1 if at > 0 else review.table.width - 1 - at
+    text = lambda c, cell: shown(cell, review.shift) if cell.formula is None else '=' + cell.formula + ('\0' + item['now'] if c == asked else '')
+    return column, [[c, text(c, cell)] for c, cell in sorted(cells.items())]            # but the cell of the question with its result: another one is another question
 
 
 def remember(result):

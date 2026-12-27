@@ -46,6 +46,7 @@ impl<'a> Writer<'a> {
             row: Some(row.row),
             fields,
             is_put_back: false,
+            on_disk: None,
         };
         let added = row.source.is_none().then(|| AddedRow {
             row: row.row,

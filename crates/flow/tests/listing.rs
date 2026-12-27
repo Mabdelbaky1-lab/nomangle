@@ -662,6 +662,7 @@ fn the_order_is_written_only_when_somebody_says_so() {
     made.outcome.moved = 5;
     made.outcome.moved_by = Some((1, false));
     made.outcome.lines.swap(2, 5);
+    made.since.moves_rows = true;
     made.change(3, PRICE, "1");
     let line = |made: &Made| {
         let page = listed(made).page;
@@ -692,6 +693,7 @@ fn the_order_is_written_only_when_somebody_says_so() {
     assert_eq!(line(&made), (alone.into(), None));
     // the file has this order already: nothing to say
     made.sources.swap(2, 5);
+    made.since.moves_rows = false;
     assert_eq!(listed(&made).page.lines.len(), 1);
 }
 
@@ -700,6 +702,7 @@ fn only_the_order_can_be_new() {
     let mut made = shop(9);
     made.outcome.moved = 5;
     made.outcome.lines.swap(2, 5);
+    made.since.moves_rows = true;
     made.order = RowOrder::Chosen;
     let page = listed(&made).page;
     assert_eq!(unframed(&page.headline), "shop.csv: rows in a new order");

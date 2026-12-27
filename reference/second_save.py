@@ -24,28 +24,17 @@ THINGS = ['Coffee', 'Dates', 'Honey', 'Tea', 'Soap', 'Salt', 'Mint', 'Rose water
 
 # ---------------------------------------------------------------- what stands in a CSV, and what is new in another one
 
-def names_of_new_columns(review):
-    """A new column is known by its title, the second one with the same title by title, U+0000 and number"""
-    seen, names = collections.Counter(), {}
-    for place in sorted(review.extra):
-        title = review.extra[place][0]
-        seen[title] += 1
-        names[-1 - place] = 'new ' + title + ('\0%d' % seen[title] if seen[title] > 1 else '')
-    return names
-
-
 def rows_of(result):
-    """-> [[old row or None, {column: text}, does it stand there as it was opened, because a question is open]] for the new CSV.
+    """-> [[old row or None, {column: text}, does it stand there as it was opened, because a question is open, for a row that was added in Excel its row on the disk]] for
+    the new CSV.
     Rows and columns count from 1. An empty text and none are the same for a person, so empty ones are left out"""
     review, rows = result.review, []
-    names = names_of_new_columns(review)
+    names = review.names_of_new_columns()
     asked = {item['old row'] for q in result.questions() for item in q['items'] if item['answer'] is None and item['old row'] is not None}
     for line, _ in result.lines:
-        fields = zip(line.origins, line.texts) if line.origins else enumerate(line.texts)
-        cells = sorted(((c, text) for c, text in fields if c is not None and text), key=lambda cell: (cell[0] < 0, abs(cell[0])))
         old = None if line.source is None else line.source + 1
         waits = bool(result.open) and old is not None and old <= review.old_count and (line.y is None or old in asked)
-        rows.append([old, {names[c] if c < 0 else str(c + 1): text for c, text in cells}, waits])
+        rows.append([old, core.named_cells(line, names), waits, None if line.disk is None else line.disk + 1])
     return rows
 
 
@@ -60,6 +49,10 @@ def since(disk, new, is_open):
     before, after = (collections.Counter(text(row[1]) for row in rows if row[0] is None) for rows in (disk, new))
     came, went = (list(map(json.loads, some.elements())) for some in (after - before, before - after))
     columns_was, columns_now = ({c for row in rows for c in row[1] if c.startswith('new ')} for rows in (disk, new))
+    # and does everything that both have still follow each other in the same order?
+    on_disk = {row[0]: n for n, row in enumerate(disk, 1) if row[0] is not None}
+    order = [n for n in (on_disk.get(row[0]) if row[0] is not None else row[3] for row in new) if n is not None]
+    assert all(disk[row[3] - 1][:2] == [None, row[1]] for row in new if row[3] is not None)
     takes_back = any(row in waits for row, *_ in cells) or any(row in waits for row in now if row not in was) or went or columns_was - columns_now
     return {
         # a column that comes or goes is one line for the person, not one for each cell
@@ -69,6 +62,7 @@ def since(disk, new, is_open):
         'columns in': sorted(columns_now - columns_was),
         'columns out': sorted(columns_was - columns_now),
         'takes back': bool(is_open and takes_back),
+        'rows moved': order != sorted(order),
     }
 
 
@@ -86,6 +80,7 @@ class Day:
     def save(self):
         """-> what comes out without any answer, and with every suggested one"""
         review = core.Review(self.book.bytes(), self.table.data, self.note)
+        review.on_disk = self.rows
         return review.result(None, rest='stay'), review.result('suggested')
 
     def write(self, result):
@@ -166,8 +161,8 @@ def edit_a_cell(r, book, rows):
 PROVES = ('The save after a writing. csv: the file as it was opened. parts: the workbook after the later save. disk: the CSV that stands there now, disk rows: its rows, [old row or null, {column: text}], empty texts left out; '
           '"new colour" is a new column with this title, the second one with the same title is "new colour", U+0000, "2". '
           'clear: without any answer and with rest = stay; suggested: every question has its suggested answer (missing: a question has none); answered (only with new columns): these columns go in, all other questions are open. '
-          'In all three: new (the CSV), open (open questions), rows ([old row or null, cells, does it only stand there because a question is open]), and against the disk: changed [old row, column, on the disk, new], '
-          'added, removed (cells of whole rows), columns in, columns out (their cells are not in changed), takes back (true: nothing may be written before the questions are answered), nothing changed (the same bytes as on the disk).')
+          'In all three: new (the CSV), open (open questions), rows ([old row or null, cells, does it only stand there because a question is open, for a row that was added in Excel its row in disk rows or null]), and against the disk: changed [old row, column, on the disk, new], '
+          'added, removed (cells of whole rows), columns in, columns out (their cells are not in changed), takes back (true: nothing may be written before the questions are answered), rows moved (rows that both files have follow each other in another order), nothing changed (the same bytes as on the disk).')
 
 LIST = b'code,name,price,stock\r\n0101,Dates,6.73,56\r\n0102,Nuts,8.25,25\r\n0103,Salt,2.56,51\r\n0104,Clay cup,4.31,59\r\n'
 LONG = LIST.replace(b'8.25,25\r', b'8.25,25,old note\r')            # this row has a field without a title
@@ -181,9 +176,22 @@ def deletes(y):
     return lambda book: book.delete_row(book.sheets[0], y)
 
 
+def inserts(y, *texts):
+    def work(book):
+        book.insert_row(book.sheets[0], y)
+        type_row(book, y, texts)
+    return work
+
+
+def swaps(y, other):
+    return lambda book: book.move_row(book.sheets[0], y, other)
+
+
 PRICE = [types(2, 3, '7.10')]
 SOAP = [types(6, 1, '0105'), types(6, 2, 'Soap'), types(6, 3, '3.00'), types(6, 4, '9')]
 NOTES = [types(1, 5, 'note'), types(2, 5, 'red'), types(1, 6, 'note'), types(2, 6, 'small')]
+INVOICES = b'invoice,line,what,amount\r\n1001,1,Pen,2.50\r\n1001,2,Paper,4.00\r\n1002,1,Tea,3.00\r\n1002,2,Cup,6.50\r\n1003,1,Lamp,12.00\r\n'
+RULER = [inserts(4, '1001', '3', 'Ruler', '1.75')]
 BY_HAND = [                                                         # name, what is done before the first writing, what is done after it
     ('a change that is written is taken back in Excel: it is a change of the file', PRICE, [types(2, 3, '6.73')]),
     ('one more cell: only this one is new', PRICE, [types(3, 4, '26')]),
@@ -201,6 +209,16 @@ BY_HAND = [                                                         # name, what
     ('two new columns with one title are written, then a value in the second one is changed', NOTES, [types(2, 6, 'large')]),
     ('two new columns with one title are written, then a new row with a value in both', NOTES, SOAP + [types(6, 5, 'blue'), types(6, 6, 'flat')]),
     ('a row has a field without a title: it is changed after a writing', PRICE, [types(3, 5, 'new note')], LONG),
+    ('a new line of an invoice is written, and then two lines of another invoice change places: it stays where it is', RULER, [swaps(5, 6), types(6, 4, '3.20')], INVOICES),
+    ('the same, and the list is sorted by the price', RULER, [lambda book: book.sort(book.sheets[0], 4), types(3, 3, 'Ink')], INVOICES),
+    ('the same, and nothing else is new: the same bytes as on the disk', RULER, [lambda book: book.sort(book.sheets[0], 4)], INVOICES),
+    ('two new rows are written, and then they change places: the same bytes as on the disk', SOAP + [types(7, 1, '0106'), types(7, 2, 'Wool'), types(7, 3, '4.00'), types(7, 4, '3')], [swaps(6, 7)]),
+    ('two equal new rows are written, sorted, and one more comes below the first one', [inserts(3, '0105', 'Soap', '3.00', '9'), inserts(5, '0105', 'Soap', '3.00', '9')],
+     [lambda book: book.sort(book.sheets[0], 1), inserts(7, '0109', 'Figs', '5.00', '1')]),
+    ('two equal new rows are written below two invoices, and the upper one is deleted again', [inserts(4, '1001', '3', 'Bag', '0.10'), inserts(7, '1001', '3', 'Bag', '0.10')], [deletes(4)], INVOICES),
+    ('the same, the lower one is changed, and one more like the first comes further up', [inserts(4, '1001', '3', 'Bag', '0.10'), inserts(7, '1001', '3', 'Bag', '0.10')],
+     [types(7, 4, '0.20'), inserts(3, '1001', '3', 'Bag', '0.10')], INVOICES),
+    ('a new row is written, and then the row above it is deleted', [inserts(4, '0105', 'Soap', '3.00', '9')], [deletes(3), swaps(4, 5)]),
     ('a field without a title is written and taken back', [types(3, 5, 'new note')], [types(3, 5, 'old note')], LONG),
 ]
 
@@ -301,6 +319,8 @@ def judge(day, end, opened, result, sheet):
     """-> what is to be said about this result. sheet: what the workbook says, the result with an answer to every question"""
     rows = rows_of(result)
     news = since(day.rows, rows, result.open)
+    if news['rows moved']:
+        return 'WRONG: the file does not keep its order'
     is_empty = not any(value for name, value in news.items() if name != 'takes back')
     if not is_told(day.rows, rows, news):
         return 'WRONG: the list does not say what is new'

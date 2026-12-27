@@ -204,7 +204,7 @@ fn nothing_is_written_while_something_would_go_back() {
 /// Only then is nothing in the file that the list does not show.
 #[test]
 fn an_empty_list_with_other_bytes_is_only_another_order() {
-    let (mut same, mut moved) = (0, 0);
+    let mut same = 0;
     for save in SAVES.iter() {
         let (said, what) = (&save.said, &save.what);
         if save.takes_back() || said.numbers != [0; 5] {
@@ -218,9 +218,8 @@ fn an_empty_list_with_other_bytes_is_only_another_order() {
             "{what}"
         );
         same += usize::from(is_same);
-        moved += usize::from(!is_same);
     }
-    assert!(same > 200 && moved > 0, "{same} and {moved}");
+    assert!(same > 200, "{same}");
 }
 
 /// The rows have numbers of their own, but a person knows the words beside them. The list says these, also for a row that the sheet does not have any more.
@@ -464,5 +463,5 @@ fn every_save_of_the_file_is_the_same_through_the_window() {
     });
     let count = |kind| became.iter().filter(|one| **one == kind).count();
     let counts = [Became::Written, Became::Grey, Became::Same].map(count);
-    assert_eq!(counts, [701, 272, 202], "written, grey, the same");
+    assert_eq!(counts, [713, 268, 210], "written, grey, the same");
 }

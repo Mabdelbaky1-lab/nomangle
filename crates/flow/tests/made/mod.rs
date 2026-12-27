@@ -79,6 +79,7 @@ impl Made {
         let disk = Table::open(csv.as_bytes().to_vec(), how, &Limits::default()).unwrap();
         let line = |row: usize| Line {
             source: Some(row),
+            on_disk: None,
             row: Some(row),
             texts: disk.texts(row).map(|text| text.into_owned()).collect(),
             origins: (0..disk.rows[row].fields.len()).map(Col::Old).collect(),
@@ -208,6 +209,7 @@ impl Made {
         self.since.added.push(self.outcome.lines.len());
         self.outcome.lines.push(Line {
             source: None,
+            on_disk: None,
             row: Some(row - 1),
             origins: Arc::from_iter((0..texts.len()).map(Col::Old)),
             texts: texts.clone(),

@@ -241,7 +241,7 @@ def expected(result, plan, order):
     answer = {(q['column'], i['row']): i for q in result.questions() for i in q['items'] if q['column']}
     out_rows = {i['row'] + n for q in result.questions() if q['kind'] in core.NOT_A_CELL for i in q['items'] if i['row'] for n in range(i.get('count', 1))}
     wide = result.review.usual_width
-    lines, fresh, pairs = [], [], {row.y + 1: row.source for row in result.review.rows}
+    lines, pairs = [], {row.y + 1: row.source for row in result.review.rows}
     last = max([y for y, (old, cells, _) in enumerate(rows, 1) if any(v is not None for v, _ in cells.values()) or any(
         v is not None and c not in cells for c, v in enumerate(table.put[old - 1] if old else ()))] + [0])
     for y, (old, cells, texts) in enumerate(rows, 1):
@@ -270,11 +270,29 @@ def expected(result, plan, order):
                 text = table.text[old - 1][c]
             if c < len(texts):
                 texts[c] = text
-        (lines if old is not None or order == 'new' or not moved else fresh).append((old, texts))
+        lines.append([old, texts])
     if order == 'old' and moved:                                    # the generator knows whether it moved rows. When it did not, every row
                                                                     # must be where the person sees it, whatever the program believes
-        lines.sort(key=lambda l: l[0])
-    return [t for _, t in lines + fresh] + [list(t) for t in table.text[used:]]
+        lines = in_the_file(lines, result.moved_by, result.moved * 2 > sum(old is not None for old, _ in lines))
+    return [t for _, t in lines] + [list(t) for t in table.text[used:]]
+
+
+def in_the_file(lines, by, is_mixed=False):
+    """[old row or None, texts] as they stand in the sheet -> as they stand in the file. A new row stays with the row above it. by: the column by which the
+    sheet was sorted. is_mixed: more than half of the rows stand elsewhere. Then it stays only with one of the same kind, or between two rows that belong together, and else it goes to the end"""
+    here, end = sorted(old for old, _ in lines if old), max([old for old, _ in lines if old] + [0]) + 1
+    kind = lambda texts: (lambda text: core.as_number(text)[0] if core.as_number(text) else text.lower())(texts[by['column'] - 1] if by['column'] <= len(texts) else '')
+    out, at = [], 0
+    for n, (old, texts) in enumerate(lines):
+        if old:
+            at = old
+        elif by or is_mixed:
+            below = next((old for old, _ in lines[n:] if old), None)
+            together = below and below == next((old for old in here if old > at), None)
+            if not together and not (by and n and kind(texts) != '' and kind(texts) == kind(lines[n - 1][1])):
+                at = end
+        out.append((at, old is None, n, texts))
+    return [(old, texts) for old, _, _, texts in sorted(out)]
 
 
 def read_with_csv(data, table):
@@ -495,7 +513,7 @@ def equal_rows(r, work, named=False):
     lines = [[p[0] if p else None, row] for p, (_, row) in zip(pairs, rows)]
     moved = len(core._longest_rise(numbers)) < len(numbers)
     if moved:                                                       # chapter 10: the file keeps its order
-        lines = sorted((l for l in lines if l[0] is not None), key=lambda l: l[0]) + [l for l in lines if l[0] is None]
+        lines = in_the_file([[None if i is None else i + 1, row] for i, row in lines], None, 2 * (len(numbers) - len(core._longest_rise(numbers))) > len(numbers))
     if work not in 'smo':
         return 'right' if [row for _, row in lines] == [row for _, row in rows] else 'at another place'
     if order == sorted(order):

@@ -19,6 +19,8 @@ pub(super) struct Draft<'a> {
     pub(super) fields: Fields<'a>,
     /// Something waits for an answer, and the old row was put back.
     pub(super) is_put_back: bool,
+    /// Added in Excel and written before: its row on the disk.
+    pub(super) on_disk: Option<usize>,
 }
 
 impl Draft<'_> {
@@ -433,6 +435,7 @@ impl<'a> Writer<'a> {
             row: None,
             fields: self.old_fields(old),
             is_put_back: true,
+            on_disk: None,
         };
         self.spend(draft.new_fields())?;
         Ok(draft)

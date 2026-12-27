@@ -82,7 +82,7 @@ fn an_answer_counts_for_the_same_thing_only() {
         count += 1;
     }
     println!("{count} cases");
-    assert_eq!(count, 22);
+    assert_eq!(count, 24);
 }
 
 /// The first save of a case with one answer: its review, and what is remembered.

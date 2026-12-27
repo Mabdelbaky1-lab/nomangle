@@ -17,16 +17,16 @@ They were made by a first version of the rules in Python, always with the same b
 | `5-decide.json` | 3,384 in 67 blocks | what a changed cell becomes: 31 kinds of columns against 51 kinds of cells |
 | `6-rows.json` | 492 | which new row is which old row: sorted, deleted, added, equal rows. The last 57 are small lists, one for each decision of the search |
 | `7-reader.json` | 131 | workbooks that no Excel writes: broken XML, bombs, cells in the wrong place. Read right or refused, never guessed |
-| `8-attacks.jsonl.gz` | 316 | every way we found to get a wrong value into the CSV without a word: the workbook, the question or the text that must come out, and why |
+| `8-attacks.jsonl.gz` | 317 | every way we found to get a wrong value into the CSV without a word: the workbook, the question or the text that must come out, and why |
 | `9-real-excel.json`, `real-excel/` | 28 | **what the real Excel saved** (Microsoft Excel 16.118.1 for Mac, 24 December 2026): 16 workbooks of five CSV files, each with the CSV and the changes that must come out |
 | `10-generated.jsonl.gz` | 12,000 | random texts (5,200) and random work in random tables (6,800), seed 2026. The expected CSV comes from a simple model, not from the rules |
 | `11-changes.json`, `11-many.*` | 7 | the list of changes as a person reads it, with 5 and with 5,000 changes |
 | `12-damage.json` | 98 | what Excel alone would do to a text. **Calculated, not measured yet** |
 | `13-commit.json` | 59 + 54 | writing breaks off at every step on the disk: the CSV is always the complete old or the complete new one |
 | `14-layout.json` | 8 | widths, hidden columns and the fixed part come back in the next workbook |
-| `15-answers.jsonl.gz` | 22 | answers are remembered by what they are about, after the next save and after sorting |
+| `15-answers.jsonl.gz` | 24 | answers are remembered by what they are about, after the next save and after sorting |
 | `16-books.jsonl.gz` | 150 | random work in whole workbooks, many things at once, with random answers, seed 2026. The expected result is what the reference says, and the second program says the same |
-| `17-second-save.jsonl.gz` | 576 | the save after a writing: what the list shows against the CSV on the disk, and when the button must be grey |
+| `17-second-save.jsonl.gz` | 584 | the save after a writing: what the list shows against the CSV on the disk, and when the button must be grey |
 | `18-two-doubts.jsonl.gz` | 98 | a second round of attacks, in the form of file 8: two things are wrong with one value, two accidents happened to one column, or a barcode was read into the wrong cell |
 
 About 5.1 MB together.

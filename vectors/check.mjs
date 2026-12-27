@@ -1075,7 +1075,7 @@ class Review {
       if (!waits && !(together && !known(row))) {
         out.changed.push(...changed)
         if (entry) out.added.push(entry)
-        for (let n = 0; n < row.count; n++) lines.push(line)
+        for (let n = 0; n < row.count; n++) lines.push(row.source === null ? { ...line, y: row.y + n } : line)
         continue
       }
       out.waiting.push(...changed, ...entry ? [entry] : [])
@@ -1103,7 +1103,7 @@ class Review {
     const sources = lines.map(l => l.source).filter(s => s !== null), end = table.rows.slice(this.old).map((_, i) => asItWas(this.old + i))
     out.moved = sources.length - longestRise(sources).length
     out['moved by'] = out.moved ? this.sortedBy(sources) : null
-    if (out.moved && sequence === 'old') lines = [...lines.filter(l => l.source !== null).sort((a, b) => a.source - b.source), ...lines.filter(l => l.source === null)]
+    if (sequence === 'old') lines = this.oldOrder(lines, out, sources)
     lines.push(...end)
     // 10.4: line ends
     const ends = lines.map(l => (l.source !== null && table.rows[l.source].end) || this.end), last = lines.at(-1)?.fields
@@ -1113,6 +1113,32 @@ class Review {
     const questions = [...count(asked.map(a => a.kind + ' ' + (a.column ?? 0))).keys()].map(k => k.split(' ')).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || (a[1] < 0) - (b[1] < 0) || Math.abs(a[1]) - Math.abs(b[1]))
       .map(([kind, c]) => ({ kind, column: +c || null, items: asked.filter(a => a.kind === kind && (a.column ?? 0) === +c).map(a => a.item) }))
     return { text: waits ? null : table.prefix + lines.map((l, i) => l.fields.join(table.sep) + ends[i]).join(''), ...out, order: sequence, 'columns added': inside, questions, warnings, notes }
+  }
+  oldOrder(lines, out, sources) {                                    // 10.2: a new row stays behind the row above it. In a sorted sheet that needs a reason
+    const { text, head } = this.table, by = out['moved by']?.column, mixed = by || out.moved * 2 > sources.length
+    const inFile = [...sources].sort((a, b) => a - b), follows = i => inFile.find(s => s > i) ?? null
+    const kind = l => { const t = l?.texts[l.from.indexOf(by - 1)] ?? ''; return asNumber(t) ? asNumber(t)[0] : t.toLowerCase() }
+    const groups = new Map([[-1, []], ...inFile.map(s => [s, []]), ['end', []]])
+    let at = -1
+    const stays = n => {                                             // the row below still follows the one above
+      const below = lines.slice(n).find(o => o.source !== null)
+      return at !== 'end' && below !== undefined && follows(at) === below.source
+    }
+    lines.forEach((l, n) => {
+      if (l.source !== null) at = l.source
+      else if (at === -1 && this.head === 'moved' || mixed && !stays(n) && !(by && n && kind(l) !== '' && kind(l) === kind(lines[n - 1]))) at = 'end'
+      groups.get(at).push(l)
+    })
+    const all = [...groups.values()].flat(), entries = out.added
+    out.added = []
+    let last = null                                                  // the list names the new rows as they stand in the file, empty ones together
+    for (const l of all) {
+      const entry = l.source === null ? entries.find(e => l.y + 1 >= e.row && l.y + 1 < e.row + (e.count ?? 1)) : null, before = out.added.at(-1)
+      if (entry && entry === last && before.row + (before.count ?? 1) === l.y + 1) before.count = (before.count ?? 1) + 1
+      else if (entry) out.added.push({ row: l.y + 1, cells: entry.cells, look: [] })
+      last = entry
+    }
+    return all
   }
   sortedBy(sources) {                                                // 10.2: the first column in which the rows are in order now, and were not before
     const { text, width, head } = this.table, body = sources.filter(s => s > head), collate = (a, b) => a < b ? -1 : a > b ? 1 : 0

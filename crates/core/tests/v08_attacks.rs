@@ -8,5 +8,5 @@ fn no_attack_goes_through() {
         .inspect(common::report::attack)
         .count();
     println!("{count} attacks");
-    assert!(count >= 316);
+    assert!(count >= 317);
 }

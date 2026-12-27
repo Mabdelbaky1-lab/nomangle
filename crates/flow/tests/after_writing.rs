@@ -1,5 +1,5 @@
 //! The save after a writing, in words. Now the CSV on the disk is not the one that the workbook was made from, and everything that the
-//! window says is about the one on the disk. The 576 saves of file 17 are in `second_save.rs`; here stands one short story for each rule.
+//! window says is about the one on the disk. The 584 saves of file 17 are in `second_save.rs`; here stands one short story for each rule.
 
 mod checks;
 mod fake;
@@ -508,6 +508,149 @@ fn a_new_workbook_begins_with_the_order_of_the_file() {
     assert!(!office.window.has(id::ORDER));
     office.makes(&[json!(1), json!(3), json!(2), json!(4)]);
     assert!(office.window.has(id::ORDER));
+}
+
+// ---- a row that was added in Excel, and its place
+
+const INVOICES: &str = "invoice,what,amount\r\n1001,Pen,2.50\r\n1001,Paper,4.00\r\n1002,Tea,3.00\r\n1002,Cup,6.50\r\n1003,Lamp,12.00\r\n";
+
+fn ruler() -> Value {
+    json!([null, {"1": ["n", "1001", "", 0], "2": ["s", "Ruler"], "3": price("1.75")}])
+}
+
+fn with_the_ruler() -> String {
+    INVOICES.replace("4.00\r\n", "4.00\r\n1001,Ruler,1.75\r\n")
+}
+
+/// The line belongs to the invoice above it. It stays there when lines of another invoice change places, and also when the whole list is sorted.
+#[test]
+fn a_written_row_keeps_its_place_whatever_moves() {
+    let tea = || json!([4, {"3": price("3.2")}]);
+    let sorted = [
+        json!(1),
+        ruler(),
+        json!(2),
+        tea(),
+        json!(3),
+        json!(5),
+        json!(6),
+    ];
+    let swapped = [
+        json!(1),
+        json!(2),
+        json!(3),
+        ruler(),
+        json!(5),
+        tea(),
+        json!(6),
+    ];
+    for later in [swapped, sorted] {
+        let mut office = Office::open(&pc_with(INVOICES), CSV);
+        office.makes(&[
+            json!(1),
+            json!(2),
+            json!(3),
+            ruler(),
+            json!(4),
+            json!(5),
+            json!(6),
+        ]);
+        office.writes();
+        assert_eq!(office.text(CSV), with_the_ruler());
+        office.makes(&later);
+        assert_eq!(office.list().len(), 1, "{:?}", office.list());
+        assert!(office.window.has(id::ORDER), "{:?}", office.window.lines());
+        office.window.tick();
+        office.writes();
+        assert_eq!(office.text(CSV), with_the_ruler().replace("3.00", "3.20"));
+    }
+}
+
+/// The same in one save: nothing of the invoice is in the file yet but the lines above.
+#[test]
+fn a_new_row_goes_below_the_row_above_it() {
+    let mut office = Office::open(&pc_with(INVOICES), CSV);
+    office.makes(&[
+        json!(1),
+        json!(2),
+        json!(3),
+        ruler(),
+        json!(5),
+        json!(4),
+        json!(6),
+    ]);
+    assert_eq!(office.list(), ["4 | Ruler | new row | – | 1001, 1.75"]);
+    office.writes();
+    assert_eq!(office.text(CSV), with_the_ruler());
+}
+
+/// In a sorted sheet the row above can be any other one. So the new row goes to the end, and its line says it.
+#[test]
+fn a_new_row_in_a_sorted_sheet_goes_to_the_end_and_the_list_says_it() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    let salt = json!([null, {"1": ["s", "0420"], "2": ["s", "Salt"], "3": price("1.5")}]);
+    let by_name = |row: Value| [json!(1), json!(4), json!(3), json!(2), row];
+    office.makes(&by_name(salt.clone()));
+    let line = "5 | Salt | new row | – | 0420, 1.50 | at the end of the file";
+    assert_eq!(office.list(), [line]);
+    office.writes();
+    let with_salt = format!("{SHOP}0420,Salt,1.50\r\n");
+    assert_eq!(office.text(CSV), with_salt);
+    // in the order of Excel its place is the one that she sees
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&by_name(salt));
+    office.window.press(id::ORDER);
+    assert_eq!(office.list(), ["5 | Salt | new row | – | 0420, 1.50"]);
+}
+
+/// Two rows were added and written, and then only these two change places. There is nothing to write and nothing to report, and she can still have the new order.
+#[test]
+fn rows_that_were_added_can_change_places() {
+    let row =
+        |no: &str, name: &str| json!([null, {"1": ["s", no], "2": ["s", name], "3": price("1.5")}]);
+    let (salt, tea) = (|| row("0420", "Salt"), || row("0421", "Tea"));
+    let sheet =
+        |two: [Value; 2]| -> Vec<Value> { (1..=4).map(|row| json!(row)).chain(two).collect() };
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&sheet([salt(), tea()]));
+    office.writes();
+    let both = format!("{SHOP}0420,Salt,1.50\r\n0421,Tea,1.50\r\n");
+    assert_eq!(office.text(CSV), both);
+
+    office.makes(&sheet([tea(), salt()]));
+    assert_eq!(office.name(), "same", "{:?}", office.window.lines());
+    assert!(office.says("In Excel the rows are in a new order. The file keeps its old order."));
+    office.window.press(id::ORDER);
+    assert_eq!(
+        office.window.headline(),
+        "products.csv: rows in a new order"
+    );
+    office.writes();
+    let turned = format!("{SHOP}0421,Tea,1.50\r\n0420,Salt,1.50\r\n");
+    assert_eq!(office.text(CSV), turned);
+    office.makes(&sheet([tea(), salt()]));
+    assert_eq!(office.name(), "same");
+    assert!(!office.window.has(id::ORDER));
+}
+
+/// She has once written the order of Excel, so the file follows it from then on. With "Always write" that is still nothing for a writing without a look.
+#[test]
+fn a_new_order_is_never_written_by_itself() {
+    let mut office = Office::open(&pc_with(SHOP), CSV);
+    office.makes(&sorted());
+    office.window.press(id::ORDER);
+    office.writes();
+    assert_eq!(office.text(CSV), SORTED);
+    let bread = json!([4, {"3": price("6")}]);
+    office.makes(&[json!(1), json!(3), json!(2), bread.clone()]);
+    office.window.tick();
+    office.writes();
+    office.makes(&[json!(1), bread, json!(2), json!(3)]);
+    assert_eq!(
+        office.window.headline(),
+        "products.csv: rows in a new order"
+    );
+    assert_eq!(office.text(CSV), SORTED.replace("5.00", "6.00"));
 }
 
 // ---- going on

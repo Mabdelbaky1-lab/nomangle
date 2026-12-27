@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use super::check::check;
 use super::lines::{Draft, Fields, Unlike, Writer};
+use super::places::{Place, added_in_order, in_old_order};
 use super::style::is_empty_line;
 use super::*;
 
@@ -28,16 +29,19 @@ impl Review {
     ) -> Result<(Outcome, Unlike), Refused> {
         let mut writer = Writer::new(self, answers, order);
         let mut drafts = writer.drafts()?;
-        let now = drafts.iter().filter_map(|draft| draft.source);
-        let now: Vec<usize> = now.filter(|old| *old < self.old_count).collect();
-        let moved = now.len() - longest_rise(&now).len();
-        if moved > 0 && order == Order::Old {
-            // the new rows stand below the old ones
-            drafts.sort_by_key(|draft| match draft.source {
-                Some(old) if old < self.old_count => (0, old),
-                None => (1, 0),
-                Some(old) => (2, old),
-            });
+        let places = self.places_of(&drafts, &writer.columns);
+        for (draft, place) in drafts.iter_mut().zip(&places) {
+            draft.on_disk = place.and_then(Place::on_disk);
+        }
+        let (moved, all) = self.count_moved(&places);
+        let moved_by = match moved {
+            0 => None,
+            _ => self.moved_by(&drafts),
+        };
+        if order == Order::Old {
+            let (column, is_mixed) = (moved_by.map(|(column, _)| column), moved * 2 > all);
+            drafts = in_old_order(self, drafts, places, &writer.columns, column, is_mixed);
+            writer.added = added_in_order(std::mem::take(&mut writer.added), &drafts);
         }
         let open = writer.asking.open;
         let csv = match (open, rest) {
@@ -58,7 +62,7 @@ impl Review {
             removed: writer.removed,
             waiting: writer.waiting,
             moved,
-            moved_by: (moved > 0).then(|| self.moved_by(&now)).flatten(),
+            moved_by,
             columns_in: writer.inside.iter().map(|column| column.place).collect(),
             notes,
             warnings: self.warnings.clone(),
@@ -87,6 +91,7 @@ impl Review {
             let is_asked = |old| asked.get(old).copied();
             Line {
                 source: draft.source,
+                on_disk: draft.on_disk,
                 row: draft.row,
                 origins: Arc::clone(origins),
                 waits: writer.asking.open > 0
@@ -173,10 +178,11 @@ impl Review {
         found.map(|(_, notice)| notice).collect()
     }
 
-    /// The column by which the rows are in order now and were not before. `now`: the old rows as they stand in the sheet.
-    fn moved_by(&self, now: &[usize]) -> Option<(usize, bool)> {
-        let first = self.table.first();
-        let now: Vec<usize> = now.iter().copied().filter(|old| *old >= first).collect();
+    /// The column by which the old rows are in order now and were not before. `drafts`: as they stand in the sheet.
+    fn moved_by(&self, drafts: &[Draft<'_>]) -> Option<(usize, bool)> {
+        let below_titles = self.table.first()..self.old_count;
+        let now = drafts.iter().filter_map(|draft| draft.source);
+        let now: Vec<usize> = now.filter(|old| below_titles.contains(old)).collect();
         sorted_by(&AsRead(&self.table), &now)
     }
 }

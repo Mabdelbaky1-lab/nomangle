@@ -96,6 +96,14 @@ impl Standing<'_> {
         }
     }
 
+    /// It was added in Excel, and this row of the file on the disk is the same one.
+    fn on_disk(&self, row: usize) -> Option<usize> {
+        match self {
+            Standing::File { .. } => None,
+            Standing::New { lines, .. } => lines.get(row)?.on_disk,
+        }
+    }
+
     /// It stands there as it was opened, because a question about it is open.
     fn waits(&self, row: usize) -> bool {
         match self {
@@ -125,6 +133,21 @@ impl Standing<'_> {
             .collect()
     }
 
+    /// The rows that were added in Excel, from top to bottom: their numbers, the old row above each, and what stands in it.
+    pub(crate) fn added_rows(&self) -> Vec<(usize, Option<usize>, BTreeMap<ColName, String>)> {
+        let mut above = None;
+        let row = |row| {
+            above = self.source(row).or(above);
+            let cells = || {
+                let cells = self.cells(row).into_iter();
+                cells.map(|(name, text)| (name.clone(), text.into_owned()))
+            };
+            let is_added = self.source(row).is_none();
+            is_added.then(|| (row, above, cells().collect()))
+        };
+        (0..self.count()).filter_map(row).collect()
+    }
+
     /// The new columns in which something stands.
     fn new_columns(&self) -> BTreeSet<ColName> {
         let has_new_ones = match self {
@@ -151,13 +174,15 @@ pub struct Since {
     pub removed: Vec<usize>,
     pub columns_in: Vec<ColName>,
     pub columns_out: Vec<ColName>,
+    /// The rows that both files have follow each other in another order.
+    pub moves_rows: bool,
     /// Something that is on the disk already would go back to the opened state, only because a question is open. Then nothing
     /// may be written.
     pub takes_back: bool,
 }
 
 impl Since {
-    /// Nothing to show. When the bytes are other ones all the same, only the order of the rows is new, or a question is open
+    /// Nothing changed, came or went. When the bytes are other ones all the same, only the order of the rows is new, or a question is open
     /// about every value of a new column.
     pub fn is_empty(&self) -> bool {
         self.changed.is_empty()
@@ -178,11 +203,13 @@ pub fn since(disk: &Standing, new: &Standing, open: bool) -> Since {
         ..Since::default()
     };
 
+    let mut pairs: Vec<(usize, usize)> = vec![]; // the same row in both
     for (source, &before) in &was {
         let Some(&after) = now.get(source) else {
             out.removed.push(before);
             continue;
         };
+        pairs.push((before, after));
         for (name, old, text) in different_cells(&disk.cells(before), &new.cells(after)) {
             out.takes_back |= new.waits(after);
             // A column that comes or goes is one line for the person, not one for each cell
@@ -199,7 +226,7 @@ pub fn since(disk: &Standing, new: &Standing, open: bool) -> Since {
         }
     }
 
-    // Rows from Excel have no number. Equal contents, equal row
+    // Rows from Excel have no number, only their contents. Which one of equal rows it is, says the engine
     let from_excel = |standing: &Standing| {
         let rows = 0..standing.count();
         let rows = rows.filter(|row| standing.source(*row).is_none());
@@ -209,12 +236,26 @@ pub fn since(disk: &Standing, new: &Standing, open: bool) -> Since {
     for row in from_excel(disk).into_iter().rev() {
         free.entry(disk.cells(row)).or_default().push(row);
     }
+    let mut others = vec![];
     for row in from_excel(new) {
-        let same = free.get_mut(&new.cells(row)).and_then(Vec::pop);
-        if same.is_none() {
-            out.added.push(row);
+        let equal = free.get_mut(&new.cells(row)).zip(new.on_disk(row));
+        let same = equal.and_then(|(equal, before)| {
+            let at = equal.iter().position(|row| *row == before)?;
+            Some(equal.remove(at))
+        });
+        match same {
+            Some(before) => pairs.push((before, row)),
+            None => others.push(row),
         }
     }
+    for row in others {
+        match free.get_mut(&new.cells(row)).and_then(Vec::pop) {
+            Some(before) => pairs.push((before, row)),
+            None => out.added.push(row),
+        }
+    }
+    pairs.sort_unstable();
+    out.moves_rows = !pairs.iter().map(|(_, after)| after).is_sorted();
     let gone: Vec<usize> = free.into_values().flatten().collect();
     out.takes_back = open && (out.takes_back || !gone.is_empty() || !out.columns_out.is_empty());
     out.removed.extend(gone);
@@ -239,11 +280,15 @@ fn different_cells<'a>(old: &'a Cells, new: &'a Cells) -> Vec<(&'a ColName, &'a 
 impl Review {
     /// The new CSV, to be compared with the one on the disk.
     pub fn standing<'a>(&self, outcome: &'a Outcome) -> Standing<'a> {
-        let old = (0..self.table.width).map(|column| (Col::Old(column), ColName::Old(column)));
         Standing::New {
             lines: &outcome.lines,
-            columns: old.chain(self.new_columns()).collect(),
+            columns: self.names_of_columns(),
         }
+    }
+
+    pub(crate) fn names_of_columns(&self) -> HashMap<Col, ColName> {
+        let old = (0..self.table.width).map(|column| (Col::Old(column), ColName::Old(column)));
+        old.chain(self.new_columns()).collect()
     }
 
     /// The opened CSV: it stands on the disk until something is written.

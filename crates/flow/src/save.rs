@@ -118,7 +118,8 @@ impl Save {
             columns: files.rows.columns,
         };
         let allowed = Allowed::default();
-        let review = Review::new(workbook, files.opened, Some(&note), allowed, &limits)?;
+        let mut review = Review::new(workbook, files.opened, Some(&note), allowed, &limits)?;
+        review.keep_order_of(&disk.seen().standing());
         let order = RowOrder::of(&disk.seen(), false).for_the_engine();
         let answers = match memory {
             [] => vec![], // the engine would compare everything once more to find that out
@@ -328,15 +329,22 @@ impl Asked<'_> {
         let compared = Compared::new(self.review, &outcome, &disk, &differences);
         let facts = compared.facts(self.file, order);
         let listing = Listing::new(self.w, &facts, &asks(&outcome), self.is_first);
+        let moves_rows = facts.moves_rows();
         let found = Found {
             order: order_line(self.w, &facts),
             listing,
             outcome,
             differences,
         };
-        match found.is_silent(&self.disk.table) {
-            true => Err(Refused::CheckFailed("the list is silent".into())),
-            false => Ok(found),
+        match () {
+            () if found.is_silent(&self.disk.table) => {
+                Err(Refused::CheckFailed("the list is silent".into()))
+            }
+            // the window says that the file keeps its old order
+            () if order == RowOrder::Old && moves_rows => {
+                Err(Refused::CheckFailed("rows of the file move".into()))
+            }
+            () => Ok(found),
         }
     }
 }
@@ -384,13 +392,12 @@ mod tests {
     }
 
     /// Nothing was typed in Excel, and `disk` is what we have written since: these rows of the CSV that was opened.
-    fn found(disk: &str, rows: [usize; 3]) -> Found {
+    fn save(disk: &str, rows: [Option<usize>; 3]) -> Save {
         let opened = table("no,name\n1,Tea\n2,Salt\n");
         let mut workbook = Cursor::new(vec![]);
         write_workbook(&opened, "products", &Layout::default(), &mut workbook).unwrap();
         let note = opened.note();
         let columns = Rows::opened(&note).columns;
-        let rows = rows.map(Some);
         let files = Files {
             opened: opened.data.clone(),
             rows: Rows::pack(&sha256(disk.as_bytes()), &note.sha256, &rows, columns),
@@ -398,15 +405,43 @@ mod tests {
             disk: disk.into(),
         };
         let workbook = workbook.into_inner();
-        let save = Save::new(
+        Save::new(
             Words(Lang::En),
             "products.csv",
             &workbook,
             files,
             &[],
             false,
-        );
-        save.unwrap().found
+        )
+        .unwrap()
+    }
+
+    fn found(disk: &str, rows: [usize; 3]) -> Found {
+        save(disk, rows.map(Some)).found
+    }
+
+    /// The net below everything else. Nothing is known that falls into it, so it is tried with a CSV that does not belong to its save: other bytes, and the same
+    /// values.
+    #[test]
+    fn what_the_list_does_not_show_is_never_written() {
+        let rows = [Some(0), Some(1), Some(2)];
+        let save = save("no,name\n1,Tea\n2,Salt\n", rows);
+        let quoted = Known {
+            table: table("no,name\n1,Tea\n2,\"Salt\"\n"),
+            sources: rows.into(),
+            columns: vec![ColName::Old(0), ColName::Old(1)],
+        };
+        let asked = Asked {
+            w: save.w,
+            file: &save.file,
+            is_first: false,
+            review: &save.review,
+            disk: &quoted,
+            answers: &[],
+            wants_new_order: false,
+        };
+        let why = asked.find().err();
+        assert_eq!(why, Some(Refused::CheckFailed("the list is silent".into())));
     }
 
     /// The last look before a list is shown. No save is known that ends here, so a list is held beside a CSV that it does not belong to.

@@ -11,6 +11,7 @@ mod new_columns;
 mod one_line;
 mod outcome;
 mod partners;
+mod places;
 mod reasons;
 mod rows;
 mod slots;
@@ -22,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use self::new_columns::NewColumn;
 use self::partners::{Before, Old, Partners};
+use self::places::Written;
 pub(crate) use self::reasons::Reasons;
 use self::rows::Row;
 use self::style::Style;
@@ -30,7 +32,7 @@ use crate::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Order {
-    /// Sorting in Excel does not touch the file.
+    /// Sorting in Excel does not touch the file: it keeps the order that it has on the disk, see [`Review::keep_order_of`].
     Old,
     /// The rows as they stand in the sheet.
     New,
@@ -199,6 +201,8 @@ pub enum Waiting {
 pub struct Line {
     /// Its row in the opened CSV. `None`: a new one.
     pub source: Option<usize>,
+    /// Its row in the CSV on the disk ([`Review::keep_order_of`]), when it was added in Excel and written before.
+    pub on_disk: Option<usize>,
     /// Its row in the sheet. `None`: nothing of it stands there.
     pub row: Option<usize>,
     pub texts: Vec<String>,
@@ -223,7 +227,7 @@ pub struct Outcome {
     pub added: Vec<AddedRow>,
     pub removed: Vec<RemovedRow>,
     pub waiting: Vec<Waiting>,
-    /// So many old rows stand somewhere else in the sheet.
+    /// So many rows of the file stand somewhere else in the sheet: old ones, and those that were added in Excel and written before.
     pub moved: usize,
     /// The column by which they were sorted, and whether its highest value stands first.
     pub moved_by: Option<(usize, bool)>,
@@ -319,6 +323,8 @@ pub struct Review {
     head: Head,
     /// From left to right.
     pub(crate) extra: Vec<NewColumn>,
+    /// The rows that were added in Excel and stand in the CSV on the disk already.
+    written: Written,
     /// The new file and its questions may have so many texts.
     most_texts: usize,
     notes: Vec<Notice>,
@@ -387,6 +393,7 @@ impl Review {
             rows: vec![],
             head: Head::Fine,
             extra: vec![],
+            written: Written::new(),
             most_texts: limits.cells.saturating_mul(2),
             notes: vec![],
             warnings: vec![],
@@ -482,14 +489,27 @@ impl Review {
         }
     }
 
-    /// Everything that stands in a row of the sheet, a formula as a formula. New columns count behind those of the CSV.
-    pub(crate) fn content(&self, row: usize) -> Vec<(usize, String)> {
+    /// One number for every column. New ones count behind those of the CSV.
+    pub(crate) fn number_of(&self, column: Col) -> usize {
+        match column {
+            Col::Old(column) => column,
+            Col::New(place) => self.table.width + place,
+        }
+    }
+
+    /// Everything that stands in a row of the sheet, a formula as a formula. The one in the column `with_result` says its result too.
+    pub(crate) fn content(&self, row: usize, with_result: Option<usize>) -> Vec<(usize, String)> {
         let cells = self.sheet.row(row).map_or(&[][..], |row| &row.cells);
         let content = |(place, cell): &(usize, Cell)| {
-            let column = self.column_at(*place).unwrap_or(self.table.width + place);
+            let column = self.column_at(*place).map_or(Col::New(*place), Col::Old);
+            let column = self.number_of(column);
+            let shown = self.shown(Some(cell));
             let text = match &cell.formula {
+                Some(formula) if with_result == Some(column) => {
+                    format!("={}\0{shown}", formula.text)
+                } // no cell holds a U+0000
                 Some(formula) => format!("={}", formula.text),
-                None => self.shown(Some(cell)).into_owned(),
+                None => shown.into_owned(),
             };
             (column, text)
         };

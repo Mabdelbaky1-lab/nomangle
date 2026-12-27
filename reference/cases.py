@@ -276,6 +276,7 @@ case(G, 'two rows swapped', call('move_row', 4, 6), 'written', order='new')
 case(G, 'a row copied, its number not changed', row(10, 100003, '2026-06-01', 'Example Nine', '07700900109', 'B-9', 1, 5, '8718345678909'), 'written (twice)')
 case(G, 'sorted by price', call('sort', PRICE), 'same', 'the file keeps its order')
 case(G, 'sorted by price, and the person wants the new order', call('sort', PRICE), 'written', order='new')
+case(G, 'a new row in the middle, and two rows further down swapped', do(call('insert_row', 4), row(4, *NINE), call('move_row', 7, 8)), 'written', 'it stays below the row above it. At the end of the file it could belong to another invoice or product')
 case(G, 'sorted, changed and a new row', do(call('sort', PRICE), typed(3, PRICE, '8.5'), row(10, *NINE)), 'written')
 case(G, 'sorted together with the titles', call('sort', PRICE, top=1), 'same')
 case(G, 'sorted together with the titles, and the person wants the new order', call('sort', PRICE, top=1), 'asked head', order='new')
@@ -725,6 +726,10 @@ SAVES = [Save(name, csv.encode(), first, answers, then, asked, new and new.encod
     ('the answer would write another text now', CODES, put(3, 2, 2.345, '0.0'), [['decimals', 2, 3, 'form']], put(3, 2, 2.345, '0.00'), ['decimals'], None),
     ('a new row', LIST, jar_day, [['date', 3, 6, {'text': '4.50'}]], call('sort', 1, descending=True), [], LIST + '5,Example Jar,4.50\r\n'),
     ('another cell of a new row: nobody can tell that it is the same row', LIST, jar_day, [['date', 3, 6, {'text': '4.50'}]], put(6, 2, 'New Jar'), ['date'], None),
+    ('a formula in a new row has another result now, and it would be the same kind of question', LIST, do(row(6, 5, 'Example Jar'), put(6, 3, Formula('Rates!B2*3', 13.3333))), [['decimals', 3, 6, 'empty']],
+     put(6, 3, Formula('Rates!B2*3', 7.1234)), ['decimals'], None),
+    ('the same result, and another cell is new', LIST, do(row(6, 5, 'Example Jar'), put(6, 3, Formula('Rates!B2*3', 13.3333))), [['decimals', 3, 6, 'empty']],
+     put(5, 3, 8), [], LIST.replace('7.25', '8.00') + '5,Example Jar,\r\n'),
     ('two equal new rows with two answers', LIST, two_jars, [['date', 3, 6, {'text': '4.50'}], ['date', 3, 7, {'text': '5.50'}]], nothing, ['date'], None),
     ('a row with totals stays out, and another price changes the total', LIST, total, [['total-row', None, 6, 'out']], do(put(5, 3, 8), put(6, 3, Formula('SUM(C2:C5)', 23.49))), [],
      LIST.replace('7.25', '8.00')),

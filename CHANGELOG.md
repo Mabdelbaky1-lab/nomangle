@@ -4,7 +4,16 @@ What people notice, version by version. The page of a release shows the text of 
 
 ## 1.1.0 (not released yet)
 
-For the Microsoft Store. For everybody who uses `nomangle.exe` from this page nothing changes.
+NoMangle comes to the Microsoft Store. Before that everything was looked at once more, and what was found is repaired, for `nomangle.exe` too.
+
+**In the CSV**
+
+- **A row that you added in Excel keeps its place in the file**, also when other rows are sorted or moved later. Before, it could go to the end of the file without a word, for example under another invoice.
+- **A new row goes below the row above it.** Only in a sorted list that row says nothing: then it goes to the end, and the list says so.
+- **“The check before writing found a difference” does not come any more** when only rows that you had added change their places.
+- **An answer about a formula counts only for the result that you saw.** With another result you are asked again.
+
+**In the Store**
 
 - **NoMangle can be a package for the Store**, which starts without a warning of Windows.
 - **There “Edit with NoMangle” stands in the first menu of Windows 11**, not under “Show more options”.

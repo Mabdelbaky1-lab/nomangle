@@ -654,10 +654,18 @@ For `column`: `title (count)`. For `head`: `gone` or `moved`.
 
 ### 10.2 The order
 
-`order = Old` is the normal case: **sorting in Excel does not touch the file.** The old rows stay in their old order, new rows stand below them, empty lines from the end of the old file at the end. The list says "sorted by price. The file keeps its old order". When no old row has moved, new rows stand where they
-stand in the sheet. `order = New` writes the rows as they stand in the sheet. A person must ask for it.
+`order = Old` is the normal case: **sorting in Excel does not touch the file.** Every row that the file has stays where it stands in the file: an old row, and also one that was added in Excel and written before (10.8). The list says "sorted by price. The file keeps its old order". `order = New` writes the rows as they
+stand in the sheet. A person must ask for it.
 
-Moved are the rows outside of the longest rising part of the old numbers (the fewest rows that somebody must have moved).
+**A new row goes directly behind the row below which it stands in the sheet.** In a list of invoices the row above says to which invoice a line belongs, and at the end of the file it would belong to another one. In two kinds of sheets the row above can be any other one: when they were
+sorted by a column (below), or when more than half of the rows of the file have moved, which no single block can do. There the row above counts only when one of these is true, and else the new row goes to the end of the file, before the empty lines there, and its line in the list says so:
+
+- the next row of the file below the new one in the sheet is the one that follows the row above in the file too. So the two still stand together, and the new one was put between them;
+- the sheet was sorted by a column, and the new row and the row directly above it in the sheet, also when that is a new one, have the same value there (a number as a number, a text in small letters, and an empty cell is equal to none).
+
+When the titles were sorted away and nothing stands above the new row, it goes to the end too. The added rows of the result stand in the order of the new file, and empty ones that stand together are one entry.
+
+Moved are the rows outside of the longest rising part of the places that the rows have in the file (the fewest rows that somebody must have moved). An old row has its number as its place, and one that was written before stands behind the old row above it on the disk.
 
 *Sorted by price* is said for the first column in which the old rows below the titles stand in order now, from low to high or from high to low, and did not before. The order: numbers by value, then texts in small letters by the numbers of their characters, then empty cells; from high to low the other way round. And in both directions an empty cell below any other one is in order, because Excel puts empty cells last.
 The words of the list use it (there a text that is a plain number counts as a number, in every column), and one step of chapter 8 (step 7, *Sorted*; there the values count as we put them into the workbook). It never decides what is written in a cell.
@@ -724,7 +732,7 @@ What this check cannot see: whether a row of the sheet got its right old row (ch
 
 ### 10.7 Answers after the next save
 
-A person answers, works on, and saves again. Nothing is asked twice, and nothing old is used by mistake. An answer is kept with what it is about, and not with a place in the sheet: kind, column, number of the old row, and what the cell showed. For a new row: everything that stands in it, formulas as formulas. A new column, and every question inside of it: the title of this column.
+A person answers, works on, and saves again. Nothing is asked twice, and nothing old is used by mistake. An answer is kept with what it is about, and not with a place in the sheet: kind, column, number of the old row, and what the cell showed. For a new row: everything that stands in it, formulas as formulas. Only the cell of the question itself has its result too (behind the formula and U+0000): "leave it empty" was said about 13.3333 and not about the 7.13 that the same formula shows an hour later. A new column, and every question inside of it: the title of this column.
 It counts again only for the same question about the same content, and only when it would write the same text. Two different answers about equal rows, or two new columns with the same title: asked again.
 
 **The number of a column** (`Col`). The columns of the CSV have the numbers 1, 2, 3 in the vectors. A new column has the number of its place in the sheet, with a minus: -4 stands in D. With one kind of number for both, one answer would count for two cells: one in a new column B and one in column 2 of the CSV.
@@ -744,6 +752,8 @@ change that is written already. So these rules lie on top (`17-second-save.jsonl
 4. **"Keep" means what stands in the CSV now**, and the button shows this text. For a question about a whole row, "keep" is not offered when the row on the disk is not the opened one.
 5. With every writing the numbers of the rows are kept, so that the comparison also works after a new start and after an undo. They belong to the CSV that was opened for this workbook. When they are missing or do not fit, nothing is guessed: the CSV counts as changed by somebody else.
 6. **The order of the rows is read from the disk, not remembered.** Once the new order was written, the file has it, and the next save does not put the old one back.
+7. **A row that was added in Excel and written keeps its place in the file**, like every old one (10.2). It is known by its contents. Of equal ones first those that stand below the same old row as on the disk, then the others in their order. So `since` also knows whether rows of the file change their places (`moves_rows`). With the old order they never do,
+   and if they did, it would be `check-failed`. With the new order the window says it, and also with "Always write" nothing is written before somebody has seen it.
 
 `csv` is `None` only with `Rest::Wait` and an open question. The CSV on the disk is not read by the rules of 10.1 to 10.7: they work with the untouched copy from the day when the workbook was made.
 
@@ -1074,7 +1084,7 @@ In the order in which the window shows them. The suggested answer is only a sugg
 
 ## 15. Every attack
 
-257 attacks: a CSV, something that a person does in Excel, and what must come out. The expected result was written by hand before the program ran. `reference/cases.py` holds them, and they are the test file `8-attacks.jsonl.gz`, together with 59 whole files that were written by hand too.
+258 attacks: a CSV, something that a person does in Excel, and what must come out. The expected result was written by hand before the program ran. `reference/cases.py` holds them, and they are the test file `8-attacks.jsonl.gz`, together with 59 whole files that were written by hand too.
 
 *Written* means: without a question, and the change stands in the list. *Same*: the file does not change. Where a question is asked, its kind stands behind it, and chapter 9 has the rule.
 
@@ -1251,6 +1261,7 @@ A second round has 98 more: two things are wrong with one value, two accidents h
 | a row copied, its number not changed | written (first in the list: twice) | two rows with the same order number. It stands at the top of the list |
 | sorted by price | same | the file keeps its order |
 | sorted by price, and the person wants the new order | written | whole rows moved, every one with its own bytes |
+| a new row in the middle, and two rows further down swapped | written | it stays below the row above it. At the end of the file it could belong to another invoice or product |
 | sorted, changed and a new row | written | each change is found although the rows have moved |
 | sorted together with the titles | same | the file keeps its order, so the titles are on top again |
 | sorted together with the titles, and the person wants the new order | **asked** `head` | the titles would stand in the middle |
@@ -1437,7 +1448,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 
 | Program | Does | Result |
 |---|---|---|
-| `cases.py` | the attacks of chapter 15 | 257 attacks, 59 whole files and 22 second saves: 0 different from what was written by hand |
+| `cases.py` | the attacks of chapter 15 | 258 attacks, 59 whole files and 24 second saves: 0 different from what was written by hand |
 | `two_doubts.py` | the second round of attacks: two things wrong at once | 98 cases, 0 different |
 | `odd_books.py` | workbooks that no Excel writes: bombs, broken XML, wrong places | 131 workbooks, 0 with another verdict |
 | `commit.py` | breaks off the writing at every step, and the next start too | 59 and 54 cases, 0 wrong |
@@ -1446,7 +1457,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 | `accidents.py 8000 1` | random tables, and values that move without their row or column (9.5, `shifted-row`) | see below |
 | `books.py 5000 7 books.gz` | random work and random answers in whole workbooks, for the third program (18.3). With `--damaged`: small damage inside the XML | 5,000 and 5,000: the third program says the same about each one |
 | `second_save.py 6000 1` | random days of work, each with up to five saves: does the list say everything that is new, and does nothing that is written go back by itself (10.8)? | 79,893 results, 0 wrong |
-| `test_reference.py` | everything together, in a minute | 29 tests, all right |
+| `test_reference.py` | everything together, in a minute | 30 tests, all right |
 | `make_vectors.py` | writes the test files 0 to 18 | the same bytes each time |
 
 `nomangle.py` does the rules from the command line: `open`, `back` and `check`. It is there for tests and makes no backup.
@@ -1492,6 +1503,6 @@ And of 6,745 files with normal work (`accidents.py --work 8000 1`: a word filled
 [`vectors/check.mjs`](../vectors/check.mjs) does the rules of chapters 2 to 4, 6 to 10 and 11.3 once more in JavaScript: 1,300 lines, no packages. It was written from this text. `node check.mjs` runs through the test files 1 to 10, 16 and 18, and `node check.mjs more.gz` through any other file that `make_vectors.py --more` or `books.py` has made. On 25 December 2026 these were
 20,000 random files, 5,000 whole workbooks and 5,000 with damage inside: no difference, down to the last question.
 
-**Not in it:** writing the workbook (5), the last check (10.5), answers after the next save (10.7), the list in groups (11.1, 11.2, 11.4), damage (12), backup and writing (13).
+**Not in it:** writing the workbook (5), the last check (10.5), answers after the next save (10.7), the save after a writing (10.8), the list in groups (11.1, 11.2, 11.4), damage (12), backup and writing (13).
 
 The three programs have the same author. So they find slips, and places where this text says too little. They do not find a wrong idea that all of them share. That is what the real Excel is for: everything marked **(K)** in this text is known from documents and was not tried yet, and [TESTED.md](TESTED.md) says what was, and on which day.

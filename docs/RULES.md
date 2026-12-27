@@ -39,7 +39,7 @@ One such value is enough, and its whole column is text. So the next code that yo
 ## Rows stay whole
 
 - **Half a row is a wrong row.** A new price beside the old currency is wrong, although both cells are right. So a row with an open question stays in the file as it was, with all its cells.
-- **You sort in Excel, and the file keeps its order**, unless you want the new one there too.
+- **You sort in Excel, and the file keeps its order**, unless you want the new one there too. A new row stays below the row above it. Only in a sorted list that row says nothing: then the new one goes to the end of the file, and the list says so.
 - **One column moved without the others**, because it was sorted alone or because a cell was deleted and the rest went up: that is asked, and the first answer is the old order.
 - **A new column** stays out of the CSV until you say that it belongs there. Many programs refuse a file with one column more.
 

@@ -390,6 +390,11 @@ fn sorted(w: Words) -> Made {
     made.change(5, PRICE, "14.00");
     made.change(17, PRICE, "3.50");
     let candle = pick(w, "Beeswax candle", "شمعة من شمع العسل");
+    // in the sorted sheet the last row of the file stands above the new one
+    let last = made.outcome.lines.len() - 1;
+    for (at, line) in made.outcome.lines.iter_mut().enumerate().skip(30) {
+        line.row = Some(if at == last { 30 } else { at + 2 });
+    }
     made.add(32, &["", "", candle, "", "6.75", "40", ""], &[]);
     made.outcome.moved = 29;
     made.outcome.moved_by = Some((4, false));

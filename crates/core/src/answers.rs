@@ -19,7 +19,7 @@ pub enum Who {
     Titles(String),
     /// An old row, and what the question showed.
     Old(usize, String),
-    /// A new row: everything that stands in it.
+    /// A new row: everything that stands in it, formulas as formulas. Only the cell of the question has its result too: with another one it is another question.
     New(Vec<(usize, String)>),
 }
 
@@ -140,6 +140,9 @@ fn who(review: &Review, question: &Question, item: &Item) -> Who {
         (Kind::Column, Some(Col::New(place)), ..) => Who::Column(title_of(review, place)),
         (Kind::Head, ..) => Who::Titles(item.now.clone()),
         (_, _, Some(row), _) => Who::Old(row, item.now.clone()),
-        (_, _, None, row) => Who::New(row.map_or(Vec::new(), |row| review.content(row))),
+        (_, column, None, row) => {
+            let asked = column.map(|column| review.number_of(column));
+            Who::New(row.map_or(Vec::new(), |row| review.content(row, asked)))
+        }
     }
 }

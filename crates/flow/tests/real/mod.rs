@@ -153,10 +153,11 @@ impl Save {
     }
 
     pub fn read<T>(&self, work: impl FnOnce(&Read<'_>) -> T) -> T {
-        let review = self.review().map_err(|why| why.code()).unwrap();
+        let mut review = self.review().map_err(|why| why.code()).unwrap();
         let table = self.written(&self.disk);
         let lines = self.rows.lines();
         let disk = OnDisk::new(&table, &lines, &self.rows.columns);
+        review.keep_order_of(&disk.standing());
         work(&Read {
             save: self,
             review: &review,

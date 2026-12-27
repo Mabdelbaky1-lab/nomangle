@@ -46,15 +46,9 @@ pub enum Moved {
 }
 
 impl Facts<'_> {
-    /// Do the rows that both files have follow each other in another order?
+    /// Do the rows that both files have follow each other in another order? Also those that were added in Excel.
     pub fn moves_rows(&self) -> bool {
-        let new: Vec<usize> = self
-            .outcome
-            .lines
-            .iter()
-            .filter_map(|line| line.source)
-            .collect();
-        !is_same_order(self.disk.sources().iter().flatten(), new.iter())
+        self.since.moves_rows
     }
 
     /// The same for the columns that were added in Excel. The others can stand in one order only.

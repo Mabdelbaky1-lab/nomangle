@@ -3,12 +3,13 @@
 //! Nothing is left out: a change that the list does not show would be written, and nobody would know.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use nomangle_core::{AddedRow, Change, Col, ColName, Line, LookAt, Named, Waiting};
 
 use crate::asking::{self, About, Ask};
 use crate::facts::{Facts, Hers};
+use crate::order::RowOrder;
 use crate::page::{Cell, RowKind};
 use crate::texts::Words;
 
@@ -59,6 +60,8 @@ struct Lines<'b> {
     changed_rows: HashSet<usize>,
     /// The reasons for a second look at a new row, by its number in the sheet.
     looks: HashMap<usize, &'b [LookAt]>,
+    /// New rows that go to the end of the file, although another row stands above them in the sheet: by their numbers there.
+    at_the_end: HashSet<usize>,
 }
 
 /// The rows that were added in Excel and written before: what stands in them, and how many are the same.
@@ -80,6 +83,7 @@ impl<'b> Lines<'b> {
                 .collect(),
             changed_rows: changed.iter().map(|change| change.old_row).collect(),
             looks: added.map(|row| (row.row, &*row.look)).collect(),
+            at_the_end: at_the_end(facts),
         }
     }
 
@@ -107,6 +111,11 @@ impl<'b> Lines<'b> {
             .is_some_and(|row| !self.changed_rows.contains(&row))
         {
             note = self.ours("changed.restored");
+        }
+        if line.row.is_some_and(|row| self.at_the_end.contains(&row)) {
+            let parts = [note.text, self.w.t("changed.newrow.end", &[])].into_iter();
+            let parts: Vec<String> = parts.filter(|part| !part.is_empty()).collect();
+            note = Cell::ours(self.w.joined_by("form.join", &parts));
         }
         let (place, number) = numbered(line.row.or(line.source));
         let named = self.facts.known.row(line.row, line.source, None);
@@ -453,6 +462,30 @@ impl<'b> Lines<'b> {
             false => Cell::shown(&shown),
         }
     }
+}
+
+/// The file keeps its old order, and in a sheet that was sorted the row above a new one can be any other. Then the engine puts the new one at the end of the file
+/// (chapter 10.2), and nobody would look for it there.
+fn at_the_end(facts: &Facts<'_>) -> HashSet<usize> {
+    let lines = &facts.outcome.lines;
+    if facts.order != RowOrder::Old || facts.outcome.moved == 0 {
+        return HashSet::new();
+    }
+    let in_the_sheet: BTreeSet<usize> = lines.iter().filter_map(|line| line.row).collect();
+    let above = |row: usize| in_the_sheet.range(..row).next_back().copied();
+    let is_new: HashSet<usize> = facts.since.added.iter().copied().collect();
+    let last_old = lines
+        .iter()
+        .rposition(|line| line.source.is_some() && line.row.is_some());
+    let behind = last_old.map_or(0, |last| last + 1)..lines.len();
+    let stands_elsewhere = |at: &usize| {
+        let before = at.checked_sub(1).and_then(|before| lines.get(before)?.row);
+        let row = lines.get(*at).and_then(|line| line.row);
+        is_new.contains(at) && row.is_some_and(|row| above(row) != before)
+    };
+    let first = behind.clone().find(stands_elsewhere).unwrap_or(behind.end);
+    let rows = (first..behind.end).filter(|at| is_new.contains(at));
+    rows.filter_map(|at| lines.get(at)?.row).collect()
 }
 
 fn entry(group: Group, kind: RowKind, cells: [Cell; 6]) -> Entry {

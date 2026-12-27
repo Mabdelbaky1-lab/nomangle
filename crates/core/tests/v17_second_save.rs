@@ -24,7 +24,7 @@ fn name_json(name: &ColName) -> String {
     }
 }
 
-/// The rows of a case: `[old row or null, {column: text}, does it wait]`.
+/// The rows of a case: `[old row or null, {column: text}, does it wait, its row on the disk when it was added in Excel]`.
 struct Rows {
     lines: Vec<Line>,
     columns: Vec<ColName>,
@@ -40,6 +40,7 @@ impl Rows {
                 .map(|name| cells.get(name).cloned().unwrap_or_default());
             Line {
                 source: *source,
+                on_disk: None,
                 row: None,
                 texts: texts.collect(),
                 origins: (0..columns.len()).map(Col::Old).collect(),
@@ -57,7 +58,12 @@ impl Rows {
             let source = row[0].as_u64().map(|row| row as usize - 1);
             (source, cells.collect(), row[2] == true)
         };
-        Rows::new(&list.as_array().unwrap().iter().map(row).collect::<Vec<_>>())
+        let list = list.as_array().unwrap();
+        let mut rows = Rows::new(&list.iter().map(row).collect::<Vec<_>>());
+        for (line, row) in rows.lines.iter_mut().zip(list) {
+            line.on_disk = row[3].as_u64().map(|row| row as usize - 1);
+        }
+        rows
     }
 
     /// The columns have other numbers here than in the file, and only their names count.
@@ -126,6 +132,11 @@ fn check_since(since: &Since, disk: &Rows, new: &Rows, want: &Value, what: &str)
         want["takes back"],
         "takes back, {what}"
     );
+    assert_eq!(
+        json!(since.moves_rows),
+        want["rows moved"],
+        "rows moved, {what}"
+    );
     assert!(
         since.added.is_sorted() && since.removed.is_sorted(),
         "{what}"
@@ -160,7 +171,7 @@ fn the_list_and_the_button_follow_the_disk() {
         }
     }
     println!("{cases} saves, {results} results, {back} of them wait for an answer");
-    assert!(cases >= 576 && results > 1_100 && back > 100);
+    assert!(cases >= 584 && results > 1_100 && back > 100);
 }
 
 /// The same answers as in the file: none, all suggested ones, and the new columns only.
@@ -217,7 +228,7 @@ fn the_engine_makes_these_rows_and_the_list_names_every_new_value() {
             Allowed::default(),
             &limits,
         );
-        let review = review.unwrap();
+        let mut review = review.unwrap();
         let rows = Rows::read(&case["disk rows"]);
         let on_disk = open_written(text("disk").into(), &note, &limits).unwrap();
         let disk = Standing::File {
@@ -225,6 +236,7 @@ fn the_engine_makes_these_rows_and_the_list_names_every_new_value() {
             sources: rows.lines.iter().map(|line| line.source).collect(),
             columns: rows.columns.clone(),
         };
+        review.keep_order_of(&disk);
         for kind in ["clear", "suggested", "answered"] {
             let Some(want) = case.get(kind) else { continue };
             let what = format!("{} ({kind})", case["name"]);
@@ -275,7 +287,7 @@ fn the_engine_makes_these_rows_and_the_list_names_every_new_value() {
         }
     }
     println!("{cases} saves, {results} results, {other_order} with nothing new but the order");
-    assert!(cases >= 576 && results > 1_100);
+    assert!(cases >= 584 && results > 1_100);
 }
 
 /// Two columns of one row.

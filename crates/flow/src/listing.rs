@@ -135,6 +135,7 @@ impl Listing {
             shown,
             news,
             is_plain: news.can_be_written()
+                && news.moved.is_none()
                 && asks.is_empty()
                 && facts.outcome.warnings.is_empty()
                 && !needs_a_look,
