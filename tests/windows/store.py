@@ -310,8 +310,8 @@ def beside_the_exe(running):
 
 
 def an_update(newer, csv, running):
-    """A newer version comes while a CSV is open. The program waits for the person, or Windows ends it and starts it again: in any case somebody looks at the
-    workbook when she saves the next time"""
+    """A newer version comes while a CSV is open, and Windows is told to ask nobody. The program waits for the person, or Windows ends it and starts it again.
+    Or it ends it, and that is all: then nobody looks when she saves in Excel, but the list must come as soon as she opens the CSV with the program again"""
     nm = Packaged(by_its_name(csv, '--lang', 'en'))
     running.append(nm.program.stop)
     excel = Editor(nm.workbook(), 'delete')
@@ -322,12 +322,22 @@ def an_update(newer, csv, running):
     told = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', "Add-AppxPackage -Path '%s' -ForceApplicationShutdown" % newer],
                           capture_output=True, timeout=240)
     print('  Add-AppxPackage: %d %s' % (told.returncode, told.stderr.decode('utf-8', 'replace').strip()[:300]))
-    ours = win.wait('somebody looks at the workbook', 90, lambda: next((w for w in our_windows() if csv.name in win.text(w)), None))
-    nm.program = win.program_of(ours)
-    running.append(nm.program.stop)
-    print('  %s' % ('it has waited' if nm.program.pid == before else 'Windows has started it again'))
-    time.sleep(3)
+    ours, end = None, time.monotonic() + 45
+    while not ours and time.monotonic() < end:
+        time.sleep(0.5)
+        ours = next((w for w in our_windows() if csv.name in win.text(w)), None)
+    if ours:
+        nm.program = win.program_of(ours)
+        print('  %s' % ('it has waited' if nm.program.pid == before else 'Windows has started it again'))
+        time.sleep(3)
+    else:
+        print('  Windows has ended it and has not started it again')
     excel.save(edit(excel.path.read_bytes(), {'B2': 14}))
+    if not ours:
+        time.sleep(3)
+        assert csv.read_bytes() == b'code,price\r\n0104,13.50\r\n', 'nobody was there, and the CSV is another one: %s' % csv.read_bytes()
+        nm = Packaged(by_its_name(csv, '--lang', 'en'))
+    running.append(nm.program.stop)
     nm.next('changes', count, 60)
     count = len(nm.states('written'))
     win.press(nm.window(), WRITE)

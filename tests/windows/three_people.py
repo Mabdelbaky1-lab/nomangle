@@ -194,10 +194,10 @@ def ten_prices(person):
     person.starts()                                                                 # she does not want the copies any more
     person.sees('home-again', UNDO)
     person.presses(FORGET)
-    win.wait('the question comes', 20, lambda: person.nm.shows(WRITE) and not person.nm.shows(UNDO))
+    win.wait('the question comes', 20, lambda: person.nm.shows(ANSWER) and not person.nm.shows(UNDO))
     time.sleep(1)
     person.sees('forget')
-    person.presses(WRITE)                                                           # "Delete the copies"
+    person.presses(ANSWER)                                                          # "Delete the copies"
     win.wait('the first window is back, because there is no file any more', 20, lambda: person.nm.shows(OPEN) and not person.nm.shows(UNDO))
     assert not ours.exists(), 'still there: %s' % sorted(path.name for path in ours.rglob('*'))
     win.close(person.nm.window())

@@ -79,7 +79,8 @@ impl Claims {
     }
 
     /// The Store puts a newer version in our place, or Windows starts anew in the night and opens Excel again. Then nobody would look at the workbook, and
-    /// the person would save and believe that it is in the CSV. So Windows starts us again too, with the CSV that is open here, or not at all.
+    /// the person would save and believe that it is in the CSV. So we ask Windows to start us again too, with the CSV that is open here. It does not always
+    /// do it. Then the list comes when the person opens the CSV with us the next time.
     fn wants_to_come_back(&self, ours: &HashMap<String, Claim>) {
         if self.window.is_none() {
             return;

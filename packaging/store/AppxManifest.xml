@@ -18,7 +18,7 @@
     <DisplayName>NoMangle</DisplayName>
     <PublisherDisplayName>@PUBLISHER_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <!-- A CSV is open for hours. A newer version waits until the person has finished. Windows before 11 24H2 does not know the word and starts us again: claim.rs -->
+    <!-- A CSV is open for hours. A newer version waits until the person has finished. Windows before 11 24H2 does not know the word and can end us: see claim.rs -->
     <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>
   </Properties>
 
