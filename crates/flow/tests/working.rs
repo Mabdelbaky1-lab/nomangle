@@ -685,6 +685,30 @@ fn a_change_from_outside_is_seen_within_two_seconds() {
     assert!(office.says("The CSV is write-protected"));
 }
 
+/// Somebody has put a file of gigabytes there. It cannot be ours, and nobody has to wait until it is read.
+#[test]
+fn a_file_that_is_too_large_to_be_ours_is_not_read() {
+    let mut office = shop();
+    let reads = |office: &Office| {
+        let steps = office.pc.steps().into_iter();
+        steps.filter(|step| step == "read products.csv").count()
+    };
+    let before = reads(&office);
+    office.pc.write(CSV, work::FOREIGN);
+    office
+        .pc
+        .mark(CSV, |file| file.size = Some((256 << 20) + 1));
+    office.window.on(Event::Look);
+    assert!(office.says(CHANGED_OUTSIDE));
+    assert_eq!(reads(&office), before);
+    office.pc.mark(CSV, |file| {
+        file.size = None;
+        file.exact += 1;
+    });
+    office.window.on(Event::Look);
+    assert_eq!(reads(&office), before + 1);
+}
+
 /// Another program is just writing the CSV, and nobody can read it. Whether it is ours is said when it can be read again.
 #[test]
 fn a_csv_that_is_being_written_is_looked_at_again() {

@@ -87,6 +87,23 @@ fn a_question_about_a_row_shows_the_whole_row() {
     assert!(is_too_large(&new(20_000)));
 }
 
+/// The search for the rows needs a place for every row in every column: 402 rows and 500 columns, and ten times as many places as cells are allowed.
+#[test]
+fn one_very_long_row_makes_the_search_for_rows_too_large() {
+    let csv = (0..500)
+        .map(|n| n.to_string())
+        .collect::<Vec<_>>()
+        .join(",")
+        + "\n"
+        + &(1..=200).map(|n| format!("{n}\n")).collect::<String>();
+    let rows: Vec<Value> = (1..=201).map(Value::from).collect();
+    let now: Vec<Option<usize>> = (0..500).map(Some).collect();
+    let new = |cells| new_file(&csv, (&rows, &now), cells, Answers::Suggested);
+    assert_eq!(new(20_100), Ok(Some(csv.clone().into())));
+    let why = "rows of very different lengths".to_owned();
+    assert_eq!(new(20_099), Err(Refused::TooLarge(why)));
+}
+
 #[test]
 fn a_question_keeps_more_than_one_text() {
     let rows: String = (1..=100).map(|n| format!("Example {n},1.50\n")).collect();

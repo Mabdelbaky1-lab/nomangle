@@ -306,13 +306,31 @@ fn a_csv_whose_rows_nobody_knows_is_not_written_over() {
 /// Our note about the rows is damaged, or it speaks of rows that are not there. The CSV is ours, but which of its rows is which?
 #[test]
 fn without_the_note_about_the_rows_nothing_is_written() {
-    let damages: [fn(&str) -> String; 2] = [
-        |note| note[..note.len() / 2].to_owned(),
-        |note| {
-            let mut note: Value = serde_json::from_str(note).unwrap();
-            assert!(note["lines"].is_array());
-            note["lines"] = json!([[0, 4_000_000_000_u64]]);
-            note.to_string()
+    let changed = |note: &str, change: fn(&mut Value)| {
+        let mut note: Value = serde_json::from_str(note).unwrap();
+        change(&mut note);
+        note.to_string()
+    };
+    let damages: [&dyn Fn(&str) -> String; 4] = [
+        &|note| note[..note.len() / 2].to_owned(),
+        &|note| {
+            changed(note, |note| {
+                assert!(note["lines"].is_array());
+                note["lines"] = json!([[0, 4_000_000_000_u64]]);
+            })
+        },
+        // a column is missing in the note
+        &|note| {
+            changed(note, |note| {
+                note["columns"].as_array_mut().unwrap().pop().unwrap();
+            })
+        },
+        // an older program has written it, and by its rules the numbers can mean something else
+        &|note| {
+            changed(note, |note| {
+                assert!(note["rules"].is_number());
+                note["rules"] = json!(0);
+            })
         },
     ];
     for damage in damages {
