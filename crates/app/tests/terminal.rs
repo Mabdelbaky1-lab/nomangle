@@ -10,14 +10,20 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, thread};
 
+use nomangle_app::region;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Console::*;
 
 /// `WINBASE.H`: a terminal of its own that nobody sees.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// What `check` says about this file in every region: the zeros in front, and the title of the column in its own letters.
-const CSV: &str = "الرمز;Name\r\n0104;Clay cup\r\n0105;Date syrup\r\n";
+/// What `check` says about this file in every region: the zeros in front, and the title of the column in its own letters. Excel splits the lines only at the
+/// separator of this Windows, so the file has that one.
+fn csv() -> String {
+    let separator = region::region().list.to_string();
+    "الرمز;Name\r\n0104;Clay cup\r\n0105;Date syrup\r\n".replace(';', &separator)
+}
+
 const FIRST: &str = "list (2).csv: 3 rows, 2 columns";
 const LAST: &str = "none of this happens";
 const SAID: [&str; 3] = [FIRST, "0104 -> 104", LAST];
@@ -30,7 +36,7 @@ impl Place {
     fn new(name: &str) -> Place {
         let folder = env::temp_dir().join(format!("nomangle {name} {}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
-        fs::write(folder.join("list (2).csv"), CSV).unwrap();
+        fs::write(folder.join("list (2).csv"), csv()).unwrap();
         Place(folder)
     }
 
@@ -118,7 +124,7 @@ fn a_script_can_wait_for_the_end_and_gets_the_number() {
         let said = String::from_utf8_lossy(&output.stdout);
         assert_eq!(said.contains(FIRST), number == 0, "PowerShell: {said}");
     }
-    assert_eq!(place.read("list (2).csv"), CSV);
+    assert_eq!(place.read("list (2).csv"), csv());
     assert!(!place.0.join("home").exists(), "`check` keeps nothing");
 }
 
@@ -148,7 +154,7 @@ fn words_that_the_file_does_not_take_stand_on_the_screen() {
     fs::write(place.0.join("typed.cmd"), typed).unwrap();
     let screen = place.screen_after(&["cmd", "/d", "/c", "typed.cmd"]);
     assert_says_everything(&screen, "the screen");
-    assert_eq!(place.read("list (2).csv"), CSV);
+    assert_eq!(place.read("list (2).csv"), csv());
 }
 
 /// Both ways wait for the end. PowerShell reads what comes through a `|` in the code page of the terminal, and that is seldom UTF-8. So only the second way
