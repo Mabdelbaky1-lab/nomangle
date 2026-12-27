@@ -122,11 +122,12 @@ function findSeparator(text) {
     if (!counts.length) continue
     const n = mostCommon(counts, higher)
     if (n < 2) continue
-    found[sep] = [before.line ? 0 : 1, torn * 10 > rows.length ? 0 : 1, counts.filter(c => c === n).length / counts.length, sep === '\t' ? 1 : 0, n, -place, sep]
+    const everywhere = counts[0] > 1 && counts.filter(c => c > 1).length * 10 >= counts.length * 9      // in the first row, and in nine of ten
+    found[sep] = [before.line ? 0 : 1, torn * 10 > rows.length ? 0 : 1, counts.filter(c => c === n).length / counts.length, sep === '\t' ? 1 : 0, n, -place, sep, everywhere]
   }
   if (found[',']) {                                                  // 12,50;13,20
     const first = text.split(/\r\n|\r|\n/).slice(0, 200).map(l => l.replace(/"[^"]*"/g, '')).join('\n')
-    if (Object.values(found).some(f => f[6] !== ',' && f[2] >= found[','][2]) && !/(^|[^0-9]),|,([^0-9]|$)/.test(first)) delete found[',']
+    if (Object.values(found).some(f => f[6] !== ',' && (f[2] >= found[','][2] || f[7])) && !/(^|[^0-9]),|,([^0-9]|$)/.test(first)) delete found[',']
   }
   for (const f of Object.values(found)) for (let k = 0; !best || k < 6; k++) { if (!best || f[k] > best[k]) { best = f; break } if (f[k] < best[k]) break }
   return best ? best[6] : ','
@@ -223,7 +224,7 @@ class Table {
     this.put.forEach((row, y) => row.forEach((v, c) => {
       if (v === null) return
       const f = this.forms[c], bold = this.titles && y === this.head
-      const form = bold ? f.number ? f.why === 'mixed' ? 'General' : number(f.decimals) : '@' : typeof v === 'number' ? number(asNumber(this.text[y][c])[1]) : '@'
+      const form = bold && typeof v !== 'number' ? f.number ? f.why === 'mixed' ? 'General' : number(f.decimals) : '@' : typeof v === 'number' ? number(asNumber(this.text[y][c])[1]) : '@'
       out.push(bold ? [y + 1, c + 1, v, form, true] : [y + 1, c + 1, v, form])
     }))
     return out
@@ -677,6 +678,7 @@ class Workbook {
       if (named.some(n => n.kids.length)) throw broken('an element in a name')
       if (e.tag === 'definedNames') this.names = named.map(n => ({ name: n.attrs.name, own: 'localSheetId' in n.attrs, copy: n.attrs.localSheetId, text: n.text }))
     }
+    for (const kind of ['sharedStrings', 'styles']) if (Object.values(targets).filter(t => t[0] === kind).length > 1) throw broken('two parts of one kind')
     const other = Object.fromEntries(Object.values(targets).filter(t => parts.has(t[1].toLowerCase()))), kids = (part, tag) => part ? this.xml(part).kids.filter(e => e.tag === tag) : []
     this.strings = other.sharedStrings ? childrenOf(this.xml(other.sharedStrings), 'si', 'extLst').filter(e => e.tag === 'si').map(si => this.words(si)) : []
     const forms = Object.fromEntries(kids(other.styles, 'numFmts').flatMap(e => e.kids).filter(f => f.tag === 'numFmt').map(f => [f.attrs.numFmtId, f.attrs.formatCode ?? '']))

@@ -114,7 +114,7 @@ is left: out. Take the most frequent number of fields (two are equally frequent:
 A candidate that leaves something behind a closing quote in more than one row of ten comes after all others that do not: `"a"|"1,50"|"x"` read with a comma has the field `"a"|"1`. This helps when the rows do not all have the same number of fields.
 A candidate with a quote that is never closed comes after all others that have none. When it is the best all the same, the file is refused with the line of this quote (point 3), and does not open as one column without a word.
 
-*Decimal commas:* the comma is out when another candidate has at least the same share, and in the first 200 lines every comma stands directly between two digits 0 to 9 (`12,50;13,20`). Commas between two quotes of the same line are not looked at.
+*Decimal commas:* the comma is out when another candidate has at least the same share, or stands in the first row and in nine of ten rows (some rows of a list with semicolons can be shorter, and then its commas look more even), and in the first 200 lines every comma stands directly between two digits 0 to 9 (`12,50;13,20`). Commas between two quotes of the same line are not looked at.
 
 **3. The fields.** A field is everything up to the next separator, line end or end of the file. When it begins with `"`, it goes to its closing quote first (`""` is always a quote inside), and then up to the separator or line end.
 No closing quote (`"abc""` at the end of a file has none): refused `open-quote` with the line where the field begins. Line ends are CR LF, LF and CR, each row keeps its own. A file that ends with a separator has one more empty field. After
@@ -190,7 +190,7 @@ One sheet, seven parts, the same bytes for the same CSV. No clock, no author, no
 | text column | `@` | texts: `@` |
 | number column | `0`, `0.0`, `0.00` ... with the decimals of the column. `mixed`: General | numbers: with their own decimals, so 2.5 is shown as 2.5 and 2.25 as 2.25. Words: `@` |
 
-The titles have the form of their column, and they are bold. Without titles nothing is bold.
+The titles have the form of their column, and they are bold. A title that is a number has its own decimals like every other number, so the year 2025 above prices is not shown as 2025.00. Without titles nothing is bold.
 
 **Values.** Numbers go in as the shortest text that is this number, never with an exponent: `13.5`, `100001`. (`{}` of Rust gives exactly this for an `f64`.) Texts go into
 `xl/sharedStrings.xml` in the order of their first use, each only once. `xml:space="preserve"` when there is white space at an end, a line feed or two spaces.
@@ -234,6 +234,7 @@ The reader has one principle: **a form that Excel does not write is refused, nev
 | a part that is not UTF-8; `<!` (DOCTYPE, comment, CDATA) or a second `<?`; XML that is not well formed: also an attribute twice, a prefix that nobody declared, and a sign that XML does not allow, written as itself or as a number (`&#0;`); a part whose root is in another namespace than the two for spreadsheets (transitional, strict) | `broken` |
 | in an element where every child counts: another child than the ones in the list below, or a text between them | `broken` |
 | a sheet without a name; an element inside a defined name | `broken` |
+| two lists of texts, or two of forms, in the relations of the workbook | `broken`: which one counts would be a guess |
 | a row or cell that comes twice or out of order; a row outside of 1 to 1,048,576, a column outside of A to XFD; a cell in the wrong row; two `sheetData` | `broken` |
 | in a cell two `f`, two `v` or two `is`; an element inside a value; a place that is none, also an empty one (`r=""`); a text index that does not exist; a number that is none or is infinite; a form number that does not exist; an unknown kind of cell; a formula for a place that is none | `broken` |
 
@@ -417,7 +418,7 @@ Everything else is a new row, and old rows without a partner are gone.
 | the same, and a row added | 19,994 |
 | the same, and a row deleted | 19,999 |
 
-When such a file is sorted, or some of its rows are moved, and then up to three cells are typed, nine of ten come out right (18,102 sorted, 18,295 with a block of rows moved, 17,654 with one row moved). Of the others some follow the sheet, because the program believes that nothing was moved, and
+When such a file is sorted, or some of its rows are moved, and then up to three cells are typed, nine of ten come out right (18,114 sorted, 18,428 with a block of rows moved, 17,760 with one row moved). Of the others some follow the sheet, because the program believes that nothing was moved, and
 some have a change at a row that was equal, or nearly equal, to the right one. Nobody can know better: a row that had a double says nothing about which of the two it was. A warning says so (`equal-rows`, 10.6).
 
 With a name column, 219,918 of 220,000 such files are right. In the others every row is whole and right, and one or two stand at another place.
@@ -1454,7 +1455,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 |---|---|---|
 | `cases.py` | the attacks of chapter 15 | 258 attacks, 59 whole files and 24 second saves: 0 different from what was written by hand |
 | `two_doubts.py` | the second round of attacks: two things wrong at once | 98 cases, 0 different |
-| `odd_books.py` | workbooks that no Excel writes: bombs, broken XML, wrong places | 131 workbooks, 0 with another verdict |
+| `odd_books.py` | workbooks that no Excel writes: bombs, broken XML, wrong places | 133 workbooks, 0 with another verdict |
 | `commit.py` | breaks off the writing at every step, and the next start too | 59 and 64 cases, 0 wrong |
 | `trips.py 20000 7` | random tables and random work, compared with a simple model that does not use the rules | 100,000 trips (the numbers 7 to 11 at the end): one came out differently. It is a table of three rows, two of them equal (chapter 16) |
 | `trips.py --columns 20000 7` | the same, with columns that come, go and move | 20,000 trips, 0 different |

@@ -51,6 +51,8 @@ struct Candidate {
     width: usize,
     place: Reverse<usize>,
     separator: char,
+    /// It stands in the first row, and in nine of ten. For the decimal commas only.
+    is_everywhere: bool,
 }
 
 /// The separator that gives the most even rows, in the first 200 rows that are not empty.
@@ -82,7 +84,11 @@ pub fn find_separator(text: &str) -> char {
             row.iter()
                 .any(|raw| raw.starts_with('"') && text_of(raw) == *raw)
         };
+        let is_split = |row: &&Vec<&str>| row.len() > 1;
+        let splits_the_first = rows.first().as_ref().is_some_and(is_split);
         found.push(Candidate {
+            is_everywhere: splits_the_first
+                && rows.iter().filter(is_split).count() * 10 >= rows.len() * 9,
             closed: open_quote.is_none(),
             whole: rows.iter().filter(torn).count() * 10 <= rows.len(),
             share: count * 1_000_000 / rows.len(), // at most 200 rows, so two different shares are never the same here
@@ -94,9 +100,9 @@ pub fn find_separator(text: &str) -> char {
     }
     let is_comma = |one: &Candidate| one.separator == ',';
     let share_of_comma = found.iter().find(|one| is_comma(one)).map(|one| one.share);
-    let another = found
-        .iter()
-        .any(|one| !is_comma(one) && Some(one.share) >= share_of_comma);
+    // some rows of a list with semicolons can be shorter, and then its decimal commas look more even
+    let is_as_good = |one: &Candidate| Some(one.share) >= share_of_comma || one.is_everywhere;
+    let another = found.iter().any(|one| !is_comma(one) && is_as_good(one));
     if share_of_comma.is_some() && another && only_decimal_commas(text) {
         found.retain(|one| !is_comma(one));
     }

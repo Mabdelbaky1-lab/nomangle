@@ -122,5 +122,5 @@ fn every_workbook_is_read_right_or_refused() {
         count += 1;
     }
     println!("{count} workbooks");
-    assert!(count >= 131);
+    assert!(count >= 133);
 }

@@ -128,7 +128,7 @@ Every window, in both languages and in the right direction. A sheet with Arabic 
 How the program is tested:
 
 - **What the real Excel saved** is part of the tests: 16 workbooks, each with the CSV and the list of changes that must come out of it.
-- **317 attacks** on the rules, 98 more with two things wrong at once, and 131 workbooks that no Excel would write.
+- **317 attacks** on the rules, 98 more with two things wrong at once, and 133 workbooks that no Excel would write.
 - **6,800 random tables** with random work in them. The result must be the same as on a simple copy of the table, made in another way.
 - **Writing breaks off** at every step on the disk, in 59 ways, and in 64 more while another program writes too. The CSV is always one complete file, and nothing of the other program is lost.
 - **Three programs must agree**: this one, its [first version in Python](reference), and a [third one in JavaScript](vectors/check.mjs) that was written from the text of the [rules](docs/core.md).

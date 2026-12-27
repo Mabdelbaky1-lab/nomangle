@@ -75,20 +75,18 @@ fn cells_of_row(table: &Table, row: usize) -> impl Iterator<Item = Out<'_>> {
         .enumerate()
         .filter_map(move |(column, form)| {
             let value = table.put(row, column);
-            let own_form = match &value {
+            let form = match &value {
                 Put::Empty => return None,
-                Put::Text(_) => CellForm::Text,
+                // also in the row with the titles: the year 2025 above prices is not 2025.00
                 Put::Number(_) => CellForm::Decimals(decimals_of(table.raw(row, column))),
+                Put::Text(_) if is_title => CellForm::of_column(form),
+                Put::Text(_) => CellForm::Text,
             };
             Some(Out {
                 row,
                 column,
                 value,
-                form: if is_title {
-                    CellForm::of_column(form)
-                } else {
-                    own_form
-                },
+                form,
                 bold: is_title,
             })
         })

@@ -20,7 +20,7 @@ A value in your CSV is wrong, and nobody did it on purpose? That matters just as
 | | Checked by |
 |---|---|
 | **A CSV is only data.** Every value goes into the Excel file as a number or as text, never as a formula: `=1+1` in a CSV stays the text `=1+1` | [`3-cells.json`](vectors/3-cells.json) |
-| **The Excel file is not trusted.** NoMangle reads a copy of it and counts what really comes out while unpacking. What Excel never writes is refused, not guessed | [`7-reader.json`](vectors/7-reader.json), 131 workbooks that no Excel writes |
+| **The Excel file is not trusted.** NoMangle reads a copy of it and counts what really comes out while unpacking. What Excel never writes is refused, not guessed | [`7-reader.json`](vectors/7-reader.json), 133 workbooks that no Excel writes |
 | **No network.** The program uses no function of Windows for it, and crates that go online are forbidden | [`exe.py`](tests/windows/exe.py), [`deny.toml`](deny.toml) |
 | **No more rights than you have.** It never asks for an administrator, and it puts nothing into other programs | [`exe.py`](tests/windows/exe.py) |
 | **Nothing from the Downloads folder.** Windows takes the libraries of the program only from its own folder | [`exe.py`](tests/windows/exe.py) |

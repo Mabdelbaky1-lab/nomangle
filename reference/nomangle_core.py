@@ -223,7 +223,7 @@ def find_separator(text):
     """The separator that gives the most even rows, in the first 200 rows that are not blank. One that leaves text behind closing quotes in
     more than one row of ten comes after the others: "a";"1,50";"x" read with a comma. Last comes one with a quote that is never closed. When
     it is the best all the same, reading the file says where that quote is"""
-    best, scores = ',', {}
+    best, scores, everywhere = ',', {}, set()                       # everywhere: they stand in the first row, and in nine of ten
     for s in SEPARATORS:
         rows, quote = rows_before_open_quote(text, s, 200)
         rows = [f for f, _ in rows if f != ['']]
@@ -231,9 +231,11 @@ def find_separator(text):
         if widths:
             width, count = max(widths.items(), key=lambda w: (w[1], w[0]))
             if width > 1:
+                if len(rows[0]) > 1 and sum(len(f) > 1 for f in rows) * 10 >= len(rows) * 9:
+                    everywhere.add(s)
                 torn = sum(any(r[:1] == '"' and text_of(r) == r for r in f) for f in rows)
                 scores[s] = (quote is None, torn * 10 <= len(rows), count / len(rows), s == '\t', width, -SEPARATORS.index(s))
-    if ',' in scores and any(v[2] >= scores[','][2] for s, v in scores.items() if s != ','):
+    if ',' in scores and any(v[2] >= scores[','][2] or s in everywhere for s, v in scores.items() if s != ','):
         lines = [re.sub('"[^"]*"', '', line) for line in re.split('\r\n|\n|\r', text, maxsplit=200)[:200]]
         commas = [m for line in lines for m in re.finditer(',', line)]
         if all(re.match('[0-9],[0-9]', m.string[max(0, m.start() - 1):m.end() + 1]) for m in commas):
@@ -468,7 +470,7 @@ def cells_of(table):
             if value is None:
                 continue                                            # an empty cell takes the form of its column
             form = column_form(table.forms[c])
-            if y > table.head:
+            if y > table.head or isinstance(value, float):          # a year as a title: 2025 and not 2025.00
                 form = '@' if isinstance(value, str) else number_form(as_number(table.text[y][c])[1])
             yield Out(y, c, value, form, table.titles and y == table.head)
 
@@ -697,6 +699,9 @@ class Workbook:
                 if any(map(len, names)):
                     raise Refused('broken', detail='an element in a name')
                 self.names = [(d.get('name', ''), d.get('localSheetId'), d.text or '') for d in names]
+        kinds = [kind for kind, _ in targets.values()]
+        if kinds.count('sharedStrings') > 1 or kinds.count('styles') > 1:
+            raise Refused('broken', detail='two parts of one kind')         # which one counts would be a guess
         other = {kind: part for kind, part in targets.values()}
         there = lambda kind: other.get(kind, '').lower() in self.parts      # a part that is missing and used is found out later
         self.strings = self._strings(other['sharedStrings']) if there('sharedStrings') else []

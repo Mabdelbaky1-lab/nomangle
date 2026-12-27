@@ -234,13 +234,13 @@ impl<'a> Workbook<'a> {
         book.contents = book.read(CONTENTS, |xml| Contents::read(xml, &targets, limits))?;
         // when a part is missing, the first cell that needs it is refused
         if let Some(part) = targets
-            .of_kind("sharedStrings")
+            .of_kind("sharedStrings")?
             .filter(|part| book.parts.has(part))
         {
             book.texts = book.read(part, |xml| read_texts(xml, limits))?;
         }
         if let Some(part) = targets
-            .of_kind("styles")
+            .of_kind("styles")?
             .filter(|part| book.parts.has(part))
         {
             let looks = book.read(part, read_looks)?;
@@ -329,11 +329,14 @@ impl Targets {
         Ok(targets)
     }
 
-    fn of_kind(&self, kind: &str) -> Option<&str> {
-        let mut targets = self.by_id.values();
-        targets
-            .find(|target| target.kind == kind)
-            .map(|target| target.part.as_str())
+    /// The only part of this kind. Of two nobody knows which one counts, and a guess would bring wrong texts into the CSV.
+    fn of_kind(&self, kind: &str) -> Result<Option<&str>, Refused> {
+        let mut targets = self.by_id.values().filter(|target| target.kind == kind);
+        let part = targets.next().map(|target| target.part.as_str());
+        match targets.next() {
+            Some(_) => Err(broken("two parts of one kind")),
+            None => Ok(part),
+        }
     }
 }
 

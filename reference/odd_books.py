@@ -238,6 +238,10 @@ BOOKS = [
     ('an element in a mark', lambda: book((BOOK, '$C:$C', '$C:<x/>$C')), 'broken', ''),
     ('the sheet has another name', lambda: book((BOOK, 'orders', 'Table 1')), 'same', 'the marks follow the sheet'),
     ('the sheet has the name of an error', lambda: book((BOOK, 'orders', '#REF!')), 'same', "'#REF!'!$A:$A is a sheet, #REF!$A:$A is a deleted one"),
+    ('two lists of texts', lambda: packed([(k, v.replace(b'</Relationships>', b'<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="more.xml"/></Relationships>')
+                                                 if k == RELS else v) for k, v in parts().items()] + [('xl/more.xml', parts()[STRINGS].replace(b'Example One', b'Example Two'))]), 'broken', 'which one counts would be a guess'),
+    ('two lists of forms', lambda: packed([(k, v.replace(b'</Relationships>', b'<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="more.xml"/></Relationships>')
+                                                 if k == RELS else v) for k, v in parts().items()] + [('xl/more.xml', parts()[STYLES])]), 'broken', ''),
     ('a sheet without a name', lambda: book((BOOK, '<sheet name="orders"', '<sheet')), 'broken', ''),
 ]
 LIMITS = {'unpacked': 'MAX_UNPACKED', 'parts': 'MAX_PARTS', 'string': 'MAX_STRING', 'cells': 'MAX_CELLS'}
