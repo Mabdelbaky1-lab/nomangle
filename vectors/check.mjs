@@ -1036,7 +1036,7 @@ class Review {
       const waits = out.open > before, blank = was.length === 1 && was[0] === '' && table.width > 1
       parts.sort((a, b) => a[0] - b[0])
       if (row.source !== null) while (parts.length && (blank || parts.at(-1)[2] >= was.length) && !textOf(parts.at(-1)[1])) parts.pop()      // an old row does not grow by empty fields
-      let end = Math.max(0, ...parts.map(p => p[0]), ...more.keys())
+      let end = Math.max(0, ...parts.map(p => p[0]), ...[...more].filter(m => m[1] !== '').map(m => m[0]))      // a new field that was left empty makes no row longer
       if (end) for (const [x, c] of places.filter(p => p[0] > end)) { if (c >= 0) break; end = x }      // new columns directly behind the last field
       const have = new Map(parts.map(p => [p[0], p]))
       parts = places.filter(p => p[0] <= end).map(([x, c]) => have.get(x) ?? [x, c < 0 ? this.field(more.get(x) ?? '', null) : this.field('', c), c])

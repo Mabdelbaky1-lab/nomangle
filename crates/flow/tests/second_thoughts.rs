@@ -200,6 +200,33 @@ fn the_written_window_leads_to_the_open_questions() {
     assert_eq!(office.text(CSV), SHOP.replace("5.00", "6.00"));
 }
 
+/// The first row ends before the note. What stands beside it in the new column was left empty after everything else was written, so nothing is new. With an empty field more at its
+/// end the CSV would have other bytes and the list nothing to say, and she would read "Please report it".
+#[test]
+fn a_short_row_stays_short_when_its_new_field_is_left_empty() {
+    let csv = "no,name,price,note\r\n1,Tea,4.50\r\n2,Salt,1.20,new\r\n3,Soap,2.00,old\r\n";
+    let mut office = Office::open(&pc_with(csv), CSV);
+    let text = |text: &str| json!(["s", text]);
+    let cells = [
+        (1, 5, text("shelf")),
+        (2, 5, json!(["e", "#N/A"])),
+        (3, 5, text("A2")),
+    ];
+    office.types(&cells);
+    office.window.press(id::DECIDE);
+    office.window.press(id::ANSWER + 1);
+    office.window.press(id::HARMLESS);
+    office.writes();
+    let new =
+        "no,name,price,note,shelf\r\n1,Tea,4.50\r\n2,Salt,1.20,new,A2\r\n3,Soap,2.00,old,\r\n";
+    assert_eq!(office.text(CSV), new);
+    office.window.press(id::DECIDE);
+    assert_eq!(office.name(), "ask");
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "same");
+    assert_eq!(office.text(CSV), new);
+}
+
 // ---- after "Not now"
 
 /// One of the changes is ten times too high. The window goes on saying that there is something, and the list comes back with it.

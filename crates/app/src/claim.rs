@@ -65,13 +65,17 @@ impl Claims {
     }
 
     pub fn give_back(&self, csv: &Path) {
-        let name = name_of(&self.home, csv);
-        let claim = self.ours.borrow_mut().remove(&name);
+        // somebody can have moved the CSV in the meantime, and then its name would be another one than the one that was taken
+        let mut ours = self.ours.borrow_mut();
+        let mut taken = ours.iter().filter(|(_, claim)| claim.csv == csv);
+        let taken = taken.next().map(|(name, _)| name.clone());
+        let name = taken.unwrap_or_else(|| name_of(&self.home, csv));
+        let claim = ours.remove(&name);
         if let (Some(_), Some(window)) = (claim, self.window) {
             // SAFETY: as above
             let _ = unsafe { RemovePropW(window, &HSTRING::from(&name)) };
         }
-        self.wants_to_come_back(&self.ours.borrow());
+        self.wants_to_come_back(&ours);
     }
 
     /// The Store puts a newer version in our place, or Windows starts anew in the night and opens Excel again. Then nobody would look at the workbook, and

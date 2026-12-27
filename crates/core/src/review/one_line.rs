@@ -237,7 +237,9 @@ impl<'a> Writer<'a> {
             while fields.pop_if(is_none).is_some() {}
         }
         let last = fields.last().map(|field| field.place);
-        let Some(last) = last.max(more.last().map(|(place, _)| *place)) else {
+        // a new field that was left empty makes no row longer
+        let mut typed = more.iter().rev().filter(|(_, text)| !text.is_empty());
+        let Some(last) = last.max(typed.next().map(|(place, _)| *place)) else {
             return vec![empty_line(is_empty)];
         };
         let (mut fields, mut more) = (fields.into_iter().peekable(), more.iter().peekable());

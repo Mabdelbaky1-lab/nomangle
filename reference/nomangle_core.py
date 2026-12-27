@@ -2362,7 +2362,7 @@ class Result:
         self.free |= {(row.y, -1 - x) for x, (how, _) in more.items() if how != 'new'}
         # Every field stands in its place, below its own title. The row ends with its last field, and with the new columns that follow
         # it directly: a short row stays short. What is missing before the end is an empty field
-        have, end = {p: (f, c) for p, f, c in fields}, max([f[0] for f in fields] + list(more), default=-1)
+        have, end = {p: (f, c) for p, f, c in fields}, max([f[0] for f in fields] + [x for x, (_, text) in more.items() if text != ''], default=-1)
         for p, c in self.places if end >= 0 else ():
             if p > end:
                 if c >= 0:

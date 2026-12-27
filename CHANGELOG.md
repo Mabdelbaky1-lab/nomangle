@@ -13,6 +13,7 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 - **“The check before writing found a difference” does not come any more** when only rows that you had added change their places.
 - **A list with semicolons and prices like 1204,50 opens in the right columns**, also when some rows are shorter than the others.
 - **`List.csv` and `list.csv` are two files where Windows says so**, for example in a folder of Linux on the same PC. Before, the first one that you had opened came again.
+- **A short row stays short when its new field is left empty.** Beside a new column that was written already, this answer could end in “Please report it”.
 - **A year as a title stays 2025** in Excel, and is not shown as 2025.00.
 - **An answer about a formula counts only for the result that you saw.** With another result you are asked again.
 

@@ -644,7 +644,7 @@ In the program: [`decide.rs`](../crates/core/src/decide.rs).
 | the titles do not stand on top any more: deleted, or sorted away | asked `head`: *back to the top* is suggested, that is, above the first line that is not empty. With the old order of the rows this question comes only when they are gone |
 
 **One order of columns for the whole file** (`places`): the columns of the sheet from left to right, the old ones that are still there and the new ones that go in. Every field of every row stands at the place of its own column, below its own title. A row ends with its last field, and with the new columns that stand directly behind it.
-What is missing before the end is an empty field. So a complete row gets one more field for a new column, a short row stays short, and gets longer only when it has a value further on. An empty line stays an empty line.
+What is missing before the end is an empty field. So a complete row gets one more field for a new column, a short row stays short, and gets longer only when it has a value further on. A new field that was left empty in an answer is no value. An empty line stays an empty line.
 
 **`moved_by`.** Compare the old and the new values of the row, in the columns of the CSV, one by one. At least three cells must be different. Then for 1, 2, 3 columns to the left, and after that to the right: every cell behind the first changed one holds the old value of the cell that many columns further, and at least two of these cells are changed and not empty.
 The first number that fits is the result. The row has no partner (its first cell moved too, so nothing stands where it stood)? Then the 20 old rows behind the partner of the row above are tried in the same way, those that are free, without the titles. The first that fits is its partner, sure.
@@ -1096,8 +1096,8 @@ In the order in which the window shows them. The suggested answer is only a sugg
 
 ## 15. Every attack
 
-258 attacks: a CSV, something that a person does in Excel, and what must come out. The expected result, *written*, *same*, *refused* or the kind of the question, was written by hand before the program ran, and so were the new files of the 59 whole ones. For 23 attacks the new text of the cell was written by hand too (`TEXTS` in `cases.py`).
-The other new texts in the test file come from the Python program, and the two others have to agree with them. `reference/cases.py` holds them, and they are the test file `8-attacks.jsonl.gz`, together with 59 whole files that were written by hand too.
+258 attacks: a CSV, something that a person does in Excel, and what must come out. The expected result, *written*, *same*, *refused* or the kind of the question, was written by hand before the program ran, and so were the new files of the 60 whole ones. For 23 attacks the new text of the cell was written by hand too (`TEXTS` in `cases.py`).
+The other new texts in the test file come from the Python program, and the two others have to agree with them. `reference/cases.py` holds them, and they are the test file `8-attacks.jsonl.gz`, together with 60 whole files that were written by hand too.
 
 *Written* means: without a question, and the change stands in the list. *Same*: the file does not change. Where a question is asked, its kind stands behind it, and chapter 9 has the rule.
 
@@ -1461,7 +1461,7 @@ They need Python 3.9 or newer, and nothing else. `cd reference`, then `python3 -
 
 | Program | Does | Result |
 |---|---|---|
-| `cases.py` | the attacks of chapter 15 | 258 attacks, 59 whole files and 24 second saves: 0 different from what was written by hand |
+| `cases.py` | the attacks of chapter 15 | 258 attacks, 60 whole files and 24 second saves: 0 different from what was written by hand |
 | `two_doubts.py` | the second round of attacks: two things wrong at once | 98 cases, 0 different |
 | `odd_books.py` | workbooks that no Excel writes: bombs, broken XML, wrong places | 133 workbooks, 0 with another verdict |
 | `commit.py` | breaks off the writing at every step, and the next start too | 59 and 64 cases, 0 wrong |

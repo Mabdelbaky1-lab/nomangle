@@ -240,7 +240,7 @@ pub fn since(disk: &Standing, new: &Standing, open: bool) -> Since {
     for row in from_excel(new) {
         let equal = free.get_mut(&new.cells(row)).zip(new.on_disk(row));
         let same = equal.and_then(|(equal, before)| {
-            let at = equal.iter().position(|row| *row == before)?;
+            let at = equal.iter().rposition(|row| *row == before)?;
             Some(equal.remove(at))
         });
         match same {

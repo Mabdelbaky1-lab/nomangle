@@ -688,6 +688,8 @@ EXACT = [Exact(name, csv.encode(), edit, new and new.encode(), options) for name
      'no,qty,note,item\n1,2,x,Example Pen\n2,,,Example Cup\n\n3,4,y,Example Bag\n5\n', {'allowed': ['added', 'moved']}),
     ('switched on: the last column moved to the front', SHORT, call('move_column', 4, 1),
      'note,no,item,qty\nx,1,Example Pen,2\n,2,Example Cup\n\ny,3,Example Bag,4\n,5\n', {'allowed': ['added', 'moved']}),
+    ('a new column goes in, and what stands in it beside short rows is left empty: they stay short', SHORT, do(put(1, 5, 'size'), put(2, 5, 'M'), put(3, 5, Err('#N/A')), put(4, 5, Err('#N/A'))),
+     'no,item,qty,note,size\n1,Example Pen,2,x,M\n2,Example Cup\n\n3,Example Bag,4,y,\n5\n', {'answers': [['column', -5, None, 'in'], ['error', -5, 3, 'empty'], ['loose-row', None, 4, 'out'], ['error', -5, 4, 'empty']]}),
     ('two invoices with the same line, and the line of the first one changed', INVOICES, do(put(3, 3, 5), put(7, 3, 8)), INVOICES.replace('One,\nline,Pen,2', 'One,\nline,Pen,5').replace('Bag,7', 'Bag,8'), {}),
     ('the line of the first one deleted', INVOICES, do(call('delete_row', 3), put(6, 3, 8)), INVOICES.replace('One,\nline,Pen,2\n', 'One,\n').replace('Bag,7', 'Bag,8'), {}),
     ('the line of the first one changed, and a new line below the third', INVOICES, do(put(3, 3, 5), put(7, 3, 8), call('insert_row', 7), row(7, 'line', 'Cup', 4)),
