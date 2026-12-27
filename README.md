@@ -130,7 +130,7 @@ How the program is tested:
 - **What the real Excel saved** is part of the tests: 16 workbooks, each with the CSV and the list of changes that must come out of it.
 - **317 attacks** on the rules, 98 more with two things wrong at once, and 131 workbooks that no Excel would write.
 - **6,800 random tables** with random work in them. The result must be the same as on a simple copy of the table, made in another way.
-- **Writing breaks off** at every step on the disk, in 59 ways, and in 54 more while another program writes too. The CSV is always one complete file, and nothing of the other program is lost.
+- **Writing breaks off** at every step on the disk, in 59 ways, and in 64 more while another program writes too. The CSV is always one complete file, and nothing of the other program is lost.
 - **Three programs must agree**: this one, its [first version in Python](reference), and a [third one in JavaScript](vectors/check.mjs) that was written from the text of the [rules](docs/core.md).
 - **On a real Windows** a script saves files in the ways that Excel does while NoMangle reads them, and it must never get an error. With LibreOffice [three people](tests/windows/three_people.py) do their work: ten new prices, a sorted list with one change taken back, and a CSV that another program changes in the meantime. A picture is taken of every window in both languages, light and dark, and every text must fit.
 
