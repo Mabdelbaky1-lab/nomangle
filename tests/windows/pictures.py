@@ -85,8 +85,14 @@ def seen(exe, folder, name, language, theme, scale):
     """As somebody sees it whose screen really has this scale: Windows has made the title bar and the boxes larger too"""
     file = str(folder / (file_of(name, language, theme, scale) + '.png'))
     with opened(exe, name, language, theme, scale) as (_, window), win.wall(theme == 'dark', window):
-        taken = win.picture(window, file)
-        same = win.as_on_the_screen(taken)
+        for again in (True, True, True, False):
+            taken = win.picture(window, file)
+            same = win.as_on_the_screen(taken)
+            if same > 0.99:
+                break
+            print('%s: %.1f %% of it is the same as on the screen%s' % (file_of(name, language, theme, scale), 100 * same, ', once more' if again else ''))
+            win.screen(str(folder / ('screen-%s.png' % file_of(name, language, theme, scale))))
+            time.sleep(0.5)                                                         # on an older Windows a box can still be fading in
         assert same > 0.99, 'only %.1f %% of it is the same as on the screen' % (100 * same)
         win.from_the_screen(taken, file)
 
