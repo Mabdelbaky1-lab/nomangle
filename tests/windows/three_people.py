@@ -226,7 +226,10 @@ def others(person):
     warning = said('wait.changed', person.language).split('}')[-1].strip()          # what stands behind the names
 
     def is_warned():
-        return warning in win.reader(person.nm.program.pid)
+        try:
+            return warning in win.reader(person.nm.program.pid)
+        except AssertionError:                                                      # just now one window goes and the next one comes
+            return False
 
     person.starts(person.file)
     person.works(['type', 'E8', '17.90'])                                           # and does not save yet

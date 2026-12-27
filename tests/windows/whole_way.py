@@ -46,13 +46,28 @@ def start_office():
     return win.start([PROGRAM / 'soffice.exe', '--accept=socket,host=127.0.0.1,port=2002;urp;', '--norestore', '--nologo', '--nodefault'])
 
 
+def stop_office():
+    """without a question, also when a table is not saved. Its own way to end would ask, and nobody would answer"""
+    for name in ('soffice.bin', 'soffice.exe'):
+        subprocess.run(['taskkill', '/f', '/t', '/im', name], capture_output=True)
+    win.wait('LibreOffice is gone', 30, lambda: b'soffice' not in subprocess.run(['tasklist'], capture_output=True).stdout)
+
+
 def office(*steps):
-    page = pathlib.Path(tempfile.gettempdir()) / 'nomangle-steps.json'
+    """-> the answer of each step. The python.exe of LibreOffice starts a second one, and when LibreOffice is silent, because it waits for an answer in a
+    window for example, both must go. They write into files: a pipe would stay open as long as one of them lives, and we would wait for ever"""
+    page, told, wrong = (pathlib.Path(tempfile.gettempdir()) / ('nomangle-steps.' + end) for end in ('json', 'out', 'err'))
     page.write_text(json.dumps(steps), 'utf-8')
     around = {k: v for k, v in os.environ.items() if not k.upper().startswith('PYTHON')}
-    done = subprocess.run([str(PROGRAM / 'python.exe'), str(HERE / 'office.py'), str(page)], env=around, capture_output=True, timeout=300)
-    assert done.returncode == 0, 'LibreOffice, %s: %s' % (steps, done.stderr.decode('utf-8', 'replace')[-600:])
-    return [json.loads(line) for line in done.stdout.decode('utf-8').splitlines() if line.startswith('[')]
+    with open(str(told), 'wb') as out, open(str(wrong), 'wb') as err:
+        helper = subprocess.Popen([str(PROGRAM / 'python.exe'), str(HERE / 'office.py'), str(page)], env=around, stdout=out, stderr=err)
+        try:
+            code = helper.wait(200)
+        except subprocess.TimeoutExpired:
+            subprocess.run(['taskkill', '/f', '/t', '/pid', str(helper.pid)], capture_output=True)
+            raise AssertionError('LibreOffice does not answer. Asked: %s. Done: %s' % (steps, told.read_text('utf-8', 'replace').split('\n'))) from None
+    assert code == 0, 'LibreOffice, %s: %s' % (steps, wrong.read_text('utf-8', 'replace')[-600:])
+    return [json.loads(line) for line in told.read_text('utf-8').splitlines() if line.startswith('[')]
 
 
 def one_by_one(rounds, pictures):
@@ -71,15 +86,17 @@ def one_by_one(rounds, pictures):
                 bad += 1
                 print('%s: WRONG: %s' % (name, reason))
                 win.screen(str(pictures / ('wrong-%s.png' % name)))
+                stop_office()                                                       # the next one gets a new one, without this table
             finally:
                 for stop in running:
                     stop()
     finally:
         try:
-            office(['quit'])
-            table.end(30)
+            if table.running():
+                office(['quit'])
+                table.end(30)
         except (AssertionError, subprocess.TimeoutExpired):
-            table.stop()
+            stop_office()
     if entries():
         bad += 1
         print('WRONG: the program wrote into the registry although nobody asked for the entry in the right-click menu: %s' % entries())
