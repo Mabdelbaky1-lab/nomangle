@@ -104,11 +104,14 @@ impl Start {
             }
             Some(Above::Pc { bytes }) => {
                 let folder = world.home().to_string_lossy().into_owned();
-                let may_have_one = may_have_an_entry(world);
-                pages::pc(w, &folder, *bytes, world.has_menu_entry(), may_have_one)
+                pages::pc(w, &folder, *bytes, world.has_menu_entry(), world.stands())
             }
-            Some(Above::Remove { versions, keep }) => pages::remove(w, *versions, *keep),
-            Some(Above::Removed) => pages::removed(w, &world.exe().to_string_lossy()),
+            Some(Above::Remove { versions, keep }) => {
+                pages::remove(w, *versions, *keep, world.stands())
+            }
+            Some(Above::Removed) => {
+                pages::removed(w, &world.exe().to_string_lossy(), world.stands())
+            }
             Some(Above::Copies(copies)) => copies.page(world, w),
         };
         pages::with_reason(page, &self.why)

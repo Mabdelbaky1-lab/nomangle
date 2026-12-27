@@ -136,6 +136,30 @@ fn where_the_program_stands_decides_about_the_entry() {
     assert!(window.page.small[0].text.contains("Downloads folder"));
 }
 
+/// From the Microsoft Store Windows shows the entry, on Windows 11 in the first menu. The box is there too, because not everybody wants one.
+#[test]
+fn from_the_store_the_words_are_others() {
+    let pc = Pc::new();
+    pc.set(|settings| settings.stands = Stands::Store);
+    pc.set(|settings| settings.menu_entry = true);
+    let mut window = Window::start(&pc);
+    assert_eq!(window.is_ticked(), Some(true));
+    assert!(window.page.small.is_empty());
+    let label = window.page.tick.as_ref().map(|tick| tick.text.clone());
+    assert!(!label.unwrap().contains("more options"));
+    window.press(id::WHAT_CHANGES);
+    let said: Vec<&str> = window.page.lines.iter().map(|line| &*line.text).collect();
+    assert!(!said.concat().contains("installation"), "{said:?}");
+    assert_eq!(entries(&pc), [""; 0], "it is there already");
+    window.on(Event::Tick(window.page.turn, false));
+    assert_eq!(window.is_ticked(), Some(false));
+    assert_eq!(entries(&pc), ["entry off"]);
+    window.press(id::REMOVE);
+    window.press(id::MAIN);
+    assert_eq!(window.page.name, "removed");
+    assert!(window.page.headline.contains("Uninstall"));
+}
+
 /// The menu of Windows 11 is a short one. Somebody who has said yes and does not find the command there must know where it is.
 #[test]
 fn the_box_says_where_the_command_stands() {

@@ -21,6 +21,7 @@ home.open.note,Or drop the file on this window.,أو اسحب الملف وأف�
 home.sample,Try it with a sample,تجربة على ملف جاهز,"first start, big button"
 home.sample.note,The price list of an invented shop. None of your files is touched.,قائمة أسعار لمتجر غير حقيقي، ولن تُمس ملفاتك.,"first start, under the big button"
 home.entry,Show “Edit with {app}” when I right-click a CSV file (on Windows 11 under “Show more options”),إظهار «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV (في ويندوز 11 بعد اختيار إظهار المزيد من الخيارات),"first start and what changes on the PC, box"
+home.entry.store,Show “Edit with {app}” when I right-click a CSV file,إظهار «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV,"the same box, in the version from the Microsoft Store: on Windows 11 the command stands in the first menu"
 home.downloads,"{app} is still in your Downloads folder. Move it to a place where it can stay and start it there, or “Edit with {app}” stops working when you tidy up.",ما زال {app} في مجلد التنزيلات. انقله إلى مكان دائم وشغّله من هناك، وإلا فسيتوقف «تعديل باستخدام {app}» عندما تنظّف هذا المجلد.,"first start, small line under the box, only when the program stands in the folder Downloads"
 home.temporary,{app} runs out of a .zip file or a temporary folder at the moment. Unpack it to a place where it can stay and start it there. Then it can show “Edit with {app}” when you right-click a CSV file.,يعمل {app} الآن من داخل ملف مضغوط أو مجلد مؤقت. فُك الضغط إلى مكان دائم وشغّله من هناك، وبعدها يمكن إظهار «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV.,"first start, small line in the place of the box, when the program stands in a temporary folder"
 home.language,Language,اللغة,"first start and later starts, beside the field"
@@ -471,18 +472,22 @@ abc.keep,The file is written back in the same alphabet.,يُحفظ الملف ل
 pc.head,What {app} changes on this PC,ما الذي يغيّره {app} في هذا الجهاز؟,link in the first window
 pc.folder,"One folder, {path}. It holds the Excel files you work in and the earlier versions of your CSV files.",مجلد واحد، {path}، فيه ملفات إكسل التي تعمل عليها والنسخ السابقة من ملفات CSV.,what changes on the PC
 pc.entry,"“Edit with {app}” when you right-click a CSV file, and {app} among the other apps under “Open with”. Only for you. A double click works as before.",الأمر «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV، و{app} بين التطبيقات الأخرى ضمن «فتح باستخدام». لحسابك فقط، ويبقى النقر المزدوج كما كان.,what changes on the PC
+pc.entry.store,“Edit with {app}” when you right-click a CSV file. A double click works as before.,الأمر «تعديل باستخدام {app}» عند النقر بالزر الأيمن على ملف CSV، ويبقى النقر المزدوج كما كان.,"what changes on the PC, in the version from the Microsoft Store"
 pc.nothing,"Nothing else. No installation, no network, nothing inside Excel, and nothing keeps running when you are done.",لا شيء غير ذلك: لا تثبيت، ولا اتصال بالشبكة، ولا إضافة داخل إكسل، ولا يبقى شيء يعمل بعد أن تنتهي.,what changes on the PC
+pc.nothing.store,"Nothing else. No network, nothing inside Excel, and nothing keeps running when you are done.",لا شيء غير ذلك: لا اتصال بالشبكة، ولا إضافة داخل إكسل، ولا يبقى شيء يعمل بعد أن تنتهي.,"what changes on the PC, in the version from the Microsoft Store: there Windows installs it"
 pc.show,Open this folder,فتح هذا المجلد,button
 pc.licences,Licences,التراخيص,"link in the window ""What {app} changes on this PC"""
 pc.size,Size of the earlier versions and saved Excel files: {size}.,حجم النسخ السابقة وملفات إكسل المحفوظة: {size}.,"what changes on the PC, under the folder"
 remove.head,Remove {app} from this PC?,هل تريد إزالة {app} من هذا الجهاز؟,"remove, headline"
 remove.body,The entry in the right-click menu and the settings are deleted. Your CSV files stay as they are.,سيُحذف المدخل من قائمة الزر الأيمن مع الإعدادات، وتبقى ملفات CSV كما هي.,remove
+remove.body.store,"“Edit with {app}” disappears from the right-click menu, and the settings are deleted. Your CSV files stay as they are.",سيختفي الأمر «تعديل باستخدام {app}» من قائمة الزر الأيمن وتُحذف الإعدادات، وتبقى ملفات CSV كما هي.,"remove, in the version from the Microsoft Store"
 remove.keep,Keep the earlier versions of my files ({size}),الإبقاء على النسخ السابقة من ملفاتي ({size}),"remove, box, ticked"
 remove.do,&Remove,إ&زالة,"remove, button"
 remove.open,{file} is still open in Excel. Save and close it first.,الملف {file} ما زال مفتوحًا في إكسل. احفظه وأغلقه أولًا.,"remove, undo and deleting the copies, while a window of ours has the file"
 remove.pending,{file} has changes that are not written yet.,في {file} تغييرات لم تُحفظ بعد.,"remove, and the question before the copies are deleted"
 remove.pending.way,"Open it in {app} once more, and write them or choose “Start again from the CSV”.",افتحه في {app} مرة أخرى، ثم احفظها أو اختر «البدء من ملف CSV من جديد».,"remove, below remove.pending: the way out, also after an Undo; the words in quotation marks are again.new"
 remove.done,{app} is removed. The last step is yours: delete the file {exe}.,أُزيل {app}. بقيت خطوة أخيرة عليك: احذف الملف {exe}.,"remove, afterwards"
+remove.done.store,{app} has cleaned up. The last step is yours: right-click {app} in the Start menu and choose “Uninstall”.,انتهى {app} من التنظيف. بقيت خطوة أخيرة عليك: انقر بالزر الأيمن على {app} في قائمة ابدأ واختر «إلغاء التثبيت».,"remove, afterwards, in the version from the Microsoft Store: only Windows can take it away"
 forget.head,Delete all copies of {file}?,حذف كل نُسخ الملف {file}؟,"question after this link, drawn like the one for ""Remove"", without a box"
 forget.body,The earlier versions and the Excel file for it are deleted ({size}). The CSV itself stays as it is. After that you cannot go back to an earlier version.,ستُحذف النسخ السابقة وملف إكسل الخاص به ({size})، ويبقى ملف CSV نفسه كما هو. ولن تتمكن بعد ذلك من استعادة نسخة سابقة.,"question, text"
 forget.do,&Delete the copies,&حذف النُسخ,"question, first button; the blue one is Cancel"

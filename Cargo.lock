@@ -371,6 +371,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nomangle-menu"
+version = "1.0.0"
+dependencies = [
+ "nomangle",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -25,5 +25,7 @@ pub mod registry;
 pub mod shell;
 #[cfg(windows)]
 pub mod start;
+#[cfg(windows)]
+pub mod store;
 #[cfg(all(test, windows))]
 mod testing;

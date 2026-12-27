@@ -18,6 +18,7 @@ use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 use crate::claim::Claims;
 use crate::files::{self, resolved};
 use crate::menu_entry::MenuEntry;
+use crate::store::Wishes;
 use crate::trouble::{INTERNAL_ERROR, Loss, is_in_the_way, loss_in, patiently, trouble_of};
 use crate::watch::{Content, owner_files};
 use crate::{region, registry, shell};
@@ -235,9 +236,15 @@ impl World for Real {
         shell::stands(&self.exe())
     }
     fn has_menu_entry(&self) -> bool {
-        MenuEntry::of_this_person().starts(&self.exe())
+        match self.stands() {
+            Stands::Store => Wishes::of_this_person().show_the_entry(),
+            _ => MenuEntry::of_this_person().starts(&self.exe()),
+        }
     }
     fn set_menu_entry(&self, on: bool) -> io::Result<()> {
+        if self.stands() == Stands::Store {
+            return Wishes::of_this_person().change_the_entry(on);
+        }
         let entry = MenuEntry::of_this_person();
         match on {
             true => entry.turn_on(&self.exe(), self.chosen_language()),

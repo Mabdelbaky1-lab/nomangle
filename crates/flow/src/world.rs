@@ -171,6 +171,7 @@ pub enum Stands {
     Firm,
     Downloads,
     Temporary, // started inside a .zip, for example: never an entry from here
+    Store, // from the Microsoft Store: Windows has installed it, shows the entry itself, and takes the program away again
 }
 
 /// The seven steps of [`Disk`] are for the CSV and everything that must never be half written. The rest is here.

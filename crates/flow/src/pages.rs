@@ -82,12 +82,26 @@ pub fn with_reason(page: Page, why: &[String]) -> Page {
     }
 }
 
+/// Of two texts the one for this program. From the Microsoft Store it is Windows that installs it, shows the entry and takes the program away again.
+fn by_origin(stands: Stands, usual: &'static str, from_the_store: &'static str) -> &'static str {
+    match stands {
+        Stands::Store => from_the_store,
+        _ => usual,
+    }
+}
+
+/// The box for the entry in the right-click menu. There is none where an entry would soon lead nowhere.
+fn entry_box(w: Words, stands: Stands, on: bool) -> Option<Tick> {
+    let key = by_origin(stands, "home.entry", "home.entry.store");
+    (stands != Stands::Temporary).then(|| tick(w, id::MENU_ENTRY, key, on))
+}
+
 // ---- the start ----
 
 /// As long as no CSV was opened. `entry`: the box, ticked at the first start. `program`: what Windows opens for .xlsx.
 pub fn first(w: Words, stands: Stands, entry: bool, program: Option<&str>) -> Page {
     let place = match stands {
-        Stands::Firm => None,
+        Stands::Firm | Stands::Store => None,
         Stands::Downloads => Some(w.s("home.downloads", &[])),
         Stands::Temporary => Some(w.s("home.temporary", &[])),
     };
@@ -97,7 +111,6 @@ pub fn first(w: Words, stands: Stands, entry: bool, program: Option<&str>) -> Pa
         w.s("home.excel", &[("program", &isolated(name))])
             .toned(Tone::Quiet)
     });
-    let may_have_an_entry = stands != Stands::Temporary;
     Page {
         name: "first",
         width: 560,
@@ -110,7 +123,7 @@ pub fn first(w: Words, stands: Stands, entry: bool, program: Option<&str>) -> Pa
             answer(w, id::SAMPLE, "home.sample", Some("home.sample.note")),
         ],
         small: place.into_iter().chain(other).collect(),
-        tick: may_have_an_entry.then(|| tick(w, id::MENU_ENTRY, "home.entry", entry)),
+        tick: entry_box(w, stands, entry),
         foot: vec![button(w, id::WHAT_CHANGES, "home.pc")],
         language: Some((w.t("home.language", &[]), w.0)),
         main: Some(id::OPEN),
@@ -717,13 +730,7 @@ fn harmed(w: Words, (harm, count, at): (Harm, usize, &HarmAt)) -> Row {
 
 /// `folder`: our folder. `bytes`: how much is in it, or `None` when there is none yet. `entry`: we stand in the right-click menu.
 /// `may_have_an_entry`: not from a temporary folder.
-pub fn pc(
-    w: Words,
-    folder: &str,
-    bytes: Option<u64>,
-    entry: bool,
-    may_have_an_entry: bool,
-) -> Page {
+pub fn pc(w: Words, folder: &str, bytes: Option<u64>, entry: bool, stands: Stands) -> Page {
     let folder = w.t("pc.folder", &[("path", &isolated(folder))]);
     let folder = match bytes {
         None => folder,
@@ -732,18 +739,19 @@ pub fn pc(
             format!("{folder} {size}")
         }
     };
-    let entry_line = entry.then(|| w.t("pc.entry", &[]));
+    let entry_key = by_origin(stands, "pc.entry", "pc.entry.store");
+    let entry_line = entry.then(|| w.t(entry_key, &[]));
     let traces: Vec<String> = [folder].into_iter().chain(entry_line).collect();
     let numbered = (1..).zip(&traces).map(|(n, trace)| match traces.len() {
         1 => trace.clone(),
         _ => format!("{n}. {trace}"),
     });
     let mut lines = plain(numbered.collect());
-    lines.push(w.s("pc.nothing", &[]));
+    lines.push(w.s(by_origin(stands, "pc.nothing", "pc.nothing.store"), &[]));
     Page {
         headline: w.t("pc.head", &[]),
         lines,
-        tick: may_have_an_entry.then(|| tick(w, id::MENU_ENTRY, "home.entry", entry)),
+        tick: entry_box(w, stands, entry),
         foot: vec![
             button(w, id::REMOVE, "home.remove"),
             button(w, id::LICENCES, "pc.licences"),
@@ -758,7 +766,7 @@ pub fn pc(
 }
 
 /// `versions`: how big the earlier versions are, `None` when there are none. `keep`: the box.
-pub fn remove(w: Words, versions: Option<u64>, keep: bool) -> Page {
+pub fn remove(w: Words, versions: Option<u64>, keep: bool, stands: Stands) -> Page {
     let box_of = |bytes: u64| Tick {
         id: id::TICK,
         text: w.t("remove.keep", &[("size", &isolated(&size(bytes)))]),
@@ -767,7 +775,7 @@ pub fn remove(w: Words, versions: Option<u64>, keep: bool) -> Page {
     };
     Page {
         headline: w.t("remove.head", &[]),
-        lines: vec![w.s("remove.body", &[])],
+        lines: vec![w.s(by_origin(stands, "remove.body", "remove.body.store"), &[])],
         tick: versions.map(box_of),
         buttons: vec![button(w, id::MAIN, "remove.do"), harmless(w, "b.cancel")],
         main: Some(id::MAIN),
@@ -775,14 +783,15 @@ pub fn remove(w: Words, versions: Option<u64>, keep: bool) -> Page {
     }
 }
 
-/// Everything is gone but the file of the program itself: only the person can delete that one.
-pub fn removed(w: Words, exe: &str) -> Page {
+/// Everything is gone but the program itself. Its file can be deleted only by the person, and one from the Microsoft Store only by Windows: nobody has to
+/// look for that in a folder.
+pub fn removed(w: Words, exe: &str, stands: Stands) -> Page {
+    let key = by_origin(stands, "remove.done", "remove.done.store");
+    let has_a_file = stands != Stands::Store;
+    let show = has_a_file.then(|| button(w, id::SHOW_IN_FOLDER, "b.show"));
     Page {
-        headline: w.t("remove.done", &[("exe", &isolated(exe))]),
-        buttons: vec![
-            button(w, id::SHOW_IN_FOLDER, "b.show"),
-            harmless(w, "b.close"),
-        ],
+        headline: w.t(key, &[("exe", &isolated(exe))]),
+        buttons: show.into_iter().chain([harmless(w, "b.close")]).collect(),
         main: Some(id::HARMLESS),
         ..question("removed", 470, Sign::Done, w.app())
     }

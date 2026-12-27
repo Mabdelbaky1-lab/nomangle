@@ -69,7 +69,8 @@ impl MenuEntry {
         match stands {
             Stands::Firm => self.turn_on(exe, lang),
             Stands::Downloads if is_lost || self.starts(exe) => self.turn_on(exe, lang),
-            Stands::Downloads | Stands::Temporary => Ok(()),
+            // in a package this entry would be seen by nobody: there `store.rs` does it
+            Stands::Downloads | Stands::Temporary | Stands::Store => Ok(()),
         }
     }
 

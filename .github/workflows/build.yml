@@ -3,7 +3,7 @@
 # core      the part that reads, compares and writes files, on Linux and macOS; the same rules as Python and as JavaScript programs;
 #           words and numbers of program, pages and packages; security notices
 # windows   everything else, on a real Windows: size and promises of the .exe, a PC without Excel, saving the way Excel does,
-#           the right-click menu, pictures of all windows, and the whole way with LibreOffice in the place of Excel
+#           the right-click menu, pictures of all windows, the package for the Microsoft Store, and the whole way with LibreOffice in the place of Excel
 #
 # The scripts are in tests/windows. They run on every Windows PC with Python, not only here.
 #
@@ -27,7 +27,7 @@ on:
       only:
         description: "build: form, hints, tests, the .exe. The others are the same and one part more. wait takes half an hour more: once before each release"
         type: choice
-        options: [build, files, first, pictures, whole, wait, all, core]
+        options: [build, files, first, pictures, store, whole, wait, all, core]
         default: build
       names:
         description: "pictures: only these windows, for example changed-3,ask. Empty: all"
@@ -181,6 +181,16 @@ jobs:
         run: |
           cargo build --profile pictures --locked --features pictures --bin nomangle-pictures
           python tests/windows/pictures.py target/pictures/nomangle-pictures.exe pictures "$NAMES"
+
+      - name: The package for the Microsoft Store
+        id: package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && contains('all store', inputs.only || 'all') }}
+        run: |
+          cargo build --release --locked --package nomangle-menu
+          python packaging/store/make_package.py target/release target/store/NoMangle.msix
+      - name: The package, installed as from the Store
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: python tests/windows/store.py target/store/NoMangle.msix --pictures pictures
 
       - name: LibreOffice of the last time
         id: kept

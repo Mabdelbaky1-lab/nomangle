@@ -9,7 +9,7 @@ use nomangle_flow::session::Session;
 use nomangle_flow::shared::Logged;
 use nomangle_flow::terminal::{self, Command};
 use nomangle_flow::texts::Words;
-use nomangle_flow::world::Lang;
+use nomangle_flow::world::{Lang, Stands};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::LibraryLoader::{
     LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
@@ -23,6 +23,7 @@ use crate::real::{self, Real};
 use crate::run::desk::{self, Wires};
 use crate::run::this_pc::ThisPc;
 use crate::run::worker::{Pace, Worker};
+use crate::store::Wishes;
 use crate::{console, region, shell};
 
 /// The number for something that nobody expected.
@@ -135,7 +136,11 @@ fn in_a_window(
 fn keep_the_entry_right(world: &Real) {
     if let Ok(exe) = std::env::current_exe() {
         let (stands, lang) = (shell::stands(&exe), world.chosen_language());
-        let _ = MenuEntry::of_this_person().follow(&exe, stands, lang); // no reason to refuse the work of the person
+        // no reason to refuse the work of the person
+        let _ = match stands {
+            Stands::Store => Wishes::of_this_person().keep_language(lang),
+            _ => MenuEntry::of_this_person().follow(&exe, stands, lang),
+        };
     }
 }
 

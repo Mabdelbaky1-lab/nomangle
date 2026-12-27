@@ -133,9 +133,9 @@ fn made(name: &str, w: Words) -> Page {
         "damage" => damage(w),
         "pc" => {
             let folder = "C:\\Users\\Sara\\NoMangle";
-            pages::pc(w, folder, Some(38 << 20), true, true)
+            pages::pc(w, folder, Some(38 << 20), true, Stands::Firm)
         }
-        "remove" => pages::remove(w, Some(38 << 20), true),
+        "remove" => pages::remove(w, Some(38 << 20), true, Stands::Firm),
         "ask" => question(w, &unclear(w)),
         "ask-alone" => question(w, &alone(w)),
         "changed-3" => list(w, &changed_3(w)),
@@ -662,9 +662,15 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
         ("no damage", pages::damage(w, FILE, &harmless, &[])),
         (
             "no folder, no entry",
-            pages::pc(w, "C:\\Users\\Sara\\NoMangle", None, false, false),
+            pages::pc(
+                w,
+                "C:\\Users\\Sara\\NoMangle",
+                None,
+                false,
+                Stands::Temporary,
+            ),
         ),
-        ("no versions", pages::remove(w, None, true)),
+        ("no versions", pages::remove(w, None, true, Stands::Firm)),
         ("opening", pages::opening(w, FILE, false)),
         ("Excel is silent", pages::opening(w, FILE, true)),
         ("comparing", pages::comparing(w, FILE)),
@@ -681,10 +687,39 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
             "forget what is not written",
             pages::forget(w, FILE, 1 << 20, &unsaid_changes),
         ),
-        ("removed", pages::removed(w, "C:\\Tools\\nomangle.exe")),
+        (
+            "removed",
+            pages::removed(w, "C:\\Tools\\nomangle.exe", Stands::Firm),
+        ),
+        (
+            "from the Store, the first window",
+            pages::first(w, Stands::Store, true, None),
+        ),
+        (
+            "from the Store, what it changes",
+            pages::pc(
+                w,
+                "C:\\Users\\Sara\\NoMangle",
+                Some(1 << 20),
+                true,
+                Stands::Store,
+            ),
+        ),
+        (
+            "from the Store, remove",
+            pages::remove(w, Some(38 << 20), true, Stands::Store),
+        ),
+        (
+            "from the Store, removed",
+            pages::removed(
+                w,
+                "C:\\Program Files\\WindowsApps\\nomangle.exe",
+                Stands::Store,
+            ),
+        ),
         (
             "still open",
-            pages::with_reason(pages::remove(w, None, true), &still_open),
+            pages::with_reason(pages::remove(w, None, true, Stands::Firm), &still_open),
         ),
     ]
 }
@@ -720,7 +755,7 @@ fn what_cannot_be_done_is_grey_or_not_there() {
     assert!(!has(&pages::home(w, &[never], 0, now()), id::UNDO));
     // no folder yet: nothing to show
     assert!(!has(
-        &pages::pc(w, "x", None, true, true),
+        &pages::pc(w, "x", None, true, Stands::Firm),
         id::SHOW_IN_FOLDER
     ));
     // while something is written nothing can be pressed twice
@@ -736,7 +771,15 @@ fn what_cannot_be_done_is_grey_or_not_there() {
             .tick
             .is_none()
     );
-    assert!(pages::pc(w, "x", Some(1), false, false).tick.is_none());
+    let page = pages::pc(w, "x", Some(1), false, Stands::Temporary);
+    assert!(page.tick.is_none());
+    // Windows takes a program from the Store away, so nobody is sent to its file
+    assert!(has(
+        &pages::removed(w, "x", Stands::Firm),
+        id::SHOW_IN_FOLDER
+    ));
+    let page = pages::removed(w, "x", Stands::Store);
+    assert!(!has(&page, id::SHOW_IN_FOLDER) && page.headline.contains("Uninstall"));
 }
 
 #[test]
@@ -744,6 +787,6 @@ fn the_blue_button_never_deletes_for_good() {
     let w = Words(Lang::En);
     assert_eq!(pages::forget(w, FILE, 1, &[]).main, Some(id::HARMLESS));
     // the box that keeps the earlier versions is ticked
-    let remove = pages::remove(w, Some(1), true);
+    let remove = pages::remove(w, Some(1), true, Stands::Firm);
     assert_eq!(remove.tick.map(|tick| tick.on), Some(true));
 }

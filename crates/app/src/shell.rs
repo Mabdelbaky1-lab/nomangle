@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HRESULT, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
 
 use crate::files::{numbered, resolved};
-use crate::registry;
+use crate::{registry, store};
 
 /// COM for one thread, as long as the value lives.
 struct Com;
@@ -98,6 +98,9 @@ pub fn program_for(extension: &str) -> Option<String> {
 
 /// Where this .exe stands: an entry in the right-click menu needs a place that stays.
 pub fn stands(exe: &Path) -> Stands {
+    if store::is_installed_from_there() {
+        return Stands::Store;
+    }
     stands_among(exe, &std::env::temp_dir(), downloads().as_deref())
 }
 
@@ -123,7 +126,7 @@ fn downloads() -> Option<PathBuf> {
 }
 
 /// A path that Windows made for us. Its memory goes back.
-fn taken(text: PWSTR) -> PathBuf {
+pub fn taken(text: PWSTR) -> PathBuf {
     // SAFETY: a text with a zero at its end, and nobody else has it
     unsafe {
         let path = OsString::from_wide(text.as_wide());
