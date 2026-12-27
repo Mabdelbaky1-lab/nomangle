@@ -302,6 +302,12 @@ def explorer_shows(csv, picture):
         win.screen(str(picture))
         for up in (0, 2):
             win.user.keybd_event(0x1B, 0, up, 0)                                    # Esc
+        time.sleep(1)
+    # A folder that stays open keeps the keyboard, and the windows of the next tests would lie behind it
+    for window in win.windows():
+        if win.kind(window) == 'CabinetWClass':
+            win.close(window)
+    win.wait('the folder closes', 20, lambda: not any(win.kind(w) == 'CabinetWClass' for w in win.windows()))
 
 
 def outside():
