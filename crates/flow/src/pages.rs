@@ -270,6 +270,8 @@ fn beside_excel(w: Words, file: &str) -> Page {
 pub struct Waiting {
     /// So many cells would have been damaged by Excel alone.
     pub damage: usize,
+    /// This Windows has another separator than the file, so Excel alone would not split its lines.
+    pub falls_together: bool,
     /// The columns look as last time, and so many of them are hidden.
     pub look: Option<usize>,
     /// The CSV comes from the internet, so Excel opens the workbook without letting anybody type.
@@ -309,7 +311,9 @@ pub fn waiting(w: Words, file: &str, facts: &Waiting) -> Page {
     if facts.read_only {
         lines.push(w.s("no.readonly", &[]).toned(Tone::Warning));
     }
-    if facts.damage > 0 {
+    if facts.falls_together {
+        lines.push(w.link("wait.damage.sep", &[], id::DAMAGE));
+    } else if facts.damage > 0 {
         let key = counted_key("wait.damage", facts.damage, w.0);
         lines.push(w.link(&key, &[("n", &number(facts.damage))], id::DAMAGE));
     }

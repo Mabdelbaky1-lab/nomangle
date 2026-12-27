@@ -556,6 +556,7 @@ fn others(w: Words) -> Vec<(&'static str, Page)> {
     );
     let waiting = Waiting {
         damage: 1,
+        falls_together: false,
         look: Some(0),
         marked: true,
         read_only: true,

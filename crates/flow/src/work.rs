@@ -181,6 +181,7 @@ impl Work {
         let csv = world.stamp(&folder.card.csv).ok();
         let facts = Waiting {
             damage: found.cells.values().map(|(count, _)| count).sum(),
+            falls_together: found.file.contains(&FileHarm::Separator),
             // for a workbook that we have just made this is done already, and doing it twice changes nothing
             marked: world.pass_mark(&folder.card.csv, &workbook),
             read_only: csv.is_some_and(|stamp| stamp.read_only),

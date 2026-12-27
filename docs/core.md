@@ -900,9 +900,11 @@ Before Excel opens, the first window can say what a double click would have done
 | `trail` | 2.50 becomes 2.5 |
 | `formula` | begins with `=` and would be calculated |
 | `spaces` | ` 5` becomes 5 |
-| for the whole file | `letters` (UTF-8 without a mark), `sep` (another separator than this Windows has), `quotes` (some would go), `lines` (LF would become CR LF) |
+| for the whole file | `letters` (UTF-8 without a mark), `sep` (another separator than this Windows has, and no line `sep=`), `quotes` (some would go), `lines` (LF would become CR LF) |
 
-The exact steps stand in `reference/damage.py` (108 lines: `general`, `alone`, `_date`), and `12-damage.json` holds what must come out.
+The exact steps stand in `reference/damage.py` (110 lines: `general`, `alone`, `_date`), and `12-damage.json` holds what must come out.
+
+**With `sep` no cell is counted**, and nothing is said about quotes. Excel splits the lines of a CSV only at the list separator of the region. With another one each line stands in one cell, and the 0104 at its beginning is no number any more. A list with commas on a PC with the region Germany is such a file.
 
 The region (decimal sign, list separator, order of a date, its sign, the old alphabet) comes from Windows. There is no default: a list for the wrong region would be wrong.
 

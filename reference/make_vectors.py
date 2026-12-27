@@ -736,8 +736,14 @@ def harm():
         for t in texts:
             got = damage.alone(t, region)
             out.append([name, t, list(got) if got else None])
+    files = []
+    for name, region, text in (('en-US', damage.US, 'code,name,price\r\n0104,Tea,13.50\r\n'), ('en-US', damage.US, 'code;name;price\r\n0104;Tea;13.50\r\n'), ('de-DE', german, 'code,name,price\r\n0104,Tea,13.50\r\n'),
+                               ('de-DE', german, 'code;name;price\n0104;Tea;13,50\n'), ('en-US', damage.US, 'sep=;\r\ncode;name\r\n0104;Tea\r\n'), ('de-DE', german, 'code\r\n0104\r\n'),
+                               ('en-US', damage.US, '"code"\t"name"\n"0104"\t"Caf\u00e9"\n'), ('en-US', damage.US, '"code","name"\n"0104","Caf\u00e9"\n')):
+        found = damage.damage(core.Table(text.encode('utf-8')), region)
+        files.append([name, text, [[kind, count] for kind, (count, _) in found['cells'].items()], found['file']])
     write('12-damage.json', 'What Excel alone would make of a text, for the first window ("13 numbers would lose their zeros"). CALCULATED from knowledge of Excel, not compared with a real Excel yet: '
-          'chapter 12 of docs/core.md says how to do that. [region, text, [kind, what Excel would save] or null].', out, regions={'en-US': damage.US._asdict(), 'de-DE': german._asdict()})
+          'chapter 12 of docs/core.md says how to do that. [region, text, [kind, what Excel would save] or null]. files: [region, csv, [[kind, how many cells]], what happens to the file]. sep: this Windows has another separator, so each line stands in one cell, and no cell is counted.', out, files=files, regions={'en-US': damage.US._asdict(), 'de-DE': german._asdict()})
 
 
 def layouts():

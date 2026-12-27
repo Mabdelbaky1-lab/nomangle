@@ -13,6 +13,9 @@ use crate::texts::{Words, counted, isolated};
 /// `products.csv: Excel alone would change at least 1,579 cells`
 pub fn headline(w: Words, file: &str, found: &Damage) -> String {
     let shown = isolated(file);
+    if found.file.contains(&FileHarm::Separator) {
+        return w.t("damage.head.sep", &[("file", &shown)]);
+    }
     match found.cells.values().map(|(count, _)| count).sum() {
         0 => w.t("damage.none", &[("file", &shown)]),
         all => counted("damage.head", all, w.0, &[("file", &shown)]),
@@ -77,7 +80,8 @@ pub fn examples(
     let example = |harm| match harm {
         FileHarm::Quotes => quoted(table, region),
         FileHarm::Separator => {
-            Some([table.separator, region.list].map(|sign| separator_name(w, sign)))
+            let now = separator_name(w, table.separator);
+            Some([now, w.t("damage.sep.after", &[])])
         }
         FileHarm::Lines => line_end(table),
         FileHarm::Letters => letters(table, region.letters),
@@ -164,7 +168,10 @@ mod tests {
             found(data.as_bytes(), &region(',', 1252)),
             [
                 (FileHarm::Quotes, pair("\"1\"", "1")),
-                (FileHarm::Separator, pair("semicolon", "comma")),
+                (
+                    FileHarm::Separator,
+                    pair("semicolon", "each line in one cell")
+                ),
                 (FileHarm::Lines, pair("LF", "CRLF")),
                 (FileHarm::Letters, pair("Café", "CafÃ©")),
             ]

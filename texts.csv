@@ -48,6 +48,7 @@ wait.damage.two,,لو فتحته في إكسل مباشرة لتغيّرت خل�
 wait.damage.few,,لو فتحته في إكسل مباشرة لتغيّرت {n} خلايا على الأقل من تلقاء نفسها. <a>عرضها</a>,while Excel is open
 wait.damage.many,,لو فتحته في إكسل مباشرة لتغيّرت {n} خلية على الأقل من تلقاء نفسها. <a>عرضها</a>,while Excel is open
 wait.damage.other,"Opened in Excel directly, at least {n} cells would have changed by themselves. <a>Show them</a>",لو فتحته في إكسل مباشرة لتغيّرت {n} خلية على الأقل من تلقاء نفسها. <a>عرضها</a>,while Excel is open
+wait.damage.sep,"Opened in Excel directly, each line would stand in one cell. <a>Show more</a>",لو فتحته في إكسل مباشرة لظهر كل سطر في خلية واحدة. <a>عرض المزيد</a>,"while Excel is open, when this Windows has another separator than the file"
 wait.look,The columns look as you left them last time. <a>Forget this</a>,الأعمدة كما تركتها آخر مرة. <a>استعادة الشكل الأصلي</a>,while Excel is open
 wait.look.hidden,"The columns look as you left them last time, {n} of them hidden. <a>Forget this</a>",الأعمدة كما تركتها آخر مرة، والمخفي منها {n}. <a>استعادة الشكل الأصلي</a>,"while Excel is open, when columns are hidden"
 wait.marked,"Excel shows a yellow bar, because the file comes from the internet. Click “Enable Editing” there.",سيعرض إكسل شريطًا أصفر لأن الملف من الإنترنت. انقر فيه على «تمكين التحرير».,"while Excel is open, only when the CSV carries the download mark of Windows"
@@ -465,6 +466,7 @@ damage.head.few,,{file}: إكسل وحده كان سيغيّر {n} خلايا ع
 damage.head.many,,{file}: إكسل وحده كان سيغيّر {n} خلية على الأقل,"list of the damage, headline, and terminal, check"
 damage.head.other,{file}: Excel alone would change at least {n} cells,{file}: إكسل وحده كان سيغيّر {n} خلية على الأقل,"list of the damage, headline, and terminal, check"
 damage.none,{file}: no cell was found that Excel alone would change,{file}: لم يُعثر على خلية كان إكسل وحده سيغيّرها,"list of the damage, headline, and terminal, check, when only the form of the file would change"
+damage.head.sep,{file}: Excel alone would show each line in one cell,{file}: إكسل وحده كان سيعرض كل سطر في خلية واحدة,"list of the damage, headline, and terminal, check, when this Windows has another separator than the file. No cell is counted then"
 damage.body,This happens when the CSV is opened in Excel directly and saved. With {app} none of it happens.,هذا ما يحدث عند فتح ملف CSV في إكسل مباشرة ثم حفظه. مع {app} لا يحدث شيء منه.,list of the damage
 damage.col.what,What happens,ما يحدث,"list of the damage, column"
 damage.col.cells,Cells,الخلايا,"list of the damage, column"
@@ -484,7 +486,8 @@ damage.formula.after,its result,نتيجتها,"list of the damage, column ""Aft
 damage.spaces,Spaces around numbers are lost,تضيع المسافات حول الأرقام,list of the damage
 damage.quotes,Quotation marks are removed,تُحذف علامات الاقتباس,list of the damage
 damage.letters,Letters can become strange signs,قد تتحوّل الحروف إلى رموز غريبة,list of the damage
-damage.sep,The separator changes,يتغيّر الفاصل بين الأعمدة,list of the damage
+damage.sep,The columns fall together,تندمج الأعمدة كلها في عمود واحد,"list of the damage: this Windows has another separator than the file, so Excel does not split the lines"
+damage.sep.after,each line in one cell,كل سطر في خلية واحدة,"list of the damage, column ""After Excel"""
 damage.lines,The line ends change,تتغيّر نهايات الأسطر,list of the damage
 damage.whole,whole file,الملف كله,"list of the damage, instead of a number of cells"
 damage.note,Calculated for the region settings of this PC. What is not certain is not counted. New versions of Excel can switch off some of these conversions.,محسوب وفق إعدادات المنطقة في هذا الجهاز، ولا يُحسب ما ليس مؤكدًا. ويمكن إيقاف بعض هذه التحويلات في إصدارات إكسل الحديثة.,"list of the damage, small line"

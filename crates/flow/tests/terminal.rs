@@ -195,8 +195,8 @@ fn check_says_also_when_there_is_little_or_nothing() {
             "name;colour\ncup;red\n",
             vec![
                 format!("{first}, semicolon, line ends LF"),
-                "products.csv: no cell was found that Excel alone would change".to_owned(),
-                "The separator changes: semicolon -> comma".to_owned(),
+                "products.csv: Excel alone would show each line in one cell".to_owned(),
+                "The columns fall together: semicolon -> each line in one cell".to_owned(),
                 "The line ends change: LF -> CRLF".to_owned(),
                 end.to_owned(),
             ],

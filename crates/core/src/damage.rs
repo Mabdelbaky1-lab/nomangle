@@ -62,7 +62,7 @@ pub enum Harm {
 pub enum FileHarm {
     /// UTF-8 without a mark is read as the old alphabet.
     Letters,
-    /// This Windows separates fields with another sign.
+    /// This Windows separates fields with another sign. So Excel does not split the lines, and each one stands in one cell.
     Separator,
     /// Quotes that are not needed go.
     Quotes,
@@ -89,7 +89,13 @@ pub struct Damage {
 
 pub fn damage(table: &Table, region: &Region) -> Damage {
     let mut cells: BTreeMap<Harm, (usize, Vec<HarmAt>)> = BTreeMap::new();
-    for row in 0..table.rows.len() {
+    // in a cell with the whole line a zero in front is a letter among others
+    let rows = if falls_together(table, region) {
+        0
+    } else {
+        table.rows.len()
+    };
+    for row in 0..rows {
         for (column, text) in table.texts(row).enumerate() {
             let Some((harm, after)) = alone(&text, region) else {
                 continue;
@@ -110,20 +116,25 @@ pub fn damage(table: &Table, region: &Region) -> Damage {
     Damage { cells, file }
 }
 
+fn falls_together(table: &Table, region: &Region) -> bool {
+    let is_said = table.width == 1 || !table.prefix.is_empty();
+    !is_said && table.separator != region.list
+}
+
 fn file_harms(table: &Table, region: &Region) -> Vec<FileHarm> {
     let has_no_doubt = table.data.is_ascii() || !table.letters.mark.is_empty();
-    let is_said = table.width == 1 || !table.prefix.is_empty();
+    let falls_together = falls_together(table, region);
     let is_other = |row: &RawRow| matches!(row.end, LineEnd::Lf | LineEnd::Cr);
     let harms = [
         (
             FileHarm::Letters,
             !has_no_doubt && table.letters.alphabet != region.letters,
         ),
+        (FileHarm::Separator, falls_together),
         (
-            FileHarm::Separator,
-            !is_said && table.separator != region.list,
+            FileHarm::Quotes,
+            !falls_together && has_spare_quotes(table, region.list),
         ),
-        (FileHarm::Quotes, has_spare_quotes(table, region.list)),
         (FileHarm::Lines, table.rows.iter().any(is_other)),
     ];
     let harms = harms.into_iter().filter(|(_, is_so)| *is_so);

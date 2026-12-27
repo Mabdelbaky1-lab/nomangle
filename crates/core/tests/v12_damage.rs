@@ -47,6 +47,23 @@ fn file_12_what_excel_makes_of_a_text() {
         let got = got.map_or(Value::Null, |(harm, after)| json!([name(harm), after]));
         assert_eq!(got, case[2], "{case}");
     }
+    for case in file["files"].as_array().unwrap() {
+        let region = region(&file["regions"][case[0].as_str().unwrap()]);
+        let table = common::table(case[1].as_str().unwrap().as_bytes()).unwrap();
+        let found = damage(&table, &region);
+        let cells = found.cells.iter();
+        let cells: Vec<Value> = cells
+            .map(|(harm, (count, _))| json!([name(*harm), count]))
+            .collect();
+        let harms = found.file.iter().map(|harm| match harm {
+            FileHarm::Letters => "letters",
+            FileHarm::Separator => "sep",
+            FileHarm::Quotes => "quotes",
+            FileHarm::Lines => "lines",
+        });
+        assert_eq!(json!(cells), case[2], "{case}");
+        assert_eq!(json!(harms.collect::<Vec<_>>()), case[3], "{case}");
+    }
     println!("file 12: {} texts", cases.len());
     assert!(cases.len() >= 98);
 }
@@ -174,7 +191,7 @@ fn counts(damage: &Damage) -> Vec<(&'static str, usize, usize)> {
 #[test]
 fn a_whole_file() {
     let csv =
-        "code;price;note\n\"007\";2.50;\"a;b\"\n008;2;=1+1\n009;;x\n010;1.10;1-2\n\"011\";3.0;é\n";
+        "code,price,note\n\"007\",2.50,\"a,b\"\n008,2,=1+1\n009,,x\n010,1.10,1-2\n\"011\",3.0,é\n";
     let table = common::table(csv.as_bytes()).unwrap();
     let found = damage(&table, &english());
     assert_eq!(
@@ -200,7 +217,13 @@ fn a_whole_file() {
         ]
     );
     use FileHarm::*;
-    assert_eq!(found.file, [Letters, Separator, Quotes, Lines]);
+    assert_eq!(found.file, [Letters, Quotes, Lines]);
+
+    // the same with a separator that this Windows does not have: every line stands in one cell, and 007 stays 007 in it
+    let table = common::table(csv.replace(',', ";").as_bytes()).unwrap();
+    let found = damage(&table, &english());
+    assert_eq!(counts(&found), []);
+    assert_eq!(found.file, [Letters, Separator, Lines]);
 }
 
 fn file_harms(csv: &[u8], region: &Region) -> Vec<FileHarm> {

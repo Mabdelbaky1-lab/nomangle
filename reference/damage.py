@@ -86,9 +86,11 @@ def _date(t, region):
 
 
 def damage(table, region=US):
-    """-> {'cells': {kind: [count, [[row, column, before, after], up to 3]]}, 'file': [kinds]}"""
+    """-> {'cells': {kind: [count, [[row, column, before, after], up to 3]]}, 'file': [kinds]}. When this Windows has another separator than the file,
+    Excel does not split the lines: each one stands in one cell, a zero in front of it is a letter among others, and nothing is counted"""
+    together = table.width > 1 and table.separator != region.list and not table.prefix
     cells = collections.OrderedDict((k, [0, []]) for k in ('zeros', 'plus', 'long', 'date', 'power', 'trail', 'formula', 'spaces'))
-    for y, row in enumerate(table.text):
+    for y, row in enumerate(table.text if not together else ()):
         for c, text in enumerate(row):
             found = alone(text, region)
             if found:
@@ -98,10 +100,10 @@ def damage(table, region=US):
     file = []
     if not table.letters.mark and not table.data.isascii() and table.letters.name != region.letters:
         file.append('letters')
-    if table.width > 1 and table.separator != region.list and not table.prefix:
+    if together:
         file.append('sep')
     needed = re.compile('[' + re.escape(region.list) + '"\r\n]|\\A | \\Z')
-    if any(f[:1] == '"' and not needed.search(t) for raw, text in zip(table.raw, table.text) for f, t in zip(raw, text)):
+    if not together and any(f[:1] == '"' and not needed.search(t) for raw, text in zip(table.raw, table.text) for f, t in zip(raw, text)):
         file.append('quotes')
     if any(e not in ('\r\n', '') for e in table.ends):
         file.append('lines')
