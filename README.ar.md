@@ -246,7 +246,7 @@ cargo build --release --bin nomangle
 
 ## الرخصة
 
-من عمل [محمد عبدالباقي](https://github.com/Mabdelbaky1-lab)، مهندس حاسب في الرياض.
+من عمل [Mohamed Abdelbaky](https://github.com/Mabdelbaky1-lab)، مهندس حاسب في الرياض.
 
 رخصة [MIT](LICENSE). ساعدت أدوات الذكاء الاصطناعي في العمل.
 
