@@ -25,9 +25,9 @@ def cargo(*words):
 
 
 def in_the_exe():
-    """-> {(name, version)}, without our own three crates and without what only runs while building"""
-    lines = cargo('tree', '--package', 'nomangle', '--target', WINDOWS, '--edges', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}')
-    found = {tuple(re.match(r'(\S+) v(\S+)', line).groups()) for line in lines.splitlines()}
+    """-> {(name, version)}, of the .exe and of the library in the package for the Store, without our own crates and without what only runs while building"""
+    lines = cargo('tree', '--package', 'nomangle', '--package', 'nomangle-menu', '--target', WINDOWS, '--edges', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}')
+    found = {tuple(re.match(r'(\S+) v(\S+)', line).groups()) for line in lines.splitlines() if line}
     return {crate for crate in found if not crate[0].startswith('nomangle')}
 
 

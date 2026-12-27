@@ -11,10 +11,14 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 - **A row that you added in Excel keeps its place in the file**, also when other rows are sorted or moved later. Before, it could go to the end of the file without a word, for example under another invoice.
 - **A new row goes below the row above it.** Only in a sorted list that row says nothing: then it goes to the end, and the list says so.
 - **“The check before writing found a difference” does not come any more** when only rows that you had added change their places.
+- **A list with semicolons and prices like 1204,50 opens in the right columns**, also when some rows are shorter than the others.
+- **`List.csv` and `list.csv` are two files where Windows says so**, for example in a folder of Linux on the same PC. Before, the first one that you had opened came again.
+- **A year as a title stays 2025** in Excel, and is not shown as 2025.00.
 - **An answer about a formula counts only for the result that you saw.** With another result you are asked again.
 
 **In the windows**
 
+- **What Excel alone would do is counted only when Excel would split the file into columns.** On a PC with another separator you read that each line would stand in one cell.
 - **You can change an answer that you gave before.** Below the list stands how many answers count, and a link shows them. And when an answer keeps something out of the CSV, the window says so, and not “nothing changed”.
 - **“Not now” does not hide the list any more.** The window beside Excel says what is not in the CSV yet and brings the list back. When you close Excel, the list comes, and not only its numbers.
 - **With “Always write this file without asking” the window says that every save goes into the CSV at once.** Before, it promised the opposite. There you can take the tick out too.
@@ -30,12 +34,17 @@ NoMangle comes to the Microsoft Store. Before that everything was looked at once
 - **“Delete the copies of this file” and “Remove” come to their end.** For a file that you had opened twice both stopped half way, and old Excel files stayed on the PC.
 - **A CSV that you moved or deleted stays where you put it.** After a writing that did not work it could come back at its old place, with its old content.
 - **When the new CSV cannot be read again for a moment, NoMangle says so** and looks once more. Before, it called the file wrong and offered to take your changes back.
+- **NoMangle comes back** with the same CSV when Windows starts anew in the night and opens Excel again. Before, nobody looked at the Excel file then.
+- **More than ten files dropped at once:** ten open, and a box says how many did not. And “Copy list” says when another program has the clipboard.
+- **In dark windows the button that Enter presses has a blue frame.**
 - **The copies of a file from the internet carry the mark of Windows too**, so Excel opens them with the same care.
 
 **In the Store**
 
 - **NoMangle can be a package for the Store**, which starts without a warning of Windows.
 - **There “Edit with NoMangle” stands in the first menu of Windows 11**, not under “Show more options”.
+- **A CSV in a folder that Windows keeps private for each program is not replaced**, and the window says why. Your other programs would not see the new file.
+- **You have the .exe from GitHub too?** Then “Edit with NoMangle” stands in the menu twice, and the first window says how to take the other one away.
 - **A page about [privacy](https://github.com/Mabdelbaky1-lab/nomangle/blob/main/PRIVACY.md):** NoMangle collects nothing and sends nothing.
 
 ## 1.0.0 (26 December 2026)

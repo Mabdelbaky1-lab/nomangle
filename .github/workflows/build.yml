@@ -193,6 +193,21 @@ jobs:
         run: |
           cargo build --release --locked --package nomangle-menu
           python packaging/store/make_package.py target/release target/store/NoMangle.msix
+      - name: The library behind the right-click menu keeps the same promises
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: python tests/windows/exe.py target/release/nomangle_menu.dll --no-manifest
+      - name: The same package with the names that the Store has given to us
+        id: for_the_store
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && hashFiles('packaging/store/identity.json') != '' }}
+        run: python packaging/store/make_package.py target/release target/upload/NoMangle.msix --identity packaging/store/identity.json
+      - name: Keep it. A person uploads it in Partner Center
+        if: ${{ !cancelled() && steps.for_the_store.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-for-the-store
+          path: target/upload/NoMangle.msix
+          if-no-files-found: error
+          retention-days: 7
       - name: The package, installed as from the Store
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: python tests/windows/store.py target/store/NoMangle.msix --pictures pictures ${{ inputs.only == 'store' && '--microsoft' || '' }}

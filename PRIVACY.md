@@ -1,6 +1,6 @@
 # Privacy
 
-NoMangle collects nothing and sends nothing. It has no account, no advertising and no statistics, and it never goes online. [A test](tests/windows/exe.py) reads which functions of Windows the finished program uses. If one of them is for the network, there is no release.
+NoMangle collects nothing and sends nothing. It has no account, no advertising and no statistics, and it never goes online. [A test](tests/windows/exe.py) reads which functions of Windows the finished program uses, and in the version from the Microsoft Store also the library behind the right-click menu. If one of them is for the network, there is no release.
 
 **What it keeps, only on your PC.** One folder in your profile, `%USERPROFILE%\NoMangle`, holds the Excel files that you work in, the earlier versions of your CSV files, your settings and a short log. In the log stand times, steps and numbers, never the name of a file and never anything out of a file.
 
@@ -16,7 +16,7 @@ If this page changes one day, the [history of the file](https://github.com/Mabde
 
 # الخصوصية
 
-لا يجمع NoMangle أي بيانات ولا يرسل شيئًا. لا حساب فيه، ولا إعلانات، ولا إحصاءات، ولا يتصل بالإنترنت أبدًا. يقرأ [أحد الاختبارات](tests/windows/exe.py) وظائف ويندوز التي يستخدمها البرنامج بعد اكتماله، فإن كانت فيها وظيفة للاتصال بالشبكة، فلا يصدر البرنامج.
+لا يجمع NoMangle أي بيانات ولا يرسل شيئًا. لا حساب فيه، ولا إعلانات، ولا إحصاءات، ولا يتصل بالإنترنت أبدًا. يقرأ [أحد الاختبارات](tests/windows/exe.py) وظائف ويندوز التي يستخدمها البرنامج بعد اكتماله، ومعه في نسخة متجر مايكروسوفت المكتبة التي وراء قائمة الزر الأيمن، فإن كانت فيها وظيفة للاتصال بالشبكة، فلا يصدر البرنامج.
 
 **ما يحتفظ به، وعلى جهازك فقط.** مجلد واحد في ملفك الشخصي، <code dir="ltr">%USERPROFILE%\NoMangle</code>، فيه ملفات إكسل التي تعمل عليها، والنسخ السابقة من ملفات CSV، وإعداداتك، وسجل قصير. وفي السجل أوقات وخطوات وأرقام فقط، فلا يظهر فيه اسم أي ملف ولا شيء من محتواه.
 

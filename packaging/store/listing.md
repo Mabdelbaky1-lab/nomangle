@@ -12,7 +12,7 @@ Each field of the form, ready to copy. The limits are from Microsoft's pages of 
 | Support | https://github.com/Mabdelbaky1-lab/nomangle/issues |
 | Copyright | © 2026 Mohamed Abdelbaky |
 | Licence terms | https://github.com/Mabdelbaky1-lab/nomangle/blob/main/LICENSE |
-| Minimum hardware | none beyond Windows 10, version 2004 |
+| Minimum hardware | none beyond Windows 10, version 2004. With an ARM processor it needs Windows 11, because Windows 10 runs no x64 programs there |
 
 ## English: Short description
 

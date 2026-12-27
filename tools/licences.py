@@ -37,8 +37,8 @@ def tidy(text):
 
 
 def crates_in_the_exe():
-    """-> the crates as cargo describes them, without our own three and without what only runs while building"""
-    tree = run('cargo', 'tree', '--locked', '--package', 'nomangle', '--target', WINDOWS, '--edges', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}')
+    """-> the crates as cargo describes them, of the .exe and of the library in the package for the Store, without our own and without what only runs while building"""
+    tree = run('cargo', 'tree', '--locked', '--package', 'nomangle', '--package', 'nomangle-menu', '--target', WINDOWS, '--edges', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}')
     names = {tuple(line.split()[:2]) for line in tree.splitlines()}
     packages = json.loads(run('cargo', 'metadata', '--locked', '--format-version', '1', '--filter-platform', WINDOWS))['packages']
     return sorted((p for p in packages if (p['name'], 'v' + p['version']) in names and p['source']), key=lambda p: p['name'])
