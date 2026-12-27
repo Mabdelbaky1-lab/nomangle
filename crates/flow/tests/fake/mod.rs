@@ -124,6 +124,8 @@ pub struct Settings {
     pub exe: PathBuf,
     pub stands: Stands,
     pub menu_entry: bool,
+    /// The one of the .exe from GitHub, beside the program from the Store.
+    pub another_entry: bool,
 }
 
 /// Which step is meant: the one with this number from now on, or the next one with this name.
@@ -159,6 +161,10 @@ struct State {
     /// A second way to the same folder: a drive letter for a network folder.
     ways: Vec<(String, String)>,
     unplugged: Vec<String>,
+    /// A folder in which `List.csv` and `list.csv` are two files, as Linux makes them on a PC with Windows.
+    exact: Option<String>,
+    /// Windows shows new files in this folder to our program alone, because it comes from the Store.
+    private: Option<String>,
     waits: Cell<usize>,
     /// Folders in which our program may change nothing, and why.
     guarded: Vec<(String, Trouble)>,
@@ -211,10 +217,31 @@ impl State {
     /// One key for each file, whatever letters and whatever way somebody takes.
     fn key(&self, path: &Path) -> String {
         let letters = letters(path);
+        if let Some(folder) = self
+            .exact
+            .as_ref()
+            .filter(|exact| is_below(&letters, exact))
+        {
+            let written = path.to_string_lossy().replace('\\', "/");
+            return written.replacen(&written[..folder.len()], folder, 1);
+        }
         let way = self.ways.iter().find(|(from, _)| is_below(&letters, from));
         way.map_or(letters.clone(), |(from, to)| {
             letters.replacen(from.as_str(), to, 1)
         })
+    }
+
+    fn is_private(&self, folder: &Path) -> bool {
+        let folder = letters(folder);
+        let private = self.private.as_ref();
+        private.is_some_and(|private| folder == *private || is_below(&folder, private))
+    }
+
+    fn claimed(&self, csv: &Path) -> String {
+        match &self.exact {
+            Some(folder) if is_below(&letters(csv), folder) => self.key(csv),
+            _ => letters(csv),
+        }
     }
 
     fn reach(&self, path: &Path) -> io::Result<String> {
@@ -367,12 +394,15 @@ impl Pc {
             exe: "C:/Users/Sara/Tools/nomangle.exe".into(),
             stands: Stands::Firm,
             menu_entry: false,
+            another_entry: false,
         };
         let mut state = State {
             files: BTreeMap::new(),
             folders: BTreeMap::new(),
             ways: vec![],
             unplugged: vec![],
+            exact: None,
+            private: None,
             waits: Cell::new(0),
             guarded: vec![],
             room: None,
@@ -463,6 +493,16 @@ impl Pc {
 
     pub fn set(&self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.0.borrow_mut().settings);
+    }
+
+    /// From now on `List.csv` and `list.csv` are two files in this folder.
+    pub fn tells_capitals_apart(&self, folder: &str) {
+        self.0.borrow_mut().exact = Some(letters(Path::new(folder)));
+    }
+
+    /// The program comes from the Store, and this folder lies below `AppData`.
+    pub fn keep_private(&self, folder: &str) {
+        self.0.borrow_mut().private = Some(letters(Path::new(folder)));
     }
 
     /// `letter` is a second way to `folder`, as Windows does it for a network folder.
@@ -744,7 +784,14 @@ impl Disk for Program {
 
     fn new_file(&self, path: &Path, data: &[u8]) -> io::Result<()> {
         let half = |state: &mut State, _| drop(state.put_new(path, &data[..data.len() / 2]));
-        self.step("new", path, half, |state| state.put_new(path, data))
+        self.step("new", path, half, |state| {
+            // the real one makes the file, looks where Windows has put it, and takes it away again
+            let is_ours = path.to_string_lossy().ends_with(".nomangle.tmp");
+            if is_ours && path.parent().is_some_and(|folder| state.is_private(folder)) {
+                return no(Trouble::Private);
+            }
+            state.put_new(path, data)
+        })
     }
 
     fn swap(&self, new: &Path, csv: &Path, old: &Path) -> io::Result<()> {
@@ -853,8 +900,10 @@ impl World for Program {
     fn same_file(&self, one: &Path, other: &Path) -> bool {
         self.state(|state| {
             let both = [one, other].map(|path| state.file(path).is_ok());
-            letters(one) == letters(other)
-                || (both == [true, true] && state.key(one) == state.key(other))
+            match both {
+                [true, true] => state.key(one) == state.key(other),
+                _ => letters(one) == letters(other),
+            }
         })
     }
 
@@ -900,13 +949,16 @@ impl World for Program {
 
     /// By the letters alone: two paths to one file are two claims, as on a real PC.
     fn claim(&self, csv: &Path) -> bool {
-        let claims = &mut self.pc.0.borrow_mut().claims;
-        *claims.entry(letters(csv)).or_insert(self.number) == self.number
+        let state = &mut *self.pc.0.borrow_mut();
+        let claimed = state.claimed(csv);
+        *state.claims.entry(claimed).or_insert(self.number) == self.number
     }
 
     fn release(&self, csv: &Path) {
-        let claims = &mut self.pc.0.borrow_mut().claims;
-        claims.retain(|claimed, program| *claimed != letters(csv) || *program != self.number);
+        let state = &mut *self.pc.0.borrow_mut();
+        let released = state.claimed(csv);
+        let claims = &mut state.claims;
+        claims.retain(|claimed, program| *claimed != released || *program != self.number);
     }
 
     fn make_folder(&self, folder: &Path) -> io::Result<()> {
@@ -1013,6 +1065,12 @@ impl World for Program {
 
     fn exe(&self) -> PathBuf {
         self.state(|state| state.settings.exe.clone())
+    }
+    fn is_private(&self, folder: &Path) -> bool {
+        self.state(|state| state.is_private(folder))
+    }
+    fn has_another_entry(&self) -> bool {
+        self.state(|state| state.settings.another_entry)
     }
     fn stands(&self) -> Stands {
         self.state(|state| state.settings.stands)

@@ -4,12 +4,13 @@
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap17="http://schemas.microsoft.com/appx/manifest/uap/windows10/17"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 com desktop desktop4 desktop5 rescap">
+  IgnorableNamespaces="uap uap3 uap17 com desktop desktop4 desktop5 rescap">
 
   <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="x64" />
 
@@ -17,6 +18,8 @@
     <DisplayName>NoMangle</DisplayName>
     <PublisherDisplayName>@PUBLISHER_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
+    <!-- A CSV is open for hours. A newer version waits until the person has finished. Windows before 11 24H2 does not know the word and starts us again: claim.rs -->
+    <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>
   </Properties>
 
   <Resources>

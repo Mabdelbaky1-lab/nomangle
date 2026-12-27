@@ -45,16 +45,14 @@ impl IExplorerCommand_Impl for Entry_Impl {
         Ok(ENTRY)
     }
 
-    /// Not there when the person does not want it, and not for something that has no place on a disk, as a file inside a .zip.
+    /// Not there when the person does not want it, and not for something that has no place on a disk, as a file inside a .zip. Grey when more files are marked
+    /// than the program opens: with a click on it some of them would not open, and nobody would see which.
     fn GetState(&self, marked: Ref<IShellItemArray>, _may_be_slow: BOOL) -> Result<u32> {
-        let can_be_opened = marked
-            .as_ref()
-            .is_none_or(|marked| !files_in(marked).is_empty());
-        let state = match can_be_opened && Wishes::of_this_person().show_the_entry() {
-            true => ECS_ENABLED,
-            false => ECS_HIDDEN,
-        };
-        Ok(state.0.cast_unsigned())
+        let is_wanted = Wishes::of_this_person().show_the_entry();
+        let (count, can_be_opened) = marked.as_ref().map_or((0, true), |marked| {
+            (count_of(marked), !files_in(marked).is_empty())
+        });
+        Ok(state_for(count, is_wanted && can_be_opened))
     }
 
     fn Invoke(&self, marked: Ref<IShellItemArray>, _: Ref<IBindCtx>) -> Result<()> {
@@ -78,12 +76,26 @@ impl IExplorerCommand_Impl for Entry_Impl {
     }
 }
 
+fn state_for(count: usize, is_there: bool) -> u32 {
+    let state = match is_there {
+        false => ECS_HIDDEN,
+        true if count > MOST_WINDOWS => ECS_DISABLED,
+        true => ECS_ENABLED,
+    };
+    state.0.cast_unsigned()
+}
+
+fn count_of(marked: &IShellItemArray) -> usize {
+    // SAFETY: Windows lends us the list for as long as this call lasts
+    unsafe { marked.GetCount() }.unwrap_or(0) as usize
+}
+
 /// What the person has marked, as far as it lies on a disk. The program opens a window for each file, so it does not take more of them than it does otherwise.
 fn files_in(marked: &IShellItemArray) -> Vec<PathBuf> {
     // SAFETY: Windows lends us the list for as long as this call lasts. Each path is made for us, and `taken` gives its memory back
     unsafe {
-        let count = marked.GetCount().unwrap_or(0).min(MOST_WINDOWS as u32);
-        let items = (0..count).filter_map(|place| marked.GetItemAt(place).ok());
+        let count = count_of(marked).min(MOST_WINDOWS);
+        let items = (0..count as u32).filter_map(|place| marked.GetItemAt(place).ok());
         let paths = items.filter_map(|item| item.GetDisplayName(SIGDN_FILESYSPATH).ok());
         paths.map(taken).collect()
     }
@@ -237,6 +249,14 @@ mod tests {
         assert_eq!(state(&this_pc), ECS_HIDDEN.0.cast_unsigned());
         assert_eq!(state(&file), ECS_ENABLED.0.cast_unsigned());
         fs::remove_file(csv).unwrap();
+    }
+
+    #[test]
+    fn more_files_than_we_open_make_the_entry_grey() {
+        let states = [(1, true), (10, true), (11, true), (11, false)];
+        let states = states.map(|(count, is_there)| state_for(count, is_there));
+        let must = [ECS_ENABLED, ECS_ENABLED, ECS_DISABLED, ECS_HIDDEN];
+        assert_eq!(states, must.map(|state| state.0.cast_unsigned()));
     }
 
     #[test]

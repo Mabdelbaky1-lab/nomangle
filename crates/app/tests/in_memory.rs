@@ -516,7 +516,7 @@ fn whoever_closes_the_window_in_the_middle_of_a_comparison_is_asked_once() {
         sara.presses(id::HARMLESS);
         sara.must_see(&["waiting"]);
         sara.closes_excel();
-        sara.must_see(&["close-unwritten"]);
+        sara.must_see(&["changed-3"]);
         sara.presses(id::MAIN);
         sara.must_see(&["written"]);
     });

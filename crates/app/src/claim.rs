@@ -10,11 +10,12 @@ use std::sync::LazyLock;
 
 use sha2::{Digest, Sha256};
 use windows::Win32::Foundation::*;
+use windows::Win32::System::Recovery::*;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Owned, w};
 
-use crate::files::resolved;
+use crate::files::{resolved, tells_capitals_apart};
 use crate::kit::win32::first_window;
 
 /// What this program works on at the moment.
@@ -23,7 +24,12 @@ pub struct Claims {
     home: PathBuf,
     /// `None` in a terminal.
     window: Option<HWND>,
-    ours: RefCell<HashMap<String, Owned<HANDLE>>>,
+    ours: RefCell<HashMap<String, Claim>>,
+}
+
+struct Claim {
+    csv: PathBuf,
+    _name: Owned<HANDLE>,
 }
 
 impl Claims {
@@ -49,7 +55,12 @@ impl Claims {
             // SAFETY: a window of this program, and a number that nobody follows
             let _ = unsafe { SetPropW(window, &HSTRING::from(&name), Some(ANYTHING)) };
         }
+        let claim = Claim {
+            csv: csv.into(),
+            _name: claim,
+        };
         ours.insert(name, claim);
+        self.wants_to_come_back(&ours);
         true
     }
 
@@ -60,6 +71,21 @@ impl Claims {
             // SAFETY: as above
             let _ = unsafe { RemovePropW(window, &HSTRING::from(&name)) };
         }
+        self.wants_to_come_back(&self.ours.borrow());
+    }
+
+    /// The Store puts a newer version in our place, or Windows starts anew in the night and opens Excel again. Then nobody would look at the workbook, and
+    /// the person would save and believe that it is in the CSV. So Windows starts us again too, with the CSV that is open here, or not at all.
+    fn wants_to_come_back(&self, ours: &HashMap<String, Claim>) {
+        if self.window.is_none() {
+            return;
+        }
+        // for Windows an empty text takes the wish back
+        let words = ours.values().next().map(|claim| come_back_with(&claim.csv));
+        let how = RESTART_NO_CRASH | RESTART_NO_HANG;
+        // SAFETY: a text that ends with a zero and lives longer than the call. A path that is too long for Windows is an error, and then nothing is wished
+        let _ =
+            unsafe { RegisterApplicationRestart(&HSTRING::from(words.unwrap_or_default()), how) };
     }
 }
 
@@ -76,10 +102,19 @@ pub fn call_the_other(home: &Path, csv: &Path) -> bool {
     }
 }
 
+/// What stands behind the name of the program then. No path of Windows has a quotation mark in it.
+fn come_back_with(csv: &Path) -> String {
+    format!("-- \"{}\"", csv.display())
+}
+
 fn name_of(home: &Path, csv: &Path) -> String {
     let csv = resolved(csv).unwrap_or_else(|_| csv.into());
-    let text = format!("{}\n{}", home.display(), csv.display());
-    let sign: String = Sha256::digest(text.to_lowercase())
+    let mut letters = csv.display().to_string();
+    if !tells_capitals_apart(&csv) {
+        letters = letters.to_lowercase();
+    }
+    let text = format!("{}\n{letters}", home.display().to_string().to_lowercase());
+    let sign: String = Sha256::digest(text)
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
@@ -120,6 +155,9 @@ fn window_that_wears(name: &str) -> Option<HWND> {
 
 #[cfg(test)]
 mod tests {
+    use windows::Win32::System::Threading::GetCurrentProcess;
+    use windows::core::PWSTR;
+
     use super::*;
     use crate::testing::Folder;
 
@@ -158,8 +196,50 @@ mod tests {
         assert!(first.take(&csv) && !second.take(&csv));
         assert!(call_the_other(&folder.0, &csv));
         assert_eq!(window.next_message(), Some(*COME_TO_THE_FRONT));
+        assert_eq!(wish(), Some(format!("-- \"{}\"", csv.display())));
         first.give_back(&csv);
         assert!(!call_the_other(&folder.0, &csv));
+        assert_eq!(wish(), None, "no CSV is open, so nothing has to come back");
+    }
+
+    /// With which words Windows would start this program again after an update or in the morning.
+    fn wish() -> Option<String> {
+        let mut letters = [0_u16; 1100];
+        let mut length = letters.len() as u32;
+        // SAFETY: Windows writes at most `length` letters
+        let answer = unsafe {
+            let room = Some(PWSTR(letters.as_mut_ptr()));
+            GetApplicationRestartSettings(GetCurrentProcess(), room, &mut length, None)
+        };
+        let words = letters.split(|letter| *letter == 0).next()?;
+        (answer.is_ok() && !words.is_empty()).then(|| String::from_utf16_lossy(words))
+    }
+
+    /// Two files that differ in one capital letter only, in a folder that knows the difference. On a Windows that cannot make such a folder there is nothing
+    /// to see, and the test says so.
+    #[test]
+    fn two_files_that_differ_in_capitals_belong_to_two_programs() {
+        let folder = Folder::new("capitals");
+        let csv = folder.0.join("List.csv");
+        let other = folder.0.join("list.csv");
+        std::fs::write(&csv, "a").unwrap();
+        assert!(!tells_capitals_apart(&csv) && !tells_capitals_apart(&other));
+        std::fs::remove_file(&csv).unwrap();
+        let marked = std::process::Command::new("fsutil")
+            .args(["file", "setCaseSensitiveInfo"])
+            .arg(&folder.0)
+            .arg("enable")
+            .status();
+        if !marked.is_ok_and(|status| status.success()) {
+            println!("fsutil: this Windows makes no such folder, so nothing was tried");
+            return;
+        }
+        std::fs::write(&csv, "a").unwrap();
+        std::fs::write(&other, "b").unwrap();
+        assert!(tells_capitals_apart(&csv) && tells_capitals_apart(&other));
+        let (one, two) = (Claims::new(&folder.0, None), Claims::new(&folder.0, None));
+        assert!(one.take(&csv) && two.take(&other));
+        assert!(!two.take(&csv) && !one.take(&other));
     }
 
     /// Hidden, and of a class that Windows brings along.

@@ -184,8 +184,9 @@ impl Folder {
     }
 
     /// The CSV with this sha256 is the one that we know, or the one that we have just written and could not read again.
-    pub(crate) fn is_ours(&self, sha256: &String) -> bool {
-        [&self.state.last, &self.state.next].contains(&&Some(sha256.clone()))
+    pub(crate) fn is_ours(&self, sha256: &str) -> bool {
+        let known = [&self.state.last, &self.state.next];
+        known.into_iter().flatten().any(|known| known == sha256)
     }
 
     /// One writing, from its beginning to its end. False: the CSV holds these bytes already.

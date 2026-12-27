@@ -97,6 +97,17 @@ fn entry_box(w: Words, stands: Stands, on: bool) -> Option<Tick> {
     (stands != Stands::Temporary).then(|| tick(w, id::MENU_ENTRY, key, on))
 }
 
+/// The program from the Store and the .exe from GitHub stand on the same PC. Each of them has its own entry, and nobody would know why there are two.
+pub fn with_another_entry(w: Words, mut page: Page) -> Page {
+    let line = || w.s("home.twice", &[]).toned(Tone::Quiet);
+    match page.name {
+        "first" | "home" => page.small.push(line()),
+        "pc" => page.lines.push(line()),
+        _ => {}
+    }
+    page
+}
+
 // ---- the start ----
 
 /// As long as no CSV was opened. `entry`: the box, ticked at the first start. `program`: what Windows opens for .xlsx.
@@ -608,7 +619,7 @@ pub fn cannot_open(
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Second<'a> {
     pub name: &'a str,
-    /// It goes into our folder, because the one of the CSV is not there any more.
+    /// It goes into our folder, because the one of the CSV is not there any more, or Windows keeps new files in it private.
     pub ours: bool,
     /// Somebody else has changed the CSV, and the second file will not have that.
     pub is_apart: bool,

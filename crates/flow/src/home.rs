@@ -117,12 +117,25 @@ impl<W: World> Home<'_, W> {
     pub fn find(&self, csv: &Path) -> Result<Option<Folder>, NotKept> {
         let mut folders = self.folders()?;
         let is_the_same = |folder: &Folder| {
-            may_be_one(&name_of(&folder.card.csv), &name_of(csv))
+            !folder.is_for(csv) // that was decided above
+                && may_be_one(&name_of(&folder.card.csv), &name_of(csv))
                 && self.0.same_file(&folder.card.csv, csv)
         };
-        let at = folders.iter().position(|folder| folder.is_for(csv));
+        let at = folders.iter().position(|folder| self.is_for(folder, csv));
         let at = at.or_else(|| folders.iter().position(is_the_same));
         Ok(at.map(|at| folders.swap_remove(at)))
+    }
+
+    /// The same letters, large or small, are the same file nearly everywhere. Only in a folder that Linux has made on this PC, `List.csv` and `list.csv` can
+    /// be two: then both are there, or only one of them, and that cannot be when they are one.
+    fn is_for(&self, folder: &Folder, csv: &Path) -> bool {
+        let known = &folder.card.csv;
+        folder.is_for(csv)
+            && (known == csv
+                || match [known, csv].map(|path| self.0.there(path)) {
+                    [true, true] => self.0.same_file(known, csv),
+                    [one, other] => one == other,
+                })
     }
 
     /// Takes a CSV for our program. `None`: another program of ours works on it. A CSV that we do not know yet gets a folder, but not on the disk.
@@ -153,7 +166,7 @@ impl<W: World> Home<'_, W> {
             let path = files.join(names::folder(csv, number));
             match Folder::read(self.0, &path)? {
                 // it could not be read a moment ago
-                Some(folder) if folder.is_for(csv) => return Ok(folder),
+                Some(folder) if self.is_for(&folder, csv) => return Ok(folder),
                 Some(_) => number += 1,
                 // without `file.json` it is a start that broke off, and that one is made again
                 None => return Ok(Folder::new(path, csv, self.0.now())),
@@ -323,7 +336,7 @@ impl<W: World> Home<'_, W> {
     pub fn second_name(&self, csv: &Path, w: Words) -> (PathBuf, bool) {
         // when our folders cannot be read now, `second` will say so
         let known = self.folders().unwrap_or_default();
-        let is_there = |folder: &&Path| self.0.names(folder).is_ok();
+        let is_there = |folder: &&Path| self.0.names(folder).is_ok() && !self.0.is_private(folder);
         let beside = csv.parent().filter(is_there);
         let folder = beside.map_or_else(|| self.0.home(), Path::to_path_buf);
         let mut number = 1;
@@ -355,7 +368,8 @@ impl<W: World> Home<'_, W> {
             }
             placed
         };
-        if let Some(Ok(path)) = csv.parent().map(place_in) {
+        let beside = csv.parent().filter(|folder| !self.0.is_private(folder));
+        if let Some(Ok(path)) = beside.map(place_in) {
             return Ok(path);
         }
         let home = self.0.home();

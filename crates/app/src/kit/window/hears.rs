@@ -5,6 +5,7 @@ use std::time::Instant;
 use nomangle_flow::page::id;
 use nomangle_flow::session::Event;
 use nomangle_flow::world::Lang;
+use nomangle_flow::{reasons, texts};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -17,6 +18,7 @@ use crate::kit::controls::{self, typed};
 use crate::kit::layout::{Font, Part, font_of_choice, without_alt};
 use crate::kit::list::{self, Done};
 use crate::kit::parts::Kind;
+use crate::kit::plain;
 use crate::kit::win32::send;
 
 impl Window {
@@ -207,18 +209,26 @@ impl Window {
 
     /// The marked lines of the list, or all of them.
     fn copy(&self) -> bool {
-        let controls = self.controls.borrow();
         let Some(list) = list::shown().filter(|_| self.page().list.is_some()) else {
             return false;
         };
-        match list.marked_lines() {
-            Some(lines) => clipboard::copy(self.handle, &lines, self.lang.get() == Lang::Ar),
-            None if controls.iter().any(|control| control.is(id::COPY)) => {
-                self.say(Event::Press(self.page().turn, id::COPY));
+        let lang = self.lang.get();
+        if let Some(lines) = list.marked_lines() {
+            if !clipboard::copy(self.handle, &lines, lang == Lang::Ar) {
+                // nothing is borrowed here: this box keeps all messages of the window going
+                let words = texts::Words(lang);
+                plain::say(self.handle, words, &reasons::not_copied(words));
             }
-            None => return false,
+            return true;
         }
-        true
+        let has_a_button = {
+            let controls = self.controls.borrow();
+            controls.iter().any(|control| control.is(id::COPY))
+        };
+        if has_a_button {
+            self.say(Event::Press(self.page().turn, id::COPY));
+        }
+        has_a_button
     }
 
     /// No control has it. Windows would give it to the first link in a sentence, or to the field to search in.

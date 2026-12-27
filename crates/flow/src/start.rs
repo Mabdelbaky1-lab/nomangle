@@ -118,6 +118,10 @@ impl Start {
             }
             Some(Above::Copies(copies)) => copies.page(world, w),
         };
+        let page = match world.has_another_entry() {
+            true => pages::with_another_entry(w, page),
+            false => page,
+        };
         pages::with_reason(page, &self.why)
     }
 

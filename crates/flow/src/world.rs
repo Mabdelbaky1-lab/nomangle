@@ -145,6 +145,7 @@ pub enum Trouble {
     Protected,  // Windows guards this folder against unknown programs
     OwnRights, // only from `swap`: the CSV has rights of its own, and the new file would not get them
     SecondName, // only from `swap`: the file has a second name (hard link), and that one would keep the old content
+    Private, // only before `swap`: Windows shows new files in this folder to our package alone, and everybody else would still see the old CSV
     Other(i32), // the number that Windows gave
 }
 
@@ -186,7 +187,7 @@ pub trait World: Disk {
     /// `error` came from one of these functions or from [`Disk`], for this path.
     fn trouble(&self, error: &io::Error, path: &Path) -> Trouble;
     /// Both paths name the same file, also with other letters, a short name or a drive letter for a network folder.
-    /// When one of them is not there: the same letters, large or small.
+    /// When one of them is not there: the same letters, large or small. In some folders `List.csv` and `list.csv` are two files.
     fn same_file(&self, one: &Path, other: &Path) -> bool;
     fn stamp(&self, file: &Path) -> io::Result<Stamp>;
     /// The program that has this file open, by the name that a person knows. `None`: nobody, or Windows does not tell.
@@ -197,10 +198,13 @@ pub trait World: Disk {
     fn program(&self) -> Option<String>;
     fn held(&self, workbook: &Path) -> Held;
     /// Only one program of ours works on a CSV at a time. True: it is ours now, until `release` or the end of the program, also when it was ours already.
-    /// False: another one has it. By the letters of the path, large or small, so also for a file that is not there yet.
+    /// False: another one has it. By the letters of the path, so also for a file that is not there yet; large or small ones, except in a folder where that makes two files.
     fn claim(&self, csv: &Path) -> bool;
     /// Nothing happens when it is not ours.
     fn release(&self, csv: &Path);
+
+    /// Does Windows show a new file in this folder to our program alone? That is so below `AppData` for a program from the Store. Nothing is made here.
+    fn is_private(&self, folder: &Path) -> bool;
 
     /// With all folders above it. Nothing happens when it is there.
     fn make_folder(&self, folder: &Path) -> io::Result<()>;
@@ -218,6 +222,8 @@ pub trait World: Disk {
     fn stands(&self) -> Stands;
     /// Is our entry in the right-click menu there, and does it start this .exe?
     fn has_menu_entry(&self) -> bool;
+    /// Is there one more entry that is not ours to change? The .exe from GitHub makes one, and the program from the Store can only see it.
+    fn has_another_entry(&self) -> bool;
     /// Makes the entry for this person, or takes it away again. Nothing happens when it is so already.
     fn set_menu_entry(&self, on: bool) -> io::Result<()>;
 }

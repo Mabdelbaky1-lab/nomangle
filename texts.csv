@@ -29,6 +29,7 @@ home.pc,What {app} changes on this PC,ما الذي يغيّره {app} في هذ
 home.remove,Remove {app},إزالة {app},"window ""What {app} changes"", link"
 home.excel,Opens with: {program},يُفتح باستخدام: {program},first start; the program that Windows uses for .xlsx
 home.noexcel,This PC has no program for Excel files yet. {app} needs Microsoft Excel or LibreOffice (free).,لا يوجد في هذا الجهاز بعد برنامج لملفات إكسل. يحتاج {app} إلى Microsoft Excel أو LibreOffice (مجاني).,"first start and later starts, with the warning sign, when Windows knows no program for .xlsx"
+home.twice,"“Edit with {app}” stands in the right-click menu twice. The other one belongs to the nomangle.exe from GitHub. To take it away, start that .exe, choose “What {app} changes on this PC” and take the tick out there. Then you can delete the .exe.",يظهر «تعديل باستخدام {app}» مرتين في قائمة الزر الأيمن، والثاني تابع لملف nomangle.exe من GitHub. لإزالته شغّل ذلك الملف، واختر «ما الذي يغيّره {app} في هذا الجهاز؟»، وألغِ الاختيار هناك. بعدها يمكنك حذف الملف.,"first start, later starts and what changes on the PC, only in the version from the Microsoft Store, when the .exe has made its entry too; the words in quotation marks are shell.command and home.pc"
 home.recent.head,Your CSV files,ملفات CSV التي عدّلتها,"later starts, headline"
 home.recent.body,"Open a file again, or bring back an earlier version of it.",افتح ملفًا من جديد، أو استعد نسخة سابقة منه.,later starts
 home.recent.file,File,الملف,"later starts, column"
@@ -360,7 +361,7 @@ conflict.own.body,"You brought it back yourself, and it is older than this Excel
 conflict.second,Save my version as a second file,حفظ نسختي في ملف ثانٍ,first answer
 conflict.second.note,"{newfile}, in the same folder",{newfile}، في المجلد نفسه,"first answer, when nobody else has changed the CSV: it is write-protected, for example"
 conflict.second.note.apart,"{newfile}, in the same folder. The changes of the other person are not in it.",{newfile}، في المجلد نفسه. وليست فيه تعديلات الطرف الآخر.,"first answer, when somebody else has changed the CSV"
-conflict.second.ours,"{newfile}, in the folder of {app}. The folder of the CSV is not there any more.",{newfile}، في مجلد {app}، فلم يعد مجلد ملف CSV موجودًا.,"first answer, when the folder of the CSV is gone too"
+conflict.second.ours,"{newfile}, in the folder of {app}, because the folder of the CSV cannot be used.",{newfile}، في مجلد {app}، لأن مجلد ملف CSV لا يمكن استخدامه.,"first answer, when the folder of the CSV is gone too, or Windows keeps new files in it private"
 conflict.later,Decide later,سأقرّر لاحقًا,second answer
 conflict.later.note,Your changes stay in the Excel file.,تبقى تغييراتك محفوظة في ملف إكسل.,second answer
 conflict.newname,{name} (my changes){ext},{name} (تعديلاتي){ext},name of the second file
@@ -415,6 +416,12 @@ no.own-folder,{app} cannot write into its own folder: {path},لا يستطيع {
 no.entry,The right-click menu could not be changed.,تعذّر تغيير قائمة الزر الأيمن.,"first start, what changes on the PC, remove: Windows said no; what it said follows"
 no.windows,Windows says: {message} ({number}),رسالة ويندوز: {message} ({number}),opening or writing was not possible for a reason that has no sentence of its own; the words and the number come from Windows
 no.unexpected,"Something went wrong in {app} itself, and it has to close. Your CSV is whole, and your work is still in the Excel file. Open the CSV again to go on.",حدث خطأ في {app} نفسه ولا بد من إغلاقه. ملف CSV سليم، وعملك ما زال محفوظًا في ملف إكسل. افتح ملف CSV من جديد لتتابع.,a mistake in the program; it ends with 3 after this sentence
+no.too-many.one,{app} opens at most {most} files at once. 1 file was not opened.,يفتح {app} {most} ملفات على الأكثر في المرة الواحدة، ولم يُفتح ملف واحد.,"a box of Windows, when more than ten files were dropped at once"
+no.too-many.two,,يفتح {app} {most} ملفات على الأكثر في المرة الواحدة، ولم يُفتح ملفان.,"a box of Windows, when more than ten files were dropped at once"
+no.too-many.few,,يفتح {app} {most} ملفات على الأكثر في المرة الواحدة، ولم تُفتح {n} ملفات.,"a box of Windows, when more than ten files were dropped at once"
+no.too-many.many,,يفتح {app} {most} ملفات على الأكثر في المرة الواحدة، ولم يُفتح {n} ملفًا.,"a box of Windows, when more than ten files were dropped at once"
+no.too-many.other,{app} opens at most {most} files at once. {n} files were not opened.,يفتح {app} {most} ملفات على الأكثر في المرة الواحدة، ولم يُفتح {n} ملف.,"a box of Windows, when more than ten files were dropped at once"
+no.copied,"Another program is using the clipboard, so nothing was copied. Please try again.",يستخدم برنامج آخر الحافظة الآن، فلم يُنسخ شيء. حاول مرة أخرى.,"a box of Windows, after “Copy list”"
 again.head,You already worked on {file},سبق أن عدّلت على {file},"a working copy exists, headline"
 again.body,The Excel file you worked in ({time}) holds changes that are not in the CSV.,في ملف إكسل الذي عملت عليه ({time}) تغييرات لم تُحفظ في ملف CSV.,a working copy exists
 again.go,Go on with it,متابعة العمل عليه,first answer
@@ -446,6 +453,7 @@ no.csv-lost.do,&Put the old file back,&إعادة الملف القديم إلى
 no.cannot-write,The new file could not be written into the folder of the CSV.,تعذّر حفظ الملف الجديد في مجلد ملف CSV.,writing was not possible; no.readonly or no.full stands here instead when Windows says why
 no.own-rights,"This CSV has permissions of its own in the network folder, and a new file would not get them. So {app} does not replace it.",لهذا الملف أذونات خاصة به في مجلد الشبكة، ولن يحصل عليها ملف جديد، لذلك لا يستبدله {app}.,"writing was not possible; the answer ""Save my version as a second file"" follows"
 no.second-name,"This CSV has a second name in another place (a hard link), and the old content would stay there. So {app} does not replace it.",لهذا الملف اسم ثانٍ في مكان آخر (hard link)، وسيبقى فيه المحتوى القديم، لذلك لا يستبدله {app}.,"writing was not possible; the answer ""Save my version as a second file"" follows"
+no.private,"Windows shows new files in this folder only to {app}, because it comes from the Microsoft Store. Your other programs would still see the old CSV. Copy the file to another folder, for example Documents, and open it there.",يعرض ويندوز الملفات الجديدة في هذا المجلد لبرنامج {app} وحده، لأنه من متجر مايكروسوفت، وستبقى برامجك الأخرى ترى الملف القديم. انسخ الملف إلى مجلد آخر، مثل «المستندات»، وافتحه من هناك.,"CSV cannot be replaced, only in the version from the Microsoft Store: a CSV below AppData. A second file goes into our own folder"
 no.nothing-to-undo,There is no earlier version of {file}.,لا توجد نسخة سابقة من {file}.,undo
 no.check-after.head,{file} does not hold what was written,محتوى الملف {file} ليس ما حُفظ فيه,"the worst case, headline: the check after writing failed"
 no.check-after,"{app} read the file again after writing, and it is different. Another program or the disk can be the reason. The version from before is safe.",أعاد {app} قراءة الملف بعد الحفظ فوجده مختلفًا. قد يكون السبب برنامجًا آخر أو القرص. والنسخة السابقة محفوظة.,the worst case; never followed by no.write.safe

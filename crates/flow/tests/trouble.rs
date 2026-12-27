@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use nomangle_flow::page::id;
 use nomangle_flow::session::{Act, Event};
+use nomangle_flow::texts::unframed;
 use nomangle_flow::world::Trouble;
 use serde_json::json;
 
@@ -288,6 +289,29 @@ fn a_change_in_the_last_moment_is_not_lost() {
 }
 
 // ---- the CSV cannot be written
+
+/// The program from the Store, and a CSV below `AppData`: only our own program would see the new file, and it would say that it is written.
+#[test]
+fn a_folder_that_windows_keeps_private_is_not_written_into() {
+    let mut office = shop_with_a_new_price();
+    office.pc.keep_private(fake::DOCUMENTS);
+    office.writes();
+    assert_eq!(office.name(), "cannot-locked");
+    assert!(office.says("Windows shows new files in this folder only to NoMangle"));
+    assert!(office.says(SAFE) && !office.window.has(id::MAIN));
+    assert_eq!(office.text(CSV), SHOP);
+
+    // the second file stands where everybody sees it
+    let second = format!("{HOME}/products (my changes).csv");
+    assert_eq!(
+        unframed(&office.window.page.answers[0].note),
+        "products (my changes).csv, in the folder of NoMangle, because the folder of the CSV cannot be used."
+    );
+    office.window.press(id::ANSWER);
+    assert_eq!(office.name(), "written");
+    assert_eq!(office.text(&second), SHOP.replace("3.00", "3.50"));
+    assert_eq!(office.pc.list(fake::DOCUMENTS), ["products.csv"]);
+}
 
 /// What is in the way, what the window says, and what it offers: once more, a second file.
 #[test]

@@ -41,6 +41,11 @@ impl MenuEntry {
             .is_some_and(|command| command.eq_ignore_ascii_case(&command_for(exe)))
     }
 
+    /// Is there one at all, whichever .exe it starts?
+    pub fn is_there(&self) -> bool {
+        self.command().is_some()
+    }
+
     pub fn turn_on(&self, exe: &Path, lang: Lang) -> io::Result<()> {
         if self.starts(exe) && self.label() == Some(plain(lang, "shell.command")) {
             return Ok(());
@@ -134,7 +139,7 @@ fn program_in(command: &str) -> Option<PathBuf> {
 }
 
 /// Else the Explorer shows the old menu until the next start of Windows.
-fn tell_windows() {
+pub fn tell_windows() {
     // SAFETY: only two numbers
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
@@ -187,7 +192,11 @@ mod tests {
         place.0.turn_off().unwrap(); // nothing to do is no mistake
         assert!(!place.0.starts(exe));
         place.0.turn_on(exe, Lang::En).unwrap();
-        assert!(place.0.starts(exe) && !place.0.starts(Path::new(r"C:\nomangle.exe")));
+        assert!(
+            place.0.is_there()
+                && place.0.starts(exe)
+                && !place.0.starts(Path::new(r"C:\nomangle.exe"))
+        );
         let command = format!("\"{EXE}\" \"%1\"");
         for key in [
             r"Classes\SystemFileAssociations\.csv\shell\NoMangle\command",
@@ -202,7 +211,7 @@ mod tests {
         }
 
         place.0.turn_off().unwrap();
-        assert!(!place.0.starts(exe));
+        assert!(!place.0.is_there() && !place.0.starts(exe));
         assert!(!is_there(&place.0.key(r"Classes\SystemFileAssociations")));
         assert!(!is_there(&place.0.key(r"Classes\Applications")));
     }

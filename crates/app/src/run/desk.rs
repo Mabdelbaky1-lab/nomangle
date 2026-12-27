@@ -18,6 +18,7 @@ use windows::Win32::Foundation::HWND;
 
 use super::front::{Front, Step};
 use super::{Mail, Notice, Order};
+use crate::command::MOST_WINDOWS;
 use crate::kit::face::{Face, Said};
 use crate::kit::plain::{self, Plain};
 use crate::kit::window::{Caller, Fixed, Window};
@@ -62,24 +63,25 @@ pub struct Desk {
     code: Cell<Option<i32>>,
 }
 
-/// Opens the window and starts the thread of the session. `others`: files that get a window of their own.
+/// Opens the window and starts the thread of the session. `others`: files that get a window of their own. `left_out`: so many more get none.
 /// -> the number with which the program ends
 pub fn run(
     wish: Option<Lang>,
     others: Vec<PathBuf>,
+    left_out: usize,
     session: impl FnOnce(Wires) + Send + 'static,
 ) -> i32 {
     let mailbox = channel();
     let desk = Desk::new(wish, mailbox.0.clone());
     let ours = Window::open(desk.lang.get(), Fixed::default(), hears(&desk)).ok();
-    works(&desk, ours, others, mailbox, session)
+    works(&desk, ours, (others, left_out), mailbox, session)
 }
 
 /// `ours`: without it the plain window does the work.
 fn works(
     desk: &Rc<Desk>,
     ours: Option<Rc<Window>>,
-    others: Vec<PathBuf>,
+    (others, left_out): (Vec<PathBuf>, usize),
     mailbox: (Sender<Mail>, Receiver<Mail>),
     session: impl FnOnce(Wires) + Send + 'static,
 ) -> i32 {
@@ -96,6 +98,7 @@ fn works(
         desk.sits_at(window.clone()); // now, because a box about the others may hear the first call already
     }
     desk.starts_for(others);
+    desk.leaves_out(left_out);
     if let Some(window) = ours {
         window.run();
     }
@@ -188,8 +191,15 @@ impl Desk {
                     }
                 }
                 Step::StartFor(files) => self.starts_for(files),
+                Step::LeaveOut(files) => self.leaves_out(files),
                 Step::End(code) => self.ends_with(code),
             }
+        }
+    }
+
+    fn leaves_out(&self, files: usize) {
+        if files > 0 {
+            self.says(&Notice::LeftOut(files));
         }
     }
 
@@ -248,7 +258,9 @@ impl Desk {
             Order::Minimise => face.minimise(),
             Order::PickFile => self.picks_a_file(face),
             Order::Copy(text) => {
-                clipboard::copy(face.handle(), &text, self.lang.get() == Lang::Ar);
+                if !clipboard::copy(face.handle(), &text, self.lang.get() == Lang::Ar) {
+                    self.says(&Notice::NotCopied);
+                }
             }
             Order::End(code) => self.ends_with(code),
         }
@@ -286,6 +298,8 @@ impl Desk {
                 words.t("remove.open", &[("file", &reasons::path(name.as_ref()))])
             }
             Notice::Windows(number) => reasons::windows(words, *number),
+            Notice::NotCopied => reasons::not_copied(words),
+            Notice::LeftOut(files) => reasons::too_many(words, MOST_WINDOWS, *files),
         };
         plain::say(self.handle(), words, &text);
     }

@@ -27,6 +27,8 @@ pub enum Loss {
     OwnRights,
     /// The file has a second name in another place, and that one would keep the old content.
     SecondName,
+    /// We are a package, and Windows has put the new file where only this package sees it.
+    Private,
 }
 
 impl fmt::Display for Loss {
@@ -34,6 +36,7 @@ impl fmt::Display for Loss {
         f.write_str(match self {
             Loss::OwnRights => "the new file would not get the permissions of the old one",
             Loss::SecondName => "the file has a second name",
+            Loss::Private => "only this program would see the new file",
         })
     }
 }
@@ -173,7 +176,7 @@ mod tests {
 
     #[test]
     fn a_loss_is_found_again() {
-        for loss in [Loss::OwnRights, Loss::SecondName] {
+        for loss in [Loss::OwnRights, Loss::SecondName, Loss::Private] {
             assert_eq!(loss_in(&loss.into()), Some(loss));
         }
         assert_eq!(loss_in(&io::Error::from_raw_os_error(ACCESS_DENIED)), None);

@@ -13,7 +13,7 @@ use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HRESULT, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
+use windows::core::{GUID, HRESULT, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
 
 use crate::files::{numbered, resolved};
 use crate::{registry, store};
@@ -119,10 +119,26 @@ fn stands_among(exe: &Path, temporary: &Path, downloads: Option<&Path>) -> Stand
 }
 
 fn downloads() -> Option<PathBuf> {
-    // SAFETY: only numbers
-    unsafe { SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None) }
+    known_folder(&FOLDERID_Downloads)
+}
+
+fn known_folder(folder: &GUID) -> Option<PathBuf> {
+    // SAFETY: the number of a folder, which lives longer than the call
+    unsafe { SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, None) }
         .ok()
         .map(taken)
+}
+
+/// In the folders where programs keep their own things: `AppData\Local`, `LocalLow` and `Roaming`.
+pub fn is_below_app_data(folder: &Path) -> bool {
+    let folder = resolved(folder).unwrap_or_else(|_| folder.into());
+    let places = [
+        FOLDERID_LocalAppData,
+        FOLDERID_LocalAppDataLow,
+        FOLDERID_RoamingAppData,
+    ];
+    let mut places = places.iter().filter_map(known_folder);
+    places.any(|place| folder.starts_with(resolved(&place).unwrap_or(place)))
 }
 
 /// A path that Windows made for us. Its memory goes back.

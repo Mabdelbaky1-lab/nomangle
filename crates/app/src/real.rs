@@ -86,6 +86,11 @@ impl Disk for Real {
 
     fn new_file(&self, path: &Path, data: &[u8]) -> io::Result<()> {
         files::new_file(path, data)?;
+        if is_beside_a_csv(path) && self.stands() == Stands::Store && files::is_kept_private(path) {
+            // everybody else would still see the old CSV, and we would say that it is written
+            files::remove(path)?;
+            return Err(Loss::Private.into());
+        }
         self.remember(path, data);
         Ok(())
     }
@@ -144,6 +149,7 @@ impl World for Real {
         match loss_in(error) {
             Some(Loss::OwnRights) => return Trouble::OwnRights,
             Some(Loss::SecondName) => return Trouble::SecondName,
+            Some(Loss::Private) => return Trouble::Private,
             None => {}
         }
         match trouble_of(error.raw_os_error().unwrap_or(INTERNAL_ERROR)) {
@@ -195,6 +201,11 @@ impl World for Real {
         self.claims.give_back(csv);
     }
 
+    /// Below `AppData`, and nowhere else: https://learn.microsoft.com/windows/msix/desktop/flexible-virtualization
+    fn is_private(&self, folder: &Path) -> bool {
+        self.stands() == Stands::Store && shell::is_below_app_data(folder)
+    }
+
     fn make_folder(&self, folder: &Path) -> io::Result<()> {
         fs::create_dir_all(folder)
     }
@@ -240,6 +251,9 @@ impl World for Real {
             Stands::Store => Wishes::of_this_person().show_the_entry(),
             _ => MenuEntry::of_this_person().starts(&self.exe()),
         }
+    }
+    fn has_another_entry(&self) -> bool {
+        self.stands() == Stands::Store && MenuEntry::of_this_person().is_there()
     }
     fn set_menu_entry(&self, on: bool) -> io::Result<()> {
         if self.stands() == Stands::Store {
@@ -296,6 +310,11 @@ fn is_drive_there(path: &Path) -> bool {
             trouble_of(error.raw_os_error().unwrap_or(INTERNAL_ERROR)) == Trouble::NoRight
         }
     }
+}
+
+/// The name that a new CSV has until it takes its place: `desk.rs` of the engine and the second file of `home.rs`.
+fn is_beside_a_csv(path: &Path) -> bool {
+    path.to_string_lossy().ends_with(".nomangle.tmp")
 }
 
 /// The names beside a CSV and in our own folder that a file has until it is complete.

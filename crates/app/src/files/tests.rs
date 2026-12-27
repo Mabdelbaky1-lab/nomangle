@@ -430,3 +430,21 @@ fn everything_below_a_folder_is_counted() {
     assert_eq!(bytes_below(&folder.0), 37);
     assert_eq!(bytes_below(&folder.0.join("nowhere")), 0);
 }
+
+/// Only a package gets a place of its own below `AppData`, and this test is none. What a package sees is tried by `tests/windows/store.py`.
+#[test]
+fn an_ordinary_new_file_is_seen_by_everybody() {
+    let folder = Folder::new("private");
+    let csv = folder.0.join("list.csv.nomangle.tmp");
+    fs::write(&csv, "a").unwrap();
+    assert!(!is_kept_private(&csv));
+    let moved =
+        r"C:\Users\Sara\AppData\Local\Packages\NoMangle.Test_1a2b\LocalCache\Local\Shop\list.csv";
+    assert!(is_the_place_of_a_package(Path::new(moved)));
+    for path in [
+        r"C:\Users\Sara\AppData\Local\Shop\list.csv",
+        r"C:\Packages\list.csv",
+    ] {
+        assert!(!is_the_place_of_a_package(Path::new(path)), "{path}");
+    }
+}

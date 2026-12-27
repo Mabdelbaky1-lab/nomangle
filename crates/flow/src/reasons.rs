@@ -10,7 +10,7 @@ use crate::home::NotRemoved;
 use crate::names::name_of;
 use crate::own::NotKept;
 use crate::shape::alphabet_name;
-use crate::texts::{Words, isolated, number};
+use crate::texts::{Words, counted, isolated, number};
 use crate::world::Trouble;
 
 /// A sheet of Excel holds so many rows and columns, and we stop at so many cells: chapter 3 of `docs/core.md`.
@@ -70,7 +70,7 @@ fn other_file(w: Words, what: OtherFile) -> String {
 pub fn not_opened(w: Words, file: &str, reason: &Refused) -> Vec<String> {
     let ends_with = |end: &&str| file.to_lowercase().ends_with(*end);
     if let Refused::NotCsv(what) = reason
-        && ![".csv", ".tsv", ".txt"].iter().any(|end| ends_with(end))
+        && ![".csv", ".tsv", ".txt"].iter().any(ends_with)
     {
         let said = w.t("no.not-csv.unlike", &[("what", &other_file(w, *what))]);
         let opens_itself = *what == OtherFile::Packed && ends_with(&".xlsx");
@@ -157,7 +157,10 @@ pub fn not_undone(
     let does_not_pass = matches!(
         why.stop,
         Stop::CsvChanged | Stop::CsvGone | Stop::BackupChanged | Stop::CsvLost | Stop::CheckAfter
-    ) || matches!(why.why, Some(Trouble::OwnRights | Trouble::SecondName));
+    ) || matches!(
+        why.why,
+        Some(Trouble::OwnRights | Trouble::SecondName | Trouble::Private)
+    );
     if does_not_pass {
         lines.push(versions_are_in(w, &folder.path));
     }
@@ -192,6 +195,7 @@ fn cannot_write(w: Words, trouble: Trouble, holder: Option<&str>, kept: &Path) -
         (Trouble::Protected, _) => w.t("no.protected", &[("path", &path(kept))]),
         (Trouble::OwnRights, _) => said("no.own-rights"),
         (Trouble::SecondName, _) => said("no.second-name"),
+        (Trouble::Private, _) => said("no.private"),
         (Trouble::Other(_), _) => return with_more(w, said("no.cannot-write"), Some(trouble)),
     };
     vec![reason]
@@ -258,6 +262,16 @@ pub fn windows(w: Words, number: i32) -> String {
         ("number", &*isolated(&number.to_string())),
     ];
     w.t("no.windows", &values)
+}
+
+/// "Copy list" did not get the clipboard. Without a word somebody would paste what lay there before.
+pub fn not_copied(w: Words) -> String {
+    w.t("no.copied", &[])
+}
+
+/// `left`: so many files were dropped at once and get no window, because only `most` do.
+pub fn too_many(w: Words, most: usize, left: usize) -> String {
+    counted("no.too-many", left, w.0, &[("most", &number(most))])
 }
 
 /// A path as one value. What is no text in it is shown as `�`: it is only looked at, never opened.
@@ -426,6 +440,7 @@ mod tests {
             Trouble::Protected,
             Trouble::OwnRights,
             Trouble::SecondName,
+            Trouble::Private,
             Trouble::Other(1117),
         ] {
             let lines = why(Stop::CannotWrite, Some(trouble), None);

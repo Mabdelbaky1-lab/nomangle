@@ -1,7 +1,7 @@
 //! What Windows does with our files. Every step waits up to three seconds for other programs, and every error keeps the number of Windows.
 //! What the numbers mean stands in `trouble.rs`.
 
-use std::ffi::{OsString, c_void};
+use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::windows::ffi::OsStrExt;
@@ -258,6 +258,63 @@ fn as_a_person_writes_it(path: &Path) -> Option<PathBuf> {
     plain.push(parts.as_path());
     let plain = PathBuf::from(plain);
     (std::path::absolute(&plain).ok()? == plain).then_some(plain)
+}
+
+/// Does Windows keep this new file where only our package sees it? It says so itself: the way to the file and the way to its folder end in two places then.
+/// Only asked in the program from the Store, for a file that was made a moment ago.
+pub fn is_kept_private(new: &Path) -> bool {
+    let (Some(folder), Ok(real)) = (new.parent(), fs::canonicalize(new)) else {
+        return false; // a drive for which Windows cannot say it, so it is not the one with `AppData`
+    };
+    let is_moved = fs::canonicalize(folder).is_ok_and(|folder| real.parent() != Some(&folder));
+    is_moved || is_the_place_of_a_package(&real) && !is_the_place_of_a_package(new)
+}
+
+/// `AppData\Local\Packages\NAME\LocalCache`. When the whole folder is a private one, the two ways end in the same place, and only its name tells.
+fn is_the_place_of_a_package(path: &Path) -> bool {
+    let names: Vec<_> = path.components().map(Component::as_os_str).collect();
+    let is_it = |names: &[&OsStr]| {
+        names[0].eq_ignore_ascii_case("Packages") && names[2].eq_ignore_ascii_case("LocalCache")
+    };
+    names.windows(3).any(is_it)
+}
+
+/// Are `List.csv` and `list.csv` two files in the folder of this one? Linux makes such folders on a PC with Windows, and `fsutil` can too.
+pub fn tells_capitals_apart(file: &Path) -> bool {
+    if file.parent().is_some_and(is_marked_for_capitals) {
+        return true;
+    }
+    // A share of Linux has no mark. There the other name leads to nothing or to another file, although this one is there before and after the question
+    let Some(other) = in_other_capitals(file).filter(|_| there(file)) else {
+        return false;
+    };
+    match there(&other) {
+        true => !are_the_same(file, &other),
+        false => there(file),
+    }
+}
+
+fn is_marked_for_capitals(folder: &Path) -> bool {
+    const MARKED: u32 = 1; // `FILE_CS_FLAG_CASE_SENSITIVE_DIR`
+    let Ok(folder) = open_only_for(FILE_READ_ATTRIBUTES, folder) else {
+        return false;
+    };
+    let mut facts = FILE_CASE_SENSITIVE_INFO::default();
+    // SAFETY: the folder is open until the end of this function, and Windows writes as many bytes as `facts` has
+    let answer = unsafe {
+        let (handle, room) = (HANDLE(folder.as_raw_handle()), (&raw mut facts).cast());
+        let bytes = size_of::<FILE_CASE_SENSITIVE_INFO>() as u32;
+        GetFileInformationByHandleEx(handle, FileCaseSensitiveInfo, room, bytes)
+    };
+    answer.is_ok() && facts.Flags & MARKED != 0
+}
+
+/// `LIST.CSV` for `list.csv`. `None`: a name without such letters.
+fn in_other_capitals(file: &Path) -> Option<PathBuf> {
+    let name = file.file_name()?.to_str()?;
+    let others = [name.to_uppercase(), name.to_lowercase()];
+    let other = others.iter().find(|other| *other != name)?;
+    Some(file.with_file_name(other))
 }
 
 /// Do both paths lead to the same file? When one of them is not there: the same letters, large or small.

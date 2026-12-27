@@ -160,6 +160,27 @@ fn from_the_store_the_words_are_others() {
     assert!(window.page.headline.contains("Uninstall"));
 }
 
+/// Somebody had the .exe from GitHub before. Its entry stays, the box of this program is not about it, and nobody would know why there are two.
+#[test]
+fn an_entry_that_is_not_ours_is_told_and_the_way_to_take_it_away() {
+    let pc = Pc::new();
+    pc.set(|settings| settings.stands = Stands::Store);
+    pc.set(|settings| settings.another_entry = true);
+    let told = |window: &Window| {
+        let texts = window.page.small.iter().chain(&window.page.lines);
+        let mut texts = texts.map(|line| nomangle_flow::texts::unframed(&line.text));
+        texts.any(|line| line.contains("stands in the right-click menu twice"))
+    };
+    let mut window = Window::start(&pc);
+    assert!(window.page.name == "first" && told(&window));
+    window.press(id::WHAT_CHANGES);
+    assert!(window.page.name == "pc" && told(&window));
+    window.press(id::REMOVE);
+    assert!(!told(&window));
+    pc.set(|settings| settings.another_entry = false);
+    assert!(!told(&Window::start(&pc)));
+}
+
 /// The menu of Windows 11 is a short one. Somebody who has said yes and does not find the command there must know where it is.
 #[test]
 fn the_box_says_where_the_command_stands() {

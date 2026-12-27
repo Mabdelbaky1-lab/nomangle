@@ -17,16 +17,21 @@ pub struct Call {
     pub lang: Option<Lang>,
     /// Several files were dropped at once. The first one is in `command`, and the program starts itself again for each of these.
     pub others: Vec<PathBuf>,
+    /// So many more were dropped, and get no window.
+    pub left_out: usize,
 }
 
 pub fn read(words: impl IntoIterator<Item = OsString>) -> Call {
     let mut lang = None;
-    let (command, others) =
-        parts(Parser::from_args(words), &mut lang).unwrap_or((Command::Unknown, Vec::new()));
+    let unknown = (Command::Unknown, Vec::new());
+    let (command, mut others) = parts(Parser::from_args(words), &mut lang).unwrap_or(unknown);
+    let left_out = others.len().saturating_sub(MOST_WINDOWS - 1);
+    others.truncate(MOST_WINDOWS - 1);
     Call {
         command,
         lang,
         others,
+        left_out,
     }
 }
 
@@ -95,8 +100,7 @@ impl Words {
         let mut files = self.files.into_iter();
         let command = match (self.verb, files.next(), self.list) {
             (None, first, false) => {
-                let others = files.take(MOST_WINDOWS - 1).collect();
-                return Some((Command::Window(first), others));
+                return Some((Command::Window(first), files.collect()));
             }
             (Some(Verb::Check), Some(file), false) => Command::Check(file),
             (Some(Verb::Undo), Some(file), list) => Command::Undo { file, list },
@@ -198,7 +202,9 @@ mod tests {
         assert_eq!(three.command, Command::Window(Some("a.csv".into())));
         assert_eq!(three.others, [PathBuf::from("b.csv"), "check".into()]);
         let many = call(&"a.csv ".repeat(30));
-        assert_eq!(many.others.len(), 9);
+        assert_eq!((many.others.len(), many.left_out), (9, 20));
+        let ten = call(&"a.csv ".repeat(10));
+        assert_eq!((ten.others.len(), ten.left_out), (9, 0));
     }
 
     #[test]

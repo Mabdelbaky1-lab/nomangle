@@ -246,11 +246,15 @@ fn can_be_a_second(why: Stopped) -> bool {
                     | Trouble::NoRight
                     | Trouble::OwnRights
                     | Trouble::SecondName
+                    | Trouble::Private
             )
         )
 }
 
-/// Somebody can put the file back or take the protection away. Rights of its own and a second name stay.
+/// Somebody can put the file back or take the protection away. Rights of its own, a second name and a folder that Windows keeps private stay.
 fn helps_again(why: Stopped) -> bool {
-    !matches!(why.why, Some(Trouble::OwnRights | Trouble::SecondName))
+    !matches!(
+        why.why,
+        Some(Trouble::OwnRights | Trouble::SecondName | Trouble::Private)
+    )
 }

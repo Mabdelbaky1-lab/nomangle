@@ -48,11 +48,15 @@ pub enum Order {
     End(i32),
 }
 
-/// Two mistakes that have no page, because the session does not know them. A plain box of Windows says them.
+/// What has no page, because the session does not know it. A plain box of Windows says them.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Notice {
     /// Another program of ours has this CSV, and we cannot bring its window to the front.
     StillOpen(PathBuf),
     /// Windows could not show a folder or a text, for the reason with this number.
     Windows(i32),
+    /// Another program has the clipboard.
+    NotCopied,
+    /// So many files were dropped on top of those that get a window.
+    LeftOut(usize),
 }

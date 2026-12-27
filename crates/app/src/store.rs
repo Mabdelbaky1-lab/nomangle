@@ -30,6 +30,7 @@ pub struct Wishes {
 const ENTRY: &str = "Entry";
 const HIDDEN: &str = "hidden";
 const SHOWN: &str = "shown";
+const STARTED: &str = "Started";
 const LANGUAGE: &str = "Language";
 const ARABIC: &str = "ar";
 const ENGLISH: &str = "en";
@@ -39,6 +40,12 @@ impl Wishes {
         Wishes {
             key: r"Software\NoMangle".into(),
         }
+    }
+
+    /// True only once after the installation: the Explorer knows its menus from before and has to look again.
+    pub fn is_first_start(&self) -> bool {
+        let is_first = self.read(STARTED).is_none();
+        is_first && registry::set_text(&self.key, STARTED, "yes").is_ok()
     }
 
     pub fn show_the_entry(&self) -> bool {
@@ -113,6 +120,13 @@ mod tests {
         assert!(!place.0.show_the_entry());
         place.0.change_the_entry(true).unwrap();
         assert!(place.0.show_the_entry());
+    }
+
+    #[test]
+    fn only_the_first_start_is_the_first_one() {
+        let place = Place::new("first");
+        assert!(place.0.is_first_start());
+        assert!(!place.0.is_first_start());
     }
 
     #[test]

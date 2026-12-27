@@ -77,8 +77,9 @@ mod of_windows {
     const UNICODE_TEXT: u32 = 13;
     const MOVEABLE: u32 = 2;
 
-    /// Lines with tabs between the values. When another program holds the clipboard for longer than a moment, nothing is copied, and the old contents stay.
-    pub fn copy(window: HWND, table: &str, from_right_to_left: bool) {
+    /// Lines with tabs between the values. False: another program holds the clipboard for longer than a moment, or Windows has not
+    /// taken both forms. Then the old contents can still be there, and the person has to know it.
+    pub fn copy(window: HWND, table: &str, from_right_to_left: bool) -> bool {
         let mut letters: Vec<u16> = table.encode_utf16().collect();
         letters.push(0);
         let letters: Vec<u8> = letters.into_iter().flat_map(u16::to_le_bytes).collect();
@@ -87,12 +88,13 @@ mod of_windows {
         // SAFETY: the clipboard is closed again, and it is only changed while it belongs to us
         unsafe {
             if !opened(window) {
-                return;
+                return false;
             }
-            let _ = EmptyClipboard();
-            give(UNICODE_TEXT, &letters);
-            give(RegisterClipboardFormatW(w!("HTML Format")), &page);
+            let is_empty = EmptyClipboard().as_bool();
+            let has_letters = give(UNICODE_TEXT, &letters);
+            let has_page = give(RegisterClipboardFormatW(w!("HTML Format")), &page);
             let _ = CloseClipboard();
+            is_empty && has_letters && has_page
         }
     }
 
@@ -107,7 +109,8 @@ mod of_windows {
         false
     }
 
-    unsafe fn give(format: u32, bytes: &[u8]) {
+    /// False: Windows has not taken it.
+    unsafe fn give(format: u32, bytes: &[u8]) -> bool {
         // SAFETY: as many bytes are written as were asked for. The memory belongs to Windows as soon as it has taken it, and to us when it says no
         unsafe {
             let memory = GlobalAlloc(MOVEABLE, bytes.len());
@@ -116,9 +119,11 @@ mod of_windows {
                 std::ptr::copy_nonoverlapping(bytes.as_ptr(), place.cast(), bytes.len());
                 let _ = GlobalUnlock(memory);
             }
-            if place.is_null() || SetClipboardData(format, memory).is_null() {
+            let is_taken = !place.is_null() && !SetClipboardData(format, memory).is_null();
+            if !is_taken {
                 GlobalFree(memory);
             }
+            is_taken
         }
     }
 

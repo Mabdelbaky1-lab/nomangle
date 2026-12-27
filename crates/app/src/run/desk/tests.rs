@@ -36,7 +36,7 @@ fn play(with_ours: bool, part: impl FnOnce(&Player) + Send + 'static) -> i32 {
     // SAFETY: asks for a number
     let thread = unsafe { GetCurrentThreadId() };
     let (tell, told) = channel();
-    let code = works(&desk, ours, Vec::new(), mailbox, move |wires| {
+    let code = works(&desk, ours, (Vec::new(), 0), mailbox, move |wires| {
         let player = Player {
             front: wires.front,
             mail: wires.mailbox.1,

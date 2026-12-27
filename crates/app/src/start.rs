@@ -18,7 +18,7 @@ use windows::Win32::System::LibraryLoader::{
 use crate::command::{self, Call};
 use crate::files::resolved;
 use crate::kit::plain;
-use crate::menu_entry::MenuEntry;
+use crate::menu_entry::{MenuEntry, tell_windows};
 use crate::real::{self, Real};
 use crate::run::desk::{self, Wires};
 use crate::run::this_pc::ThisPc;
@@ -41,7 +41,7 @@ pub fn start(words: impl IntoIterator<Item = OsString>) -> i32 {
         return UNEXPECTED;
     };
     match call.command {
-        Command::Window(file) => in_a_window(home, call.lang, file, call.others),
+        Command::Window(file) => in_a_window(home, call.lang, file, (call.others, call.left_out)),
         command => in_the_terminal(home, voice.lang, command),
     }
 }
@@ -119,9 +119,9 @@ fn in_a_window(
     home: PathBuf,
     wish: Option<Lang>,
     file: Option<PathBuf>,
-    others: Vec<PathBuf>,
+    (others, left_out): (Vec<PathBuf>, usize),
 ) -> i32 {
-    desk::run(wish, others, move |wires: Wires| {
+    desk::run(wish, others, left_out, move |wires: Wires| {
         let window = wires.window.unwrap_or_default();
         let ours = wires.window.map(|window| HWND(window as *mut _));
         let world = Real::new(home.clone(), ours);
@@ -138,7 +138,13 @@ fn keep_the_entry_right(world: &Real) {
         let (stands, lang) = (shell::stands(&exe), world.chosen_language());
         // no reason to refuse the work of the person
         let _ = match stands {
-            Stands::Store => Wishes::of_this_person().keep_language(lang),
+            Stands::Store => {
+                let wishes = Wishes::of_this_person();
+                if wishes.is_first_start() {
+                    tell_windows();
+                }
+                wishes.keep_language(lang)
+            }
             _ => MenuEntry::of_this_person().follow(&exe, stands, lang),
         };
     }

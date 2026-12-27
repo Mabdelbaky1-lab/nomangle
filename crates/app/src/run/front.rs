@@ -29,6 +29,8 @@ pub enum Step {
     Hide,
     /// This program once more, for each of these files.
     StartFor(Vec<PathBuf>),
+    /// So many files were dropped on top of what we open, and the person has to know it.
+    LeaveOut(usize),
     End(i32),
 }
 
@@ -60,6 +62,7 @@ impl Front {
 
     /// The first file opens here when this window has none yet. Each other one gets a window of its own.
     pub fn takes(&mut self, files: Vec<PathBuf>) -> Vec<Step> {
+        let left_out = files.len().saturating_sub(MOST_WINDOWS);
         let mut files = files.into_iter().take(MOST_WINDOWS);
         let mut steps = Vec::new();
         if self.takes_a_file
@@ -71,6 +74,9 @@ impl Front {
         let others: Vec<PathBuf> = files.collect();
         if !others.is_empty() {
             steps.push(Step::StartFor(others));
+        }
+        if left_out > 0 {
+            steps.push(Step::LeaveOut(left_out));
         }
         steps
     }
@@ -152,7 +158,10 @@ mod tests {
         assert_eq!(asked.takes(files(1)), [open("0.csv")]);
         let mut waiting = front(&sample("waiting"), false);
         assert_eq!(waiting.takes(files(1)), [Step::StartFor(files(1))]);
-        assert_eq!(waiting.takes(files(30)), [Step::StartFor(files(10))]);
+        assert_eq!(
+            waiting.takes(files(12)),
+            [Step::StartFor(files(10)), Step::LeaveOut(2)]
+        );
         let mut busy = front(&pages::opening(W, "list.csv", false), true);
         assert_eq!(busy.takes(files(1)), [Step::StartFor(files(1))]);
     }
