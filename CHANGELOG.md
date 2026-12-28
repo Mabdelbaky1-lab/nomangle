@@ -2,7 +2,7 @@
 
 What people notice, version by version. The page of a release shows the text of its version, so all links here are whole addresses.
 
-## 1.1.0 (not released yet)
+## 1.1.0 (28 December 2026)
 
 NoMangle comes to the Microsoft Store. Before that everything was looked at once more, and what was found is repaired, for `nomangle.exe` too.
 
