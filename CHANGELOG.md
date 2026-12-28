@@ -4,7 +4,7 @@ What people notice, version by version. The page of a release shows the text of 
 
 ## 1.1.0 (28 December 2026)
 
-NoMangle comes to the Microsoft Store. Before that everything was looked at once more, and what was found is repaired, for `nomangle.exe` too.
+This version prepares NoMangle for the Microsoft Store; it is not there yet. On the way everything was looked at once more, and what was found is repaired.
 
 **In the CSV**
 
